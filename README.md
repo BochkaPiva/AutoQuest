@@ -1,6 +1,6 @@
 # MADZONE
 
-Мобильный каркас городских автоквестов в репозитории AutoQuest. Стартовая страница, каталог, серверный демо-маршрут и темы работают локально. [Документация проекта](docs/README.md) включает этапы, архитектуру, дизайн-систему и ролевую модель.
+MADZONE — мобильная платформа городских автоквестов. Главная, каталог, темы и демо-маршрут работают без внешних сервисов. Для профилей и экипажей нужен Supabase. [Документация проекта](docs/README.md) включает этапы, архитектуру, дизайн-систему и ролевую модель.
 
 ## Запуск
 
@@ -20,14 +20,28 @@ npm run build
 npm start
 ```
 
+Для разработки с локальной базой запустите `npx supabase@3.5.0 start` при работающем Docker. Возьмите адрес API и publishable key из вывода команды. Письма с одноразовыми кодами появляются в локальном почтовом просмотрщике по адресу из того же вывода.
+
 ## Подключение Supabase
 
 1. Скопируйте `.env.example` в `.env.local` для локального запуска. На Vercel добавьте нужные значения в переменные проекта.
 2. Заполните `NEXT_PUBLIC_SUPABASE_URL` и `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` из раздела **Connect → App Frameworks** или **Settings → API Keys**. Серверное приложение использует Supabase Auth и Data API через HTTPS. Для этого подключение к Postgres по строке DSN не требуется.
-3. Примените миграцию профилей из `supabase/migrations` к тестовой базе. Прямой доступ к Postgres для CLI или psql можно настроить через Session pooler на порту 5432, если локальная сеть использует IPv4.
+3. Примените миграции из `supabase/migrations` в порядке имён файлов. В Supabase CLI 3 подключите тестовый проект через `supabase link --project-ref <project-ref>`. Сначала проверьте список миграций командой `supabase db push --remote --dry-run`, затем примените через `supabase db push --remote`. Session pooler на порту 5432 подходит для прямого доступа к Postgres по IPv4. Схема `madzone` остаётся вне списка Exposed schemas в Data API. [Справка Supabase CLI](https://supabase.com/docs/reference/cli/introduction#supabase-db-push)
 4. Укажите адрес приложения в **Authentication → URL Configuration** и добавьте его `/auth/callback` в список разрешённых адресов перенаправления. Укажите тот же origin как `AUTOQUEST_URL`.
 5. Для почтового входа включите Email и добавьте `{{ .Token }}` в шаблон Magic Link, чтобы письмо содержало код. Для публичной регистрации настройте собственный SMTP.
 6. Для теста входа через Telegram включите Login Widget у [@MadzoneShumBot](https://t.me/MadzoneShumBot) в BotFather. Укажите callback Supabase `https://<project-ref>.supabase.co/auth/v1/callback` среди разрешённых адресов. Создайте OIDC-провайдера `custom:telegram` с issuer `https://oauth.telegram.org`, scopes `openid`, `profile` и параметром `email_optional: true`, затем выставьте `TELEGRAM_LOGIN_ENABLED=true`. Эта конфигурация использует отдельные Client ID и Client Secret из BotFather.
+
+### Первый капитан
+
+Игрок входит и сохраняет никнейм. Владелец проекта берёт его UUID из **Authentication → Users** и выдаёт право создать экипаж через SQL Editor. Подставьте UUID игрока вместо значения в примере.
+
+```sql
+insert into madzone.team_creators (user_id)
+values ('00000000-0000-0000-0000-000000000000')
+on conflict (user_id) do nothing;
+```
+
+Капитан открывает «Команда», создаёт экипаж и приглашает зарегистрированного игрока по точному нику. Игрок принимает или отклоняет приглашение на той же вкладке.
 
 ## Подключение бота
 

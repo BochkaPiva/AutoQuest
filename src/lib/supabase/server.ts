@@ -16,7 +16,7 @@ export async function serverSupabase() {
         try {
           for (const { name, value, options } of cookiesToSet) cookieStore.set(name, value, options);
         } catch {
-          // For server components, the account proxy refreshes the session.
+          // For server components, the proxy refreshes the session.
         }
       },
     },

@@ -8,6 +8,7 @@ import { ThemeControl } from "./theme-control";
 export function SiteHeader() {
   const pathname = usePathname();
   if (pathname === "/demo") return null;
+  const isHome = pathname === "/";
 
   return (
     <header className="site-header frame">
@@ -18,7 +19,10 @@ export function SiteHeader() {
         <Link className="nav-guide" href="/team" aria-current={pathname === "/team" ? "page" : undefined}>Команда</Link>
         <Link className="nav-guide" href="/#game">Как играть</Link>
         <ThemeControl />
-        <Link className="header-login" href="/sign-in">Войти</Link>
+        {isHome
+          ? <Link className="header-login" href="/sign-in">Войти</Link>
+          : <Link className="header-login header-profile" href="/account"
+              aria-current={pathname === "/account" ? "page" : undefined}>Профиль</Link>}
       </nav>
     </header>
   );

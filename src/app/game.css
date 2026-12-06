@@ -141,6 +141,27 @@
 .club-panel h2 { font-size: 1.03rem; font-weight: 810; line-height: 1.25; }
 .club-panel p { margin-top: 3px; color: var(--subtle); font-size: .86rem; }
 .team-members, .demo-run-details { display: flex; align-items: center; gap: var(--space-3); }
+.team-access, .team-sheet { display: grid; gap: var(--space-3); }
+.team-members > div { min-width: 0; }
+.team-sheet h2, .team-roster strong, .team-invites strong { overflow-wrap: anywhere; }
+.team-sheet .team-members h2 { font-size: clamp(1.25rem, 3vw, 1.75rem); }
+.team-roster, .team-invites { margin: 0; padding: 0; list-style: none; }
+.team-roster li, .team-invites li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.team-roster li:last-child, .team-invites li:last-child { padding-bottom: 0; }
+.team-roster span { color: var(--accent); font-size: .79rem; font-weight: 720; }
+.team-form { margin-top: var(--space-1); }
+.team-response-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.team-response-buttons .button { padding-inline: var(--space-3); }
+.team-sheet p.error, .team-access p.error { color: var(--negative); }
+.team-sheet p.success { color: var(--positive); }
 .demo-run-icon {
   display: grid;
   width: 44px;
