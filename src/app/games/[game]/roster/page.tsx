@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Icon } from "@/components/icons";
+import { PlayerMark } from "@/components/player-mark";
+import { ThemeControl } from "@/components/theme-control";
+import { gameDate, gameTime, guestLabels, isGameId, type Announcement, type RosterWorkspace } from "@/lib/game-registration";
+import { requirePlayer } from "@/lib/supabase/profile-session";
+import { playerHandle } from "@/lib/player-identity";
+import { GuestResponse, RosterForm } from "./roster-forms";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Стартовый состав" };
+
+export default async function RosterPage({ params }: { params: Promise<{ game: string }> }) {
+  const { game: gameId } = await params;
+  if (!isGameId(gameId)) notFound();
+  const { supabase } = await requirePlayer(`/games/${gameId}/roster`);
+  const [announcement, result] = await Promise.all([
+    supabase.rpc("game_catalog", { game: gameId }), supabase.rpc("game_roster_workspace", { game: gameId }),
+  ]);
+  if (announcement.error) return <main className="frame inner" id="main"><p className="empty-state" role="alert">Не удалось загрузить игру.</p></main>;
+  const game = (announcement.data as Announcement[] | null)?.[0];
+  if (!game) notFound();
+
+  const workspace = result.data as RosterWorkspace | null;
+  const roster = workspace?.captainRoster;
+  return (
+    <main className="roster-frame frame" id="main">
+      <header className="roster-top">
+        <Link href={`/games/${gameId}`} className="back-link"><Icon name="back" />{game.title}</Link>
+        <span className="mobile-theme"><ThemeControl /></span>
+      </header>
+      <h1>Стартовый состав</h1>
+      {result.error || !workspace ? (
+        <p className="empty-state" role="alert">Не удалось загрузить заявку.</p>
+      ) : (
+        <>
+          {roster?.lockedAt ? <section className="roster-locked">
+            <h2><Icon name="check" />Состав утверждён</h2>
+            <ul>{roster.lineup.map(({ id, nickname, isGuest }) => (
+              <li key={id} className="roster-player"><PlayerMark nickname={nickname} /><span>{playerHandle(nickname)}{isGuest && <small>Гость</small>}</span></li>
+            ))}</ul>
+          </section> : roster && workspace.registrationOpen ? <>
+            <p className="roster-deadline">До {gameDate(game, game.registrationClosesAt)}, {gameTime(game, game.registrationClosesAt)} · {game.city.name}</p>
+            <RosterForm game={gameId} roster={roster} max={game.maxPlayers} />
+          </> : !workspace.assignment && !workspace.guestInvites.length && (
+            <p className="empty-state">{workspace.registrationOpen ? "Заявку подаёт капитан. Гостевое приглашение появится здесь." : "Приём заявок завершён."}</p>
+          )}
+          {workspace.assignment && !roster?.lockedAt && <p className="roster-assignment"><Icon name="check" />
+            <span>Вы в составе «{workspace.assignment.teamName}»{workspace.assignment.isGuest ? " · Гость" : ""}</span></p>}
+          {workspace.assignment && game.hasRoom && (
+            <Link href={`/games/${gameId}/room`} className="button primary roster-login">Игровая комната <Icon name="arrow" /></Link>
+          )}
+          {workspace.guestInvites.map((invite) => (
+            <article key={invite.teamId} className="crew-invite">
+              <header><Icon name="team" /><div><h2>{invite.teamName}</h2><p>{invite.lockedAt ? "Состав утверждён"
+                : invite.status === "accepted" ? "Вы подтвердили участие"
+                  : invite.status === "pending" ? "Приглашение на игру" : guestLabels.declined}</p></div></header>
+              {!invite.lockedAt && workspace.registrationOpen && !workspace.assignment && <GuestResponse game={gameId} team={invite.teamId} />}
+            </article>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}

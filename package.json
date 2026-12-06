@@ -15,6 +15,7 @@
     "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/golos-text": "5.3.1",
     "@fontsource-variable/manrope": "5.3.0",
     "@fontsource-variable/oxanium": "5.3.0",
     "@fontsource-variable/unbounded": "5.3.0",

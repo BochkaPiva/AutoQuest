@@ -1,5 +1,9 @@
 @import "./tokens.css";
 @import "./game.css";
+@import "./crew.css";
+@import "./operations.css";
+@import "./identity.css";
+@import "./entry.css";
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

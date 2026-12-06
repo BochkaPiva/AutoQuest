@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DemoRunSummary } from "@/components/demo-run-summary";
+import { requirePlayer } from "@/lib/supabase/profile-session";
 
 export const metadata: Metadata = { title: "Рейтинг" };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,8 @@ function seasonLabel() {
   return `${month <= 5 ? "Весна" : month <= 8 ? "Лето" : "Осень"} ${year}`;
 }
 
-export default function RatingPage() {
+export default async function RatingPage() {
+  await requirePlayer("/rating");
   return <main className="frame inner club-frame" id="main">
     <header className="section-heading"><h1>Рейтинг</h1></header>
     <section className="club-panel rating-panel" aria-labelledby="rating-title">

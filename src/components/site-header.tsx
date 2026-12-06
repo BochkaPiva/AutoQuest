@@ -4,25 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Brand } from "./brand";
 import { ThemeControl } from "./theme-control";
+import { isEntryPath } from "@/lib/auth-destination";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  if (pathname === "/demo") return null;
-  const isHome = pathname === "/";
+  if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)) return null;
+  const operations = pathname === "/operations" || pathname.startsWith("/operations/");
+  const hasMobileHeader = pathname === "/team" || pathname.startsWith("/games/") || operations;
 
   return (
-    <header className="site-header frame">
+    <header className={`site-header frame${hasMobileHeader ? " hide-mobile-header" : ""}`}>
       <Brand />
       <nav className="header-actions" aria-label="Навигация">
-        <Link className="nav-guide" href="/games" aria-current={pathname === "/games" ? "page" : undefined}>Игры</Link>
+        <Link className="nav-guide" href="/games" aria-current={pathname === "/games" || pathname.startsWith("/games/") ? "page" : undefined}>Игры</Link>
         <Link className="nav-guide" href="/rating" aria-current={pathname === "/rating" ? "page" : undefined}>Рейтинг</Link>
         <Link className="nav-guide" href="/team" aria-current={pathname === "/team" ? "page" : undefined}>Команда</Link>
         <Link className="nav-guide" href="/#game">Как играть</Link>
         <ThemeControl />
-        {isHome
-          ? <Link className="header-login" href="/sign-in">Войти</Link>
-          : <Link className="header-login header-profile" href="/account"
-              aria-current={pathname === "/account" ? "page" : undefined}>Профиль</Link>}
+        <Link className="header-login header-profile" href="/account"
+          aria-current={pathname === "/account" || operations ? "page" : undefined}>Профиль</Link>
       </nav>
     </header>
   );

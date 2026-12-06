@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Icon } from "@/components/icons";
 import { answerInvite, createTeam, invitePlayer, type TeamActionState } from "./actions";
 
 function Feedback({ state }: { state: TeamActionState }) {
@@ -25,9 +26,9 @@ export function InvitePlayerForm() {
   const [state, action, pending] = useActionState(invitePlayer, {});
   return (
     <form className="auth-form team-form" action={action} aria-busy={pending}>
-      <label className="form-label" htmlFor="player-nickname">Никнейм игрока</label>
+      <label className="form-label" htmlFor="player-nickname">@ник игрока</label>
       <input className="field" id="player-nickname" name="player-nickname" autoComplete="off"
-        minLength={3} maxLength={24} required />
+        minLength={3} maxLength={25} autoCapitalize="none" spellCheck={false} required />
       <button className="button primary" disabled={pending}>{pending ? "Отправляем…" : "Пригласить"}</button>
       <Feedback state={state} />
     </form>
@@ -39,8 +40,8 @@ export function InviteResponseForm({ inviteId, canAccept }: { inviteId: string; 
   return (
     <form className="team-response" action={action} aria-busy={pending}>
       <div className="team-response-buttons">
-        {canAccept && <button className="button primary" name="answer" value="accept" disabled={pending}>Принять</button>}
-        <button className="button secondary" name="answer" value="decline" disabled={pending}>Отклонить</button>
+        <button className="button secondary" name="answer" value="decline" disabled={pending}><Icon name="close" />Отклонить</button>
+        {canAccept && <button className="button primary" name="answer" value="accept" disabled={pending}><Icon name="check" />Принять</button>}
       </div>
       <Feedback state={state} />
     </form>

@@ -1,0 +1,89 @@
+.identity-form { display: grid; gap: 15px; }
+.identity-field { display: grid; gap: 6px; min-width: 0; }
+.identity-field > label { font-size: .9rem; font-weight: 750; }
+.identity-field > label span { font-size: .78rem; font-weight: 500; color: var(--subtle); margin-left: 5px; }
+.identity-form .button.primary { justify-content: space-between; min-height: 49px; }
+.identity-form .form-note { margin: 0; }
+.identity-sign-out { margin-top: 12px; }
+.identity-select, .identity-handle-input { position: relative; width: 100%; }
+.identity-select > svg, .identity-handle-input > span {
+  position: absolute; top: 50%; left: 13px; translate: 0 -50%; pointer-events: none; color: var(--accent);
+}
+.identity-select > svg { width: 17px; height: 17px; }
+.identity-select > svg:last-child { left: auto; right: 12px; color: var(--subtle); }
+.identity-select .field { appearance: none; padding-inline: 39px 38px; font: inherit; }
+.identity-handle-input .field { padding-left: 34px; font-weight: 750; }
+.identity-handle-input > span { font-weight: 800; }
+.identity-handle-input .field::placeholder { font-weight: 500; }
+
+.player-profile { max-width: 640px; }
+.profile-identity {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  min-height: 205px;
+  display: grid;
+  align-items: end;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: #f4f5f7;
+  background: #0c0d0f url("/images/crew-night.webp") 70% 54% / cover no-repeat;
+}
+.profile-identity::after {
+  position: absolute; z-index: -1; content: ""; inset: 0;
+  background: linear-gradient(90deg, rgb(8 10 12 / .94), rgb(8 10 12 / .19)), linear-gradient(0deg, #0c0d0f, transparent 70%);
+}
+.profile-identity-text { display: grid; justify-items: start; gap: 5px; min-width: 0; padding: 18px; }
+.profile-identity .player-mark {
+  width: 48px; height: 48px; font: 820 1rem var(--font-display);
+  color: #d7ff32; background: #14190c; border-color: #b7d63f80; border-radius: 12px;
+}
+.profile-identity h2 {
+  color: #d7ff32; font: 800 clamp(1.05rem, 5vw, 1.8rem)/1.2 var(--font-display);
+  letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+.profile-identity p { color: #dbdce0; overflow-wrap: anywhere; }
+.profile-identity .profile-city { display: flex; align-items: center; gap: 6px; color: #bcc1cb; font-size: .81rem; }
+.profile-city svg { width: 14px; height: 14px; }
+.profile-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0 16px; padding: 9px 0;
+  border-block: 1px solid var(--line);
+}
+.profile-stats > div { display: grid; align-content: start; justify-items: center; gap: 2px; padding: 3px; text-align: center; }
+.profile-stats > div + div { border-left: 1px solid var(--line); }
+.profile-stats dt { font-size: .72rem; color: var(--subtle); }
+.profile-stats dd { grid-row: 1; margin: 0; font-size: 1.16rem; font-weight: 830; font-variant-numeric: tabular-nums; }
+.profile-edit { border-block: 1px solid var(--line); margin-top: 13px; }
+.profile-edit summary { display: flex; align-items: center; justify-content: space-between; min-height: 46px; gap: 8px; list-style: none; font-weight: 760; cursor: pointer; }
+.profile-edit summary::-webkit-details-marker { display: none; }
+.profile-edit[open] summary svg { transform: rotate(180deg); }
+.profile-edit .identity-form, .profile-edit > p { padding: 7px 0 14px; }
+.profile-operator { margin-top: 10px; }
+
+.shum-connection {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0 16px;
+  margin-top: 13px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 24px;
+}
+.shum-connection header {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.shum-connection img { width: 66px; height: auto; }
+.shum-connection h2 { font-size: 1.06rem; font-weight: 810; }
+.shum-connection header p, .shum-confirm { font-size: .85rem; color: var(--subtle); overflow-wrap: anywhere; }
+.shum-confirm strong, .shum-connected-icon { color: var(--accent); }
+.shum-action { display: grid; justify-items: start; gap: 9px; }
+.shum-action > .button { min-height: 46px; }
+.shum-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; }
+.shum-actions-row .text-button, .shum-action > .text-button { display: inline-flex; min-height: 44px; align-items: center; }
+.shum-actions-row .text-button:last-child { color: var(--subtle); }
+@media (max-width: 430px) {
+  .shum-action > .button { width: 100%; justify-content: space-between; }
+}

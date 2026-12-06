@@ -1,0 +1,40 @@
+.ops-frame { max-width: 580px; padding: 8px 0 32px; }
+.ops-frame h1 { margin: 0 0 16px; font-size: clamp(1.45rem, 6vw, 2rem); line-height: 1.15; font-weight: 850; letter-spacing: -.045em; }
+.ops-frame > .roster-top { margin-bottom: 4px; }
+.ops-console { display: grid; gap: 12px; }
+.ops-summary, .ops-section, .ops-game-list li {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.ops-summary { display: flex; align-items: center; gap: 12px; padding: 10px; }
+.ops-summary img { flex: 0 0 76px; height: 72px; border-radius: 9px; object-fit: cover; }
+.ops-summary h2 { font-size: 1.12rem; font-weight: 850; overflow-wrap: anywhere; }
+.ops-summary p { color: var(--subtle); font-size: .83rem; font-weight: 760; }
+.ops-summary p::before { content: ""; display: inline-block; margin-right: 6px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ops-summary p[data-phase="active"] { color: var(--accent); }
+.ops-summary p[data-phase="paused"] { color: var(--color-warning); }
+.ops-summary span, .ops-team small, .ops-event small, .ops-game-list small { display: block; color: var(--subtle); font-size: .77rem; }
+.ops-console .ops-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ops-controls > .button { display: flex; flex-direction: column; min-height: 70px; padding: 8px 4px; font-size: clamp(.74rem, 3.2vw, .93rem); gap: 5px; }
+.ops-controls > .button svg { width: 21px; height: 21px; }
+.ops-finish { grid-column: 1 / -1; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.ops-finish p { margin-bottom: 10px; font-size: .86rem; }
+.ops-finish > div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.ops-section summary, .ops-game-list a { display: flex; align-items: center; gap: 9px; min-height: 49px; padding: 9px 12px; }
+.ops-section summary { cursor: pointer; list-style: none; }
+.ops-section summary::-webkit-details-marker { display: none; }
+.ops-section summary strong, .ops-game-list a span { flex: 1; min-width: 0; }
+.ops-section summary span { color: var(--subtle); font-size: .82rem; }
+.ops-section[open] summary > svg:last-child { transform: rotate(180deg); }
+.ops-section summary > svg, .ops-game-list a > svg { width: 18px; height: 18px; color: var(--subtle); }
+.ops-section ul, .ops-game-list { list-style: none; margin: 0; padding: 0; }
+.ops-game-list { display: grid; gap: 8px; }
+.ops-section > p, .ops-message { padding: 0 12px 12px; }
+.ops-message { display: grid; gap: 8px; }
+.ops-message label { color: var(--subtle); font-size: .81rem; }
+.ops-message textarea { resize: vertical; font: inherit; }
+.ops-team, .ops-event { padding: 9px 12px; border-top: 1px solid var(--line); font-size: .88rem; overflow-wrap: anywhere; }
+.ops-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.ops-team > div:last-child { text-align: right; }
+.ops-event p { margin-top: 4px; white-space: pre-wrap; }

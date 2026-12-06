@@ -1,53 +1,85 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { serverSupabase } from "@/lib/supabase/server";
-import { siteOrigin } from "@/lib/config";
+import { authCookieOptions, siteOrigin } from "@/lib/config";
+import { authDestination, authDestinationCookie } from "@/lib/auth-destination";
+import { telegramLinkIntentCookie } from "@/lib/telegram-connection";
+import { clearEmailAttempt, readEmailAttempt, writeEmailAttempt } from "@/lib/supabase/email-attempt";
+import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
 import type { LoginState } from "./login-form";
 
 export async function emailLogin(previous: LoginState, form: FormData): Promise<LoginState> {
   const intent = form.get("intent");
-  if (intent === "reset") return { step: "email", email: previous.email };
+  if (intent === "reset") {
+    await clearEmailAttempt();
+    return { step: "email", email: previous.email };
+  }
 
   const supabase = await serverSupabase();
   if (!supabase) return { ...previous, error: "Вход пока недоступен." };
+  const attempt = await readEmailAttempt();
+  if ((intent === "verify" || intent === "resend") && !attempt) {
+    return { step: "email", email: previous.email, error: "Запросите новый код." };
+  }
 
-  if (previous.step === "otp" && intent === "verify") {
+  if (intent === "verify" && attempt) {
     const token = String(form.get("token") ?? "").trim();
     if (!/^\d{6,10}$/.test(token)) return { ...previous, error: "Введите код из письма." };
 
-    const { error } = await supabase.auth.verifyOtp({ email: previous.email, token, type: "email" });
-    if (error) return { ...previous, error: "Не удалось подтвердить код. Проверьте его или запросите новый." };
-    redirect("/account");
+    const { error } = await supabase.auth.verifyOtp({ email: attempt.email, token, type: "email" });
+    if (error) return { step: "otp", email: attempt.email, resendAt: attempt.resendAt,
+      error: error.code === "otp_expired" ? "Срок действия кода истёк. Запросите новый."
+        : !error.status || error.status >= 500 ? "Не удалось связаться с сервером. Повторите попытку."
+        : "Код неверный или устарел. Проверьте его или запросите новый." };
+    await clearEmailAttempt();
+    redirect(await destinationAfterSignIn(supabase, form.get("next")));
   }
 
-  const email = String(previous.step === "otp" ? previous.email : (form.get("email") ?? "")).trim().toLowerCase();
+  if (intent !== "send" && intent !== "resend") return { ...previous, error: "Выберите действие." };
+  const email = String((intent === "resend" ? attempt?.email : form.get("email")) ?? "").trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { step: "email", email, error: "Проверьте адрес почты." };
   }
 
+  if (attempt?.email === email && Date.now() < attempt.resendAt) {
+    return { step: "otp", email, resendAt: attempt.resendAt };
+  }
   const { error } = await supabase.auth.signInWithOtp({ email });
   if (error) {
     return {
       step: previous.step,
       email,
-      error: error.status === 429 ? "Подождите немного, прежде чем запросить новый код." : "Не удалось отправить код. Попробуйте снова.",
+      resendAt: attempt?.resendAt,
+      error: error.status === 429 ? "Подождите минуту и запросите код снова." : "Не удалось отправить код. Попробуйте снова.",
     };
   }
-  return { step: "otp", email };
+  const challenge = await writeEmailAttempt(email);
+  return { step: "otp", email, resendAt: challenge.resendAt, sent: intent === "resend" };
 }
 
-export async function telegramLogin() {
+export async function telegramLogin(form: FormData) {
+  const next = authDestination(form.get("next"));
+  const failure = `/sign-in?${new URLSearchParams({ status: "telegram", next })}`;
   const origin = siteOrigin();
   const supabase = await serverSupabase();
   if (!supabase || !origin || process.env.TELEGRAM_LOGIN_ENABLED !== "true") {
-    redirect("/sign-in?status=telegram");
+    redirect(failure);
   }
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "custom:telegram",
-    options: { redirectTo: new URL("/auth/callback", origin).href },
+    options: {
+      redirectTo: new URL("/auth/callback", origin).href,
+      scopes: process.env.TELEGRAM_LOGIN_BOT_ACCESS === "true" ? "openid profile telegram:bot_access" : undefined,
+    },
   });
-  if (error || !data.url) redirect("/sign-in?status=telegram");
+  if (error || !data.url) redirect(failure);
+  const jar = await cookies();
+  jar.set(telegramLinkIntentCookie, "", { ...authCookieOptions, path: "/auth/callback", maxAge: 0 });
+  jar.set(authDestinationCookie, next, {
+    ...authCookieOptions, path: "/auth/callback", maxAge: 600,
+  });
   redirect(data.url);
 }

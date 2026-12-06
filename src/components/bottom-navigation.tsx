@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
+import { isEntryPath } from "@/lib/auth-destination";
 
 const items = [
   { href: "/games", icon: "game", label: "Игры" },
@@ -13,11 +14,12 @@ const items = [
 
 export function BottomNavigation() {
   const pathname = usePathname();
-  if (pathname === "/demo") return null;
+  if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)) return null;
 
   return <nav className="bottom-nav" aria-label="Разделы MADZONE">
     {items.map((item) => {
-      const current = item.href === pathname || (item.href === "/account" && pathname === "/sign-in");
+      const current = item.href === pathname || pathname.startsWith(item.href + "/")
+        || (item.href === "/account" && (pathname === "/operations" || pathname.startsWith("/operations/")));
       return <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined} data-section={item.icon}>
         <Icon name={item.icon} /><span>{item.label}</span>
       </Link>;

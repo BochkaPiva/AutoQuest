@@ -46,7 +46,7 @@ on conflict (user_id) do nothing;
 ## Подключение бота
 
 1. Выпустите токен [@MadzoneShumBot](https://t.me/MadzoneShumBot) через BotFather. Если токен оказался в переписке или журнале, отзовите его перед настройкой.
-2. Сохраните новый `TELEGRAM_BOT_TOKEN` и отдельное случайное значение `TELEGRAM_WEBHOOK_SECRET` как серверные секреты Vercel. Укажите постоянный HTTPS-адрес деплоя в `AUTOQUEST_URL`.
+2. Сохраните новый `TELEGRAM_BOT_TOKEN`, отдельное случайное значение `TELEGRAM_WEBHOOK_SECRET` и серверный `SUPABASE_SECRET_KEY` как секреты Vercel. Укажите постоянный HTTPS-адрес деплоя в `AUTOQUEST_URL`. [Настройка входа и допуска в экипаж](docs/telegram-linking.md#включение-на-пилоте)
 3. После деплоя укажите те же три значения в локальном `.env.local` и запустите `npm run telegram:webhook -- configure`. Команда сверяет имя бота и подтверждает адрес вебхука. `npm run telegram:webhook` показывает состояние без изменения адреса. Обычный приватный режим Vercel может блокировать вызов Telegram, поэтому вебхук и Mini App должны открываться на выбранном HTTPS-адресе.
 4. Напишите `/start` боту в личке. Он предложит открыть демо как Mini App. Вход в профиль из Mini App использует тот же OIDC, что и сайт.
 

@@ -1,15 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { type Announcement } from "@/lib/game-registration";
+import type { PlayerCity } from "@/lib/player-identity";
+import { requirePlayer } from "@/lib/supabase/profile-session";
 import { GamesCatalog } from "./games-catalog";
 
 export const metadata: Metadata = { title: "Игры" };
+export const dynamic = "force-dynamic";
 
-export default function GamesPage() {
+export default async function GamesPage() {
+  const { supabase, profile } = await requirePlayer("/games");
+  const [reply, citiesReply] = await Promise.all([
+    supabase.rpc("game_catalog"), supabase.rpc("game_cities"),
+  ]);
+  const cities = (citiesReply?.data as PlayerCity[] | null) ?? [];
+  const homeCity = profile?.home_city;
+  const defaultCity = cities.some(({ slug }) => slug === homeCity) ? homeCity ?? "" : "";
   return <main className="frame inner games-frame" id="main">
     <header className="section-heading">
       <h1>Игры</h1>
       <Link href="/#game" className="section-guide">Как играть</Link>
     </header>
-    <GamesCatalog />
+    {reply?.error && <p className="form-note" role="status">Анонсы сейчас недоступны.</p>}
+    <GamesCatalog key={defaultCity} announcements={(reply?.data as Announcement[] | null) ?? []}
+      cities={cities} defaultCity={defaultCity} />
   </main>;
 }

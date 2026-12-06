@@ -52,7 +52,7 @@ async function main() {
       throw new Error("Заполните отдельный TELEGRAM_WEBHOOK_SECRET.");
     }
     const url = deploymentUrl();
-    await telegram("setWebhook", { url, secret_token: secret, allowed_updates: ["message"] });
+    await telegram("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "my_chat_member"] });
     const state = await telegram("getWebhookInfo");
     if (state.url !== url) throw new Error("Telegram не подтвердил новый адрес вебхука.");
     console.log(`Вебхук @${bot.username} подтверждён.`);

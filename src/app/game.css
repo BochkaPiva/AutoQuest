@@ -32,6 +32,23 @@
   font-weight: 720;
 }
 .section-guide:hover { color: var(--accent); }
+.game-city-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--subtle);
+  font-size: .83rem;
+}
+.game-city-filter select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--color-surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
 .game-filters {
   display: flex;
   flex-wrap: wrap;
@@ -200,6 +217,26 @@
   text-align: center;
 }
 .game-header p { font-size: .96rem; font-weight: 780; }
+.live-room .game-header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+.live-room .game-header p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-connection { display: flex; align-items: center; gap: 6px; font-size: .75rem; color: var(--positive); white-space: nowrap; }
+.room-connection::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.room-connection[data-status="offline"], .room-connection[data-status="denied"] { color: var(--negative); }
+.room-counts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-block: 12px 4px; color: var(--subtle); font-size: .83rem; }
+.room-counts strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.live-stage .task-photo { max-height: 180px; object-fit: cover; }
+.live-stage .hint-button { margin-top: 12px; }
+.live-stage .hint-button span { margin-left: auto; font-size: .8rem; }
+.room-feedback { margin: 8px 2px 0; min-height: 1.4em; }
+.room-paused { display: flex; gap: 7px; align-items: center; color: var(--color-warning); font-size: .88rem; }
+.room-paused svg, .room-announcement svg { width: 17px; height: 17px; }
+.room-announcement { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); overflow-wrap: anywhere; }
+.room-announcement strong { display: flex; gap: 8px; align-items: center; color: var(--accent); }
+.room-announcement p, .room-announcement details { margin-top: 6px; white-space: pre-wrap; }
+.room-announcement summary { cursor: pointer; color: var(--subtle); }
+.room-end ul { padding: 0; margin: 12px 0 0; list-style: none; }
+.room-end li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
+.room-end li span { color: var(--subtle); font-size: .85rem; }
 .icon-button { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; border-radius: var(--radius-md); list-style: none; }
 .icon-button:hover { background: var(--surface); }
 .icon-button::-webkit-details-marker { display: none; }

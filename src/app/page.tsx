@@ -1,49 +1,43 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Icon } from "@/components/icons";
-import { telegramBotUrl } from "@/lib/telegram";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import { authDestination, profileSetupUrl, signInUrl } from "@/lib/auth-destination";
+import { playerIsReady } from "@/lib/player-identity";
+import { playerSession } from "@/lib/supabase/profile-session";
+import { EntryDocuments } from "@/components/entry-documents";
 
-const steps = [
-  { icon: "compass", title: "Разгадайте место", text: "На каждом этапе вас ждёт загадка, которая ведёт к следующей точке." },
-  { icon: "pin", title: "Найдите коды", text: "Введите находки в общей комнате. Команда сразу увидит, что уже зачтено." },
-  { icon: "flag", title: "Закройте маршрут", text: "После финиша смотрите результат команды и свой вклад." },
-] as const;
+export default async function Home({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const [query, session] = await Promise.all([searchParams, playerSession()]);
+  const next = authDestination(query.next);
+  const target = session
+    ? playerIsReady(session.profile) ? next : profileSetupUrl(next)
+    : signInUrl(next);
 
-export default function Home() {
   return (
-    <main className="frame" id="main">
-      <section className="hero" aria-labelledby="home-title">
-        <div className="hero-copy">
-          <p className="hero-category">Командные автоквесты</p>
-          <h1 id="home-title">Город как<br />игровое поле.</h1>
-          <p className="hero-description">Соберите экипаж, разгадайте локации и найдите коды на маршруте.</p>
-          <div className="hero-actions">
-            <Link href="/games" className="button primary">Смотреть игры <Icon name="arrow" /></Link>
-            <Link href="/demo" className="button secondary">Демо</Link>
-          </div>
+    <main className="entry-surface welcome" id="main">
+      <section className="welcome-hero" aria-labelledby="welcome-title">
+        <Image src="/images/welcome-night.webp" className="welcome-image" alt="" fill preload
+          sizes="(max-width: 640px) 100vw, 600px" />
+        <div className="welcome-brand">
+          <h1 id="welcome-title" className="welcome-wordmark">
+            <Image className="welcome-mark" src="/brand/monogram.webp" width={146} height={73} alt="" priority />
+            <Image className="welcome-word" src="/brand/wordmark.webp" width={484} height={60}
+              alt="MADZONE" priority />
+          </h1>
+          <p>Городская<br />игровая платформа</p>
         </div>
-        <div className="hero-visual">
-          <picture>
-            <source media="(max-width: 720px)" srcSet="/images/night-route-mobile.webp" />
-            {/* The two sources are already compressed for their target widths. */}
-            <img src="/images/night-route.webp" width="1536" height="1024" alt="" fetchPriority="high" />
-          </picture>
+        <div className="welcome-actions">
+          <Link className="entry-action entry-primary" href={target}>
+            {session ? "Продолжить" : "Войти или зарегистрироваться"}<ArrowRight aria-hidden="true" />
+          </Link>
+          <a className="welcome-more" href="#game">Узнать о проекте<ArrowDown aria-hidden="true" /></a>
         </div>
       </section>
-      <section id="game" className="how" aria-labelledby="how-title">
-        <h2 id="how-title">Как проходит игра</h2>
-        <ol className="steps">
-          {steps.map((step) => (
-            <li key={step.title}>
-              <Icon name={step.icon} />
-              <div><h3>{step.title}</h3><p>{step.text}</p></div>
-            </li>
-          ))}
-        </ol>
+      <section id="game" className="welcome-about" aria-labelledby="about-title">
+        <h2 id="about-title">Как проходит игра</h2>
+        <p>Соберите экипаж, разгадайте локации и найдите коды на городском маршруте. В игровой комнате команда видит общий прогресс, а на финише — результат и вклад каждого.</p>
+        <EntryDocuments />
       </section>
-      <footer className="site-footer">
-        <span>MADZONE</span>
-        <a href={telegramBotUrl}>Бот в Telegram <Icon name="arrow" /></a>
-      </footer>
     </main>
   );
 }

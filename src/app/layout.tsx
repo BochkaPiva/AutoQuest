@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/unbounded";
 import "@fontsource-variable/oxanium";
+import "@fontsource-variable/golos-text";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
