@@ -1,0 +1,116 @@
+import Image from "next/image";
+import { useRef, useState } from "react";
+import { Icon } from "./icons";
+
+export function GameTimer({ seconds }: { seconds: number | null }) {
+  const formatted = seconds === null ? "–:–:–" : [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ].map((part) => String(part).padStart(2, "0")).join(":");
+
+  return <section className="game-timer" aria-label="Таймер игры">
+    <span>До конца игры</span>
+    <div role="timer" aria-label={seconds === null ? "Синхронизация таймера" : undefined}>{formatted}</div>
+  </section>;
+}
+
+export function GameProgress({ completed, current, total }: { completed: number; current: number; total: number }) {
+  return <div className="game-progress">
+    <p>Задание <strong>{String(current).padStart(2, "0")}</strong> / {String(total).padStart(2, "0")}</p>
+    <div className="progress-segments" role="progressbar" aria-label="Завершённые задания"
+      aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}>
+      {Array.from({ length: total }, (_, step) => (
+        <span key={step} data-state={step < completed ? "done" : step + 1 === current ? "current" : "pending"} />
+      ))}
+    </div>
+  </div>;
+}
+
+export function TaskCard({ title, children, photo, audio, coordinates }: {
+  title: string;
+  children: React.ReactNode;
+  photo?: { src: string; alt: string; width: number; height: number };
+  audio?: { src: string; caption: string };
+  coordinates?: { label: string; url: string };
+}) {
+  return <section className="task-card" aria-labelledby="demo-title">
+    <h1 id="demo-title" tabIndex={-1}>{title}</h1>
+    <div className="task-copy">{children}</div>
+    {photo && <Image src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} className="task-photo" />}
+    {audio && <figure className="task-audio">
+      <figcaption>{audio.caption}</figcaption>
+      <audio src={audio.src} controls preload="none" aria-label={audio.caption} />
+    </figure>}
+    {coordinates && <a className="task-link" href={coordinates.url}><Icon name="pin" />{coordinates.label}</a>}
+  </section>;
+}
+
+export function CodeInput({ id, value, readOnly, invalid, feedbackId, codeLength, onChange }: {
+  id: string;
+  value: string;
+  readOnly: boolean;
+  invalid: boolean;
+  feedbackId: string;
+  codeLength?: number;
+  onChange: (value: string) => void;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  const [pasteUnavailable, setPasteUnavailable] = useState(false);
+  const slots = codeLength && codeLength <= 10 ? codeLength : 0;
+  const exactFit = slots > 0 && Array.from(value).length <= 10;
+
+  async function pasteCode() {
+    try {
+      const code = (await navigator.clipboard.readText()).trim();
+      if (!field.current || field.current.readOnly) return;
+      if (code) onChange(code);
+      setPasteUnavailable(!code);
+    } catch {
+      setPasteUnavailable(true);
+    }
+    field.current?.focus();
+  }
+
+  return <>
+    <div className="code-entry">
+      <div className="code-entry-field">
+        <label className="visually-hidden" htmlFor={id}>Код</label>
+        <input ref={field} id={id} name="code" className="field code-field"
+          placeholder={slots ? undefined : "Введите код"} data-spaced={exactFit}
+          autoComplete="off" autoCapitalize="characters" spellCheck={false} required
+          aria-describedby={feedbackId} aria-invalid={invalid} readOnly={readOnly}
+          value={value} onChange={(event) => {
+            setPasteUnavailable(false);
+            onChange(event.target.value);
+          }} />
+        {slots > 0 && !value && <span className="code-slots" aria-hidden="true">
+          {Array.from({ length: slots }, (_, index) => <i key={index} />)}
+        </span>}
+      </div>
+      <button type="button" className="button secondary paste-code" aria-label="Вставить код"
+        title="Вставить код" disabled={readOnly} onClick={pasteCode}><Icon name="paste" /></button>
+    </div>
+    {pasteUnavailable && <p className="form-note" role="status">Вставьте код через меню поля.</p>}
+  </>;
+}
+
+export type MascotMood = "neutral" | "curious" | "happy" | "ironic" | "surprised" | "warning" | "asleep" | "victory";
+
+const mascotImages: Record<MascotMood, string> = {
+  neutral: "/images/shum.webp",
+  curious: "/images/shum.webp",
+  happy: "/images/shum.webp",
+  ironic: "/images/shum.webp",
+  surprised: "/images/shum.webp",
+  warning: "/images/shum.webp",
+  asleep: "/images/shum.webp",
+  victory: "/images/shum.webp",
+};
+
+export function MascotMessage({ children, mood = "neutral" }: { children: React.ReactNode; mood?: MascotMood }) {
+  return <aside className="mascot-message" data-mood={mood}>
+    <Image src={mascotImages[mood]} alt="" width={88} height={88} />
+    <div className="mascot-bubble"><strong>ШУМ</strong><p>{children}</p></div>
+  </aside>;
+}

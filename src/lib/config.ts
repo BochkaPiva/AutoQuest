@@ -1,0 +1,25 @@
+export function supabaseConfig() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  return url && key ? { url, key } : null;
+}
+
+export const authCookieOptions = {
+  path: "/",
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+} as const;
+
+export function siteOrigin() {
+  const value = process.env.AUTOQUEST_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:3000" : "");
+  try {
+    const url = new URL(value);
+    const local = process.env.NODE_ENV === "development"
+      && url.protocol === "http:"
+      && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+    return url.protocol === "https:" || local ? url.origin : null;
+  } catch {
+    return null;
+  }
+}

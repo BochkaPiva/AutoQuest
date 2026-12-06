@@ -1,0 +1,63 @@
+:root {
+  color-scheme: dark;
+  --color-background: light-dark(#f4f5f7, #0c0d0f);
+  --color-surface: light-dark(#fff, #15171b);
+  --color-surface-elevated: light-dark(#ebedf0, #1d1f24);
+  --color-surface-hover: light-dark(#e2e5e9, #25282d);
+  --color-accent: #d9ff43;
+  --color-accent-hover: #e3ff70;
+  --color-accent-pressed: #c4e831;
+  --color-accent-muted: rgb(217 255 67 / .1);
+  --color-accent-glow: rgb(217 255 67 / .15);
+  --color-text-primary: light-dark(#14161b, #f4f5f7);
+  --color-text-secondary: light-dark(#4a505b, #a0a3ab);
+  --color-text-muted: light-dark(#5c626d, #777b84);
+  --color-text-on-accent: #0c0d0f;
+  --color-border: light-dark(#cdd1d7, #292c32);
+  --color-border-strong: light-dark(#8a919c, #3d4149);
+  --color-success: light-dark(#22643d, #46d98a);
+  --color-error: light-dark(#a01e31, #ff4d5e);
+  --color-warning: light-dark(#87520b, #ffb547);
+  --color-info: light-dark(#1d5cae, #649bff);
+  --font-interface: "Manrope Variable", system-ui, sans-serif;
+  --font-display: "Unbounded Variable", var(--font-interface);
+  --font-timer: "Oxanium Variable", var(--font-interface);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+  --shadow-float: 0 12px 32px rgb(0 0 0 / .24);
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --layer-menu: 5;
+  --layer-nav: 10;
+  --header-height: 76px;
+  --page: var(--color-background);
+  --surface: var(--color-surface);
+  --panel: var(--color-surface-elevated);
+  --ink: var(--color-text-primary);
+  --subtle: var(--color-text-secondary);
+  --line: var(--color-border);
+  --accent: light-dark(#405714, var(--color-accent));
+  --action: var(--color-accent);
+  --action-text: var(--color-text-on-accent);
+  --focus: light-dark(#4f680b, var(--color-accent));
+  --positive: var(--color-success);
+  --negative: var(--color-error);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="system"] { color-scheme: light dark; }
