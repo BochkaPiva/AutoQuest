@@ -1,17 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { refresh } from "next/cache";
 import { serverSupabase } from "@/lib/supabase/server";
 import { authDestination, signInUrl } from "@/lib/auth-destination";
 import { normalizeHandle } from "@/lib/player-identity";
 
 export type ProfileFeedback = {
   issue?: { field: "nickname" | "city" | "name" | "documents" | "form"; message: string };
-  saved?: true;
 };
 
-export async function saveProfile(next: string | null, _previous: ProfileFeedback, form: FormData): Promise<ProfileFeedback> {
+export async function saveProfile(next: string, _previous: ProfileFeedback, form: FormData): Promise<ProfileFeedback> {
   const nickname = normalizeHandle(form.get("nickname"));
   const city = form.get("city");
   const rawName = form.get("display-name");
@@ -29,9 +27,7 @@ export async function saveProfile(next: string | null, _previous: ProfileFeedbac
   if (!supabase || !session?.data?.claims.sub || session.data.claims.is_anonymous === true) redirect(signInUrl(next));
 
   const values = { p_nickname: nickname, p_city: city, p_name: name || null };
-  const { error } = next === null
-    ? await supabase.rpc("save_player_profile", { ...values, p_edit_name: true })
-    : await supabase.rpc("complete_player_profile", { ...values, p_acceptances: {
+  const { error } = await supabase.rpc("complete_player_profile", { ...values, p_acceptances: {
       rules: form.get("accept-rules")?.toString() ?? null, consent: form.get("accept-consent")?.toString() ?? null,
     } });
   if (error?.code === "23505") return { issue: { field: "nickname", message: "Этот @ник уже занят. Попробуйте другой." } };
@@ -40,9 +36,7 @@ export async function saveProfile(next: string | null, _previous: ProfileFeedbac
     issue: { field: "documents", message: "Документы обновились. Обнови страницу и проверь их перед сохранением." },
   };
   if (error) return { issue: { field: "form", message: "Профиль не сохранился. Попробуйте ещё раз." } };
-  if (next !== null) redirect(authDestination(next));
-  refresh();
-  return { saved: true };
+  redirect(authDestination(next));
 }
 
 export async function signOut() {

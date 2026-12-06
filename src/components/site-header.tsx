@@ -10,7 +10,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)) return null;
   const operations = pathname === "/operations" || pathname.startsWith("/operations/");
-  const hasMobileHeader = pathname === "/team" || pathname.startsWith("/games/") || operations;
+  const profile = pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/players/");
+  const hasMobileHeader = pathname === "/team" || pathname.startsWith("/games/") || operations || profile;
 
   return (
     <header className={`site-header frame${hasMobileHeader ? " hide-mobile-header" : ""}`}>
@@ -22,7 +23,7 @@ export function SiteHeader() {
         <Link className="nav-guide" href="/#game">Как играть</Link>
         <ThemeControl />
         <Link className="header-login header-profile" href="/account"
-          aria-current={pathname === "/account" || operations ? "page" : undefined}>Профиль</Link>
+          aria-current={profile || operations ? "page" : undefined}>Профиль</Link>
       </nav>
     </header>
   );

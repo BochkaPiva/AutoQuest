@@ -14,7 +14,8 @@ const items = [
 
 export function BottomNavigation() {
   const pathname = usePathname();
-  if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)) return null;
+  if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)
+    || /^\/account\/(edit|settings|arsenal)$/.test(pathname) || pathname.startsWith("/players/")) return null;
 
   return <nav className="bottom-nav" aria-label="Разделы MADZONE">
     {items.map((item) => {

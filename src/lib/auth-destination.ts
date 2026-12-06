@@ -2,6 +2,7 @@ import { isGameId } from "./game-registration";
 
 export function authDestination(value: unknown): string {
   if (value === "/games" || value === "/account" || value === "/team" || value === "/operations" || value === "/demo" || value === "/rating") return value;
+  if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
   const operator = typeof value === "string" ? /^\/operations\/([^/]+)$/.exec(value) : null;
   if (operator && isGameId(operator[1])) return operator[0];
   const route = typeof value === "string" ? /^\/games\/([^/]+)(?:\/(roster|room))?$/.exec(value) : null;

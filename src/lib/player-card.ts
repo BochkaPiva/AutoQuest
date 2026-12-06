@@ -1,0 +1,32 @@
+export type PlayerPortrait = { nickname: string; avatarVersion: string | null };
+export type PlayerHistory = { id: string; title: string; startsAt: string; timeZone: string; outcome: "finished" | "closed" | "expired" };
+export type PlayerCardData = PlayerPortrait & {
+  own: boolean;
+  name: string | null;
+  showName?: boolean;
+  city: string;
+  games: number;
+  wins: number | null;
+  codes: number;
+  canInvite: boolean;
+  team: { name: string; members: PlayerPortrait[] } | null;
+  history: PlayerHistory[];
+};
+
+export const profileBanner = "/images/profile-default-banner.webp";
+export const defaultPortrait = "/images/profile-default-avatar.webp";
+
+export function avatarUrl(player: PlayerPortrait) {
+  return player.avatarVersion ? `/api/players/${encodeURIComponent(player.nickname)}/avatar?v=${player.avatarVersion}` : defaultPortrait;
+}
+
+export function historyDate(game: PlayerHistory) {
+  return new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", timeZone: game.timeZone })
+    .format(new Date(game.startsAt));
+}
+
+export const historyOutcomes: Record<PlayerHistory["outcome"], string> = {
+  finished: "Финиш",
+  closed: "Игра завершена",
+  expired: "Время вышло",
+};

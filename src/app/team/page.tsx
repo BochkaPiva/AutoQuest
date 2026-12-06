@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DemoRunSummary } from "@/components/demo-run-summary";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
+import { PlayerCard } from "@/components/player-card";
 import { ThemeControl } from "@/components/theme-control";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerHandle } from "@/lib/player-identity";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 type Crew = {
   name: string;
   isCaptain: boolean;
-  members: { id: string; nickname: string | null; displayName?: string | null; isCaptain: boolean | null }[];
+  members: { id: string; nickname: string | null; displayName?: string | null; avatarVersion?: string | null; isCaptain: boolean | null }[];
 };
 
 type Workspace = {
@@ -44,11 +45,11 @@ function CrewSheet({ team }: { team: Crew }) {
         <h2 id="crew-roster">Состав команды</h2>
         <div className="crew-roster">
           <ul aria-label="Участники">
-            {team.members.map(({ id, nickname, displayName, isCaptain }) => (
+            {team.members.map(({ id, nickname, displayName, avatarVersion, isCaptain }) => (
               <li key={id} data-captain={isCaptain || undefined}>
-                <PlayerMark nickname={nickname} />
-                <div><strong>{playerHandle(nickname)}</strong>{displayName && <small>{displayName}</small>}
-                  {isCaptain && <small>Вожак экипажа</small>}</div>
+                {nickname ? <PlayerCard player={{ nickname, avatarVersion: avatarVersion ?? null }}
+                  role={[displayName, isCaptain ? "Вожак экипажа" : null].filter(Boolean).join(" · ")} />
+                  : <><PlayerMark nickname={nickname} /><strong>{playerHandle(nickname)}</strong></>}
                 {isCaptain && <Icon name="crown" className="captain-mark" />}
               </li>
             ))}
