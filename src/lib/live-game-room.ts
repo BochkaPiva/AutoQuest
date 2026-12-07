@@ -21,7 +21,7 @@ export type LiveRoom = {
   startsAt: string;
   deadline: string | null;
   remainingSeconds: number;
-  announcements: { version: number; message: string; at: string }[];
+  announcements: { version: number; message: string; at: string; kind?: "message" | "hint" }[];
   stageCount: number;
   completed: number;
   found: number;

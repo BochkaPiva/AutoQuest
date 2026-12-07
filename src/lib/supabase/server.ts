@@ -1,7 +1,14 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { authCookieOptions, supabaseConfig } from "@/lib/config";
+
+export async function isCanonicalAuthRequest(origin: string) {
+  const request = await headers();
+  const formOrigin = request.get("origin");
+  return request.get("host")?.toLowerCase() === new URL(origin).host
+    && (formOrigin === null || formOrigin === origin);
+}
 
 export async function serverSupabase() {
   const config = supabaseConfig();

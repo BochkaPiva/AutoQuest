@@ -41,9 +41,15 @@ export async function POST(request: NextRequest, context: RoomContext) {
   if (session.failure) return session.failure;
 
   const body = await request.json().catch(() => null);
-  const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
   const stage = body?.stage;
-  if (!code || !Number.isInteger(stage) || stage < 1 || stage > 99) return reply({ result: "format", room: null });
+  if (!Number.isInteger(stage) || stage < 1 || stage > 99) return reply({ result: "format", room: null });
+  if (body?.action === "hint") {
+    const { data, error } = await session.supabase.rpc("open_game_room_hint", { game: session.game, stage });
+    if (error) return reply({ error: "unavailable" }, 503);
+    return data ? reply({ opened: true }) : reply({ opened: false }, 409);
+  }
+  const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
+  if (!code) return reply({ result: "format", room: null });
   const { data, error } = await session.supabase.rpc("submit_game_room_code", { game: session.game, stage, code });
   if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
   const result = data as CodeReply;

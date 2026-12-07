@@ -18,12 +18,32 @@ export function GameTimer({ seconds }: { seconds: number | null }) {
 export function GameProgress({ completed, current, total }: { completed: number; current: number; total: number }) {
   return <div className="game-progress">
     <p>Задание <strong>{String(current).padStart(2, "0")}</strong> / {String(total).padStart(2, "0")}</p>
-    <div className="progress-segments" role="progressbar" aria-label="Завершённые задания"
-      aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}>
-      {Array.from({ length: total }, (_, step) => (
-        <span key={step} data-state={step < completed ? "done" : step + 1 === current ? "current" : "pending"} />
-      ))}
-    </div>
+    <StageSegments completed={completed} current={current} total={total} label="Завершённые задания" />
+  </div>;
+}
+
+export function StageSegments({ completed, current, total, label }: {
+  completed: number;
+  current?: number;
+  total: number;
+  label: string;
+}) {
+  if (total < 1) return null;
+  const compact = total > 24;
+  const currentCount = current === completed + 1 && completed < total ? 1 : 0;
+  const sections = [
+    { state: "done", count: completed },
+    { state: "current", count: currentCount },
+    { state: "pending", count: total - completed - currentCount },
+  ];
+
+  return <div className="progress-segments" data-compact={compact} role="progressbar" aria-label={label}
+    aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}>
+    {compact ? sections.filter(({ count }) => count > 0).map(({ state, count }) => (
+      <span key={state} data-state={state} style={{ flexGrow: count }} />
+    )) : Array.from({ length: total }, (_, step) => (
+      <span key={step} data-state={step < completed ? "done" : step + 1 === current ? "current" : "pending"} />
+    ))}
   </div>;
 }
 

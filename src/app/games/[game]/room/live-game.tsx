@@ -34,12 +34,15 @@ function currentOrNewer(next: LiveRoom, current: LiveRoom) {
     || (next.revision === current.revision && next.serverNow >= current.serverNow);
 }
 
-function StageEntry({ stage, now, draftKey, submit, pending, expired }: {
+function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }: {
   stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean;
   submit: (code: string, stage: number) => Promise<boolean>;
+  openHint: (stage: number) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
   const [hintOpen, setHintOpen] = useState(false);
+  const [hintPending, setHintPending] = useState(false);
+  const [hintError, setHintError] = useState(false);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -61,6 +64,16 @@ function StageEntry({ stage, now, draftKey, submit, pending, expired }: {
     if (await submit(draft, stage.position)) changeDraft("");
   }
 
+  async function toggleHint() {
+    if (hintOpen) { setHintOpen(false); return; }
+    setHintPending(true);
+    setHintError(false);
+    const opened = await openHint(stage.position);
+    setHintPending(false);
+    setHintOpen(opened);
+    setHintError(!opened);
+  }
+
   const hintDelay = stage.hintAt ? expired ? stage.hintRemaining ?? 0 : secondsUntil(stage.hintAt, now) : 0;
   return (
     <>
@@ -80,12 +93,12 @@ function StageEntry({ stage, now, draftKey, submit, pending, expired }: {
           </button>
         </form>
         {stage.hintAt && <button className="button secondary hint-button" type="button" aria-expanded={hintOpen}
-          aria-controls="room-hint" disabled={!stage.hint}
-          onClick={() => setHintOpen(!hintOpen)}>
+          aria-controls="room-hint" disabled={!stage.hint || hintPending} onClick={toggleHint}>
           <Icon name="light" />
           {hintOpen ? "Скрыть подсказку" : "Подсказка"}
           {hintDelay > 0 && <span>{hintDelay} сек</span>}
         </button>}
+        {hintError && <p className="form-note error" role="status">Не удалось открыть подсказку. Проверьте связь и этап.</p>}
       </div>
       <div id="room-hint" hidden={!hintOpen}>{hintOpen && stage.hint && <MascotMessage mood="curious">{stage.hint}</MascotMessage>}</div>
     </>
@@ -207,7 +220,15 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
   const seconds = paused || !room.deadline ? room.remainingSeconds : secondsUntil(room.deadline, now);
   const done = room.phase === "finished" || room.phase === "expired" || room.phase === "stopped";
   const [announcement, ...earlierAnnouncements] = room.announcements ?? [];
+  const noticeTitle = announcement?.kind === "message" ? "Сообщение организатора" : "Подсказка организатора";
   const beforeStart = secondsUntil(room.startsAt, now);
+  async function openHint(stage: number) {
+    try {
+      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "hint", stage }) });
+      return response.ok;
+    } catch { return false; }
+  }
   return (
     <section className="game-screen live-room" aria-label={`Игровая комната · ${room.teamName}`}>
       <header className="game-header">
@@ -218,11 +239,11 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
         </span>
       </header>
       {connection !== "denied" && announcement && (
-        <aside className="game-panel room-announcement" aria-label="Общая подсказка" aria-live="polite">
-          <strong><Icon name="light" />Общая подсказка</strong>
+        <aside className="game-panel room-announcement" aria-label={noticeTitle} aria-live="polite">
+          <strong><Icon name={announcement.kind === "message" ? "message" : "light"} />{noticeTitle}</strong>
           <p>{announcement.message}</p>
           {!!earlierAnnouncements.length && <details>
-            <summary>Предыдущие подсказки</summary>
+            <summary>Предыдущие сообщения</summary>
             <ul>{earlierAnnouncements.map(({ version, message }) => <li key={version}>{message}</li>)}</ul>
           </details>}
         </aside>
@@ -251,7 +272,7 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
           {paused && <p className="room-paused" role="status"><Icon name="pause" />Игра на паузе</p>}
           <GameProgress completed={room.completed} current={room.completed + 1} total={room.stageCount} />
           <StageEntry key={room.stage.position} stage={room.stage} now={now}
-            draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit}
+            draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit} openHint={openHint}
             pending={pending} expired={paused || seconds === 0} />
         </>
       )}

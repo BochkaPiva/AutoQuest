@@ -24,7 +24,7 @@ export default async function GameOperationsPage({ params }: { params: Promise<{
         <Link href="/operations" className="back-link"><Icon name="back" />Игры организатора</Link>
         <span className="mobile-theme"><ThemeControl /></span>
       </header>
-      <h1>Пульт организатора</h1>
+      <h1 className={workspace && !error ? "visually-hidden" : undefined}>Пульт организатора</h1>
       {error ? <p className="empty-state" role="alert">Не удалось загрузить пульт игры.</p>
         : workspace ? <OperationConsole game={game} workspace={workspace} />
           : <p className="empty-state">Для этой игры нужен допуск организатора.</p>}

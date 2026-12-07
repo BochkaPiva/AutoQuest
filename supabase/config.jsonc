@@ -26,7 +26,13 @@
     ],
     "email": {
       "enabled": true,
+      "enable_confirmations": true,
+      "otp_expiry": 900,
       "template": {
+        "confirmation": {
+          "subject": "Код входа в MADZONE",
+          "content_path": "./supabase/templates/magic-link.html"
+        },
         "magic_link": {
           "subject": "Код входа в MADZONE",
           "content_path": "./supabase/templates/magic-link.html"

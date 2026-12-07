@@ -9,6 +9,7 @@ import { authDestinationCookie } from "@/lib/auth-destination";
 import { pairingHash, telegramBotReady } from "@/lib/telegram-server";
 import { playerIsReady } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
+import { isCanonicalAuthRequest } from "@/lib/supabase/server";
 import { botPairCookie, telegramLinkIntentCookie } from "@/lib/telegram-connection";
 
 export type TelegramActionState = { error?: string };
@@ -43,6 +44,7 @@ export async function addTelegramLogin() {
   const failure = "/account?telegram=login_failed#telegram";
   if (!session || session.error || !playerIsReady(session.profile) || !origin
     || process.env.TELEGRAM_LOGIN_ENABLED !== "true" || process.env.TELEGRAM_IDENTITY_LINKING !== "true") redirect(failure);
+  if (!await isCanonicalAuthRequest(origin)) redirect(new URL("/account#telegram", origin).href);
   const status = await session.supabase.rpc("player_telegram");
   if (status.error || status.data?.state !== "connected" || status.data?.loginLinked) redirect(failure);
   const { data, error } = await session.supabase.auth.linkIdentity({

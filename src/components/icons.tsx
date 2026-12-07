@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ClipboardPaste, Clock3, Compass, Crown, Flag, House, Inbox, Lightbulb, MapPin, Monitor, Moon, MoreHorizontal, Pause, Play, Plus, Send, Square, Sun, Trophy, UserRound, UsersRound, WifiOff, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardPaste, Clock3, Code, Compass, Crown, Flag, House, Inbox, Lightbulb, List, MapPin, MessageSquare, Monitor, Moon, MoreHorizontal, Pause, Play, Plus, Send, Square, Sun, Trophy, UserRound, UsersRound, WifiOff, X } from "lucide-react";
 
 const icons = {
   arrow: ArrowRight, back: ArrowLeft, calendar: CalendarDays, check: Check,
@@ -7,7 +7,8 @@ const icons = {
   light: Lightbulb, menu: MoreHorizontal, paste: ClipboardPaste, pin: MapPin, profile: UserRound,
   sun: Sun, moon: Moon, system: Monitor, team: UsersRound, telegram: Send, offline: WifiOff,
   crown: Crown, inbox: Inbox, plus: Plus, close: X,
-  play: Play, pause: Pause, stop: Square,
+  play: Play, pause: Pause, stop: Square, code: Code, activity: Activity,
+  list: List, message: MessageSquare, forward: ChevronRight,
 };
 
 export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: keyof typeof icons }) {

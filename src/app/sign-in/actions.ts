@@ -2,9 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { serverSupabase } from "@/lib/supabase/server";
+import { isCanonicalAuthRequest, serverSupabase } from "@/lib/supabase/server";
 import { authCookieOptions, siteOrigin } from "@/lib/config";
-import { authDestination, authDestinationCookie } from "@/lib/auth-destination";
+import { authDestination, authDestinationCookie, signInUrl } from "@/lib/auth-destination";
 import { telegramLinkIntentCookie } from "@/lib/telegram-connection";
 import { clearEmailAttempt, readEmailAttempt, writeEmailAttempt } from "@/lib/supabase/email-attempt";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
@@ -30,8 +30,8 @@ export async function emailLogin(previous: LoginState, form: FormData): Promise<
 
     const { error } = await supabase.auth.verifyOtp({ email: attempt.email, token, type: "email" });
     if (error) return { step: "otp", email: attempt.email, resendAt: attempt.resendAt,
-      error: error.code === "otp_expired" ? "Срок действия кода истёк. Запросите новый."
-        : !error.status || error.status >= 500 ? "Не удалось связаться с сервером. Повторите попытку."
+      error: !error.status || error.status >= 500 ? "Не удалось связаться с сервером. Повторите попытку."
+        : error.status === 429 ? "Слишком много попыток. Попробуйте чуть позже."
         : "Код неверный или устарел. Проверьте его или запросите новый." };
     await clearEmailAttempt();
     redirect(await destinationAfterSignIn(supabase, form.get("next")));
@@ -63,11 +63,11 @@ export async function telegramLogin(form: FormData) {
   const next = authDestination(form.get("next"));
   const failure = `/sign-in?${new URLSearchParams({ status: "telegram", next })}`;
   const origin = siteOrigin();
-  const supabase = await serverSupabase();
-  if (!supabase || !origin || process.env.TELEGRAM_LOGIN_ENABLED !== "true") {
-    redirect(failure);
-  }
+  if (!origin || process.env.TELEGRAM_LOGIN_ENABLED !== "true") redirect(failure);
+  if (!await isCanonicalAuthRequest(origin)) redirect(new URL(signInUrl(next), origin).href);
 
+  const supabase = await serverSupabase();
+  if (!supabase) redirect(failure);
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "custom:telegram",
     options: {

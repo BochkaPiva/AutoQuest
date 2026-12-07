@@ -31,7 +31,7 @@ Telegram OIDC поддерживает отдельный доступ `telegram
 ## Включение на пилоте
 
 1. Применить миграции к целевому Supabase. Добавить серверный `SUPABASE_SECRET_KEY`, новый `TELEGRAM_BOT_TOKEN`, отдельный `TELEGRAM_WEBHOOK_SECRET` и HTTPS `AUTOQUEST_URL` в окружение приложения. Настроить вебхук после деплоя.
-2. Настроить Login Widget того же бота в BotFather и создать `custom:telegram` в Supabase с `openid`, `profile`, `email_optional: true`. Включить `TELEGRAM_LOGIN_ENABLED`. Проверить первый и повторный вход. Ручное связывание способов входа включается согласованно в Supabase Auth и в приложении через `TELEGRAM_IDENTITY_LINKING=true`.
+2. Настроить OpenID Connect Login того же бота в BotFather и создать `custom:telegram` в Supabase с `openid`, `profile`, `email_optional: true`. Включить `TELEGRAM_LOGIN_ENABLED` после проверки провайдера и выпустить новый Production-деплой. Вход с адреса Vercel сначала переносит игрока на основной домен. Проверить первый и повторный вход. Ручное связывание способов входа включается согласованно в Supabase Auth и в приложении через `TELEGRAM_IDENTITY_LINKING=true`. [Параметры выпуска](auth-and-privacy.md#выпуск-входа-на-madzonegameru)
 3. Опционально включить `TELEGRAM_LOGIN_BOT_ACCESS=true` и проверить живую доставку после OAuth. Отдельно пройти почтовый вход, Start, подтверждение в браузере, отключение, повторное подключение и гостевую заявку.
 4. Когда оба маршрута проверены на целевой среде, включить требование для новых постоянных экипажей через `insert into madzone.telegram_team_rule values (true) on conflict do nothing;`. Таблица изначально пуста. Удаление этой строки отключает правило выдачи допуска.
 

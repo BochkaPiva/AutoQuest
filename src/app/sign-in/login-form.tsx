@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowRight, Send } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import { emailLogin } from "./actions";
 
 export type LoginState = { step: "email" | "otp"; email: string; resendAt?: number; error?: string; sent?: boolean };
@@ -17,7 +18,10 @@ export function TelegramSubmit() {
 export function EmailForm({ next, initial }: { next: string; initial: LoginState }) {
   const [state, action, pending] = useActionState(async (previous: LoginState, form: FormData) => {
     try { return await emailLogin(previous, form); }
-    catch { return { ...previous, error: "Связь пропала. Повтори попытку." }; }
+    catch (error) {
+      unstable_rethrow(error);
+      return { ...previous, error: "Связь пропала. Повтори попытку." };
+    }
   }, initial);
   const [email, setEmail] = useState(initial.email);
   const [code, setCode] = useState("");

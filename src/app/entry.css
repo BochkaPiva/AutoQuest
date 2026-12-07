@@ -240,53 +240,7 @@
 @keyframes entry-sheet-in { from { opacity: .5; transform: translateY(36px); } }
 @keyframes entry-spin { to { transform: rotate(360deg); } }
 
-.welcome-hero {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 600px);
-  min-height: max(530px, 100svh);
-  margin-inline: auto;
-  padding: 0 24px max(12px, env(safe-area-inset-bottom));
-  overflow: hidden;
-  background: var(--color-background);
-}
-.welcome-image { object-fit: cover; object-position: center; z-index: -2; }
-.welcome-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(0deg, #000b 0%, transparent 28%, transparent 65%, #0c0d0f29 100%);
-  pointer-events: none;
-}
-.welcome-brand { padding-top: clamp(115px, 18svh, 210px); text-align: center; }
-.welcome-wordmark { display: grid; justify-items: center; gap: 13px; }
-.welcome-mark { width: clamp(116px, 33vw, 151px); height: auto; }
-.welcome-word { width: clamp(220px, 69vw, 295px); height: auto; }
-.welcome-brand p { margin-top: 23px; font-size: 12px; line-height: 1.65; text-transform: uppercase; letter-spacing: .35em; }
-.welcome-actions { display: grid; gap: 12px; width: min(100%, 440px); margin: auto auto 0; padding-top: 125px; }
-.welcome-actions .entry-primary { padding-inline: 10px 40px; }
-.welcome-more { display: grid; justify-items: center; gap: 7px; color: var(--color-text-primary); font-size: 14px; min-height: 44px; }
-.welcome-more svg { width: 20px; height: 20px; }
-.welcome-about { width: min(100%, 600px); padding: 42px 24px 60px; margin-inline: auto; }
-.welcome-about p { margin-top: 12px; color: var(--entry-subtle); }
-
-@media (min-width: 641px) {
-  .entry-city-sheet { inset: 0; margin: auto; border-radius: 22px; }
-  .entry-sheet-content { padding-top: 20px; }
-  .entry-sheet-drag { display: none; }
-  .welcome-hero::before {
-    background: linear-gradient(90deg, var(--color-background), transparent 16%, transparent 84%, var(--color-background)),
-      linear-gradient(0deg, var(--color-background), transparent 29%);
-  }
-}
-@media (max-width: 360px) {
-  .entry-column, .welcome-hero, .welcome-about { padding-inline: 16px; }
-  .entry-column h1 { font-size: 27px; }
-  .welcome-actions .entry-primary { font-size: 15px; }
-}
+@media (max-width: 360px) { .entry-column { padding-inline: 16px; } .entry-column h1 { font-size: 27px; } }
 @media (max-height: 580px) {
   .entry-surface { --entry-floor: 22px; }
   .entry-step-content, .entry-email .entry-step-content { padding-top: 27px; }
@@ -297,4 +251,5 @@
 @media (prefers-reduced-motion: reduce) {
   .entry-enter, .entry-city-sheet, .entry-spinner { animation: none; }
   .entry-action, .entry-progress span { transition: none; }
+  html:has(.welcome) { scroll-behavior: auto; }
 }
