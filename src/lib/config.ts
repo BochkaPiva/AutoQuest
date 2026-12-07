@@ -1,6 +1,6 @@
-const productionOrigin = "https://madzonegame.ru";
+export const productionOrigin = "https://madzonegame.ru";
 
-function isMadzoneProduction() {
+export function isMadzoneProduction() {
   return process.env.VERCEL_ENV === "production"
     && (process.env.VERCEL_PROJECT_ID === "prj_MHVZcb8dOr6mu3p4HHX9qxFzu3Hu"
       || process.env.VERCEL_PROJECT_PRODUCTION_URL === "madzonegame.ru");

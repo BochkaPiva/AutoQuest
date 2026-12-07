@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import { isMadzoneProduction, productionOrigin } from "./src/lib/config";
 
 function staticAssetOrigin(value: string | undefined) {
   if (!value) return undefined;
@@ -16,5 +17,14 @@ export default function nextConfig(phase: string): NextConfig {
   return {
     poweredByHeader: false,
     assetPrefix: phase === PHASE_DEVELOPMENT_SERVER ? undefined : staticAssetOrigin(process.env.AUTOQUEST_ASSET_ORIGIN),
+    async redirects() {
+      if (!isMadzoneProduction()) return [];
+      return [{
+        source: "/:path*",
+        has: [{ type: "host", value: "(?:www\\.madzonegame\\.ru|[a-z0-9-]+\\.vercel\\.app)" }],
+        destination: `${productionOrigin}/:path*`,
+        permanent: true,
+      }];
+    },
   };
 }
