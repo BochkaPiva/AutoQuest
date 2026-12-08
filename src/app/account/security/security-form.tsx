@@ -6,13 +6,15 @@ import { addSecurityEmail, setupTotp, verifyTotp, type SecurityState } from "./a
 
 export function SecurityEmailForm({ next }: { next: string }) {
   const [state, submit, pending] = useActionState(addSecurityEmail.bind(null, next), {});
+  const [email, setEmail] = useState("");
   return <form className="security-form" action={submit} aria-busy={pending}>
     <header className="security-intro"><ShieldCheck size={28} aria-hidden="true" />
       <h1>Подтвердите почту</h1>
       <p>Почта нужна для настройки аутентификатора в аккаунте Telegram.</p>
     </header>
     <label htmlFor="security-email">Электронная почта
-      <input id="security-email" className="field" name="email" type="email" autoComplete="email" required maxLength={254} />
+      <input id="security-email" className="field" name="email" type="email" autoComplete="email" required maxLength={254}
+        value={email} onChange={(event) => setEmail(event.target.value)} />
     </label>
     {state.sent && <p className="form-note" role="status">Письмо отправлено. Откройте ссылку из письма в этом же браузере.</p>}
     {state.error && <p className="form-note error" role="alert">{state.error}</p>}

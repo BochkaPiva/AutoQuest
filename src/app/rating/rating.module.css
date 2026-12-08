@@ -5,11 +5,30 @@
 .heading h2 { font: 640 clamp(1.26rem, 4vw, 1.65rem)/1.22 var(--font-section); letter-spacing: -.035em; }
 .season {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
-  min-height: 48px; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  min-height: 48px; margin-top: 12px; border-block: 1px solid var(--line); background: var(--surface);
 }
-.season p { text-align: center; font-variant-numeric: tabular-nums; font-weight: 650; }
-.season a, .inactiveSeason { display: grid; place-items: center; min-height: 44px; border-radius: 10px; }
-.season a:hover { background: var(--color-surface-hover); color: var(--accent); }
+.season > a, .inactiveSeason { display: grid; place-items: center; min-height: 44px; }
+.season > a:hover { background: var(--control); color: var(--accent); }
+.seasonPicker { position: relative; min-width: 0; }
+.seasonPicker summary {
+  display: flex; justify-content: center; align-items: center; gap: 7px; padding: 5px;
+  min-height: 46px; cursor: pointer; list-style: none; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.seasonPicker summary::-webkit-details-marker { display: none; }
+.seasonPicker summary:hover, .seasonPicker[open] summary { background: var(--control); }
+.seasonPicker summary svg { color: var(--subtle); width: 15px; }
+.seasonPicker[open] summary svg { transform: rotate(180deg); }
+.seasonOptions {
+  z-index: var(--layer-menu); position: absolute; inset: calc(100% + 6px) 0 auto;
+  max-height: min(250px, 42vh); overflow: auto; overscroll-behavior: contain;
+  list-style: none; margin: 0; padding: 4px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow-float);
+}
+.seasonOptions a { display: flex; align-items: center; justify-content: space-between; gap: 7px; min-height: 44px; padding: 5px 10px; border-radius: var(--radius-control); }
+.seasonOptions a:hover, .seasonOptions a[aria-current="page"] { background: var(--control); }
+.seasonOptions a[aria-current="page"] { color: var(--accent); }
+.seasonOptions a:focus-visible { outline-offset: -2px; }
+.seasonOptions svg { width: 17px; }
 .inactiveSeason { opacity: .3; }
 .cities { display: flex; gap: 18px; margin-top: 7px; overflow-x: auto; scrollbar-width: thin; }
 .cities a { display: inline-flex; align-items: center; min-height: 44px; color: var(--subtle); border-bottom: 2px solid transparent; white-space: nowrap; }
@@ -38,7 +57,7 @@
 .empty :global(.button) { margin-top: 3px; }
 .empty :global(.button) svg { color: var(--accent); }
 .guide {
-  display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface);
+  display: grid; gap: 12px; padding: 15px 14px; border-inline-start: 2px solid var(--line); background: var(--surface);
 }
 .guide h2 { font: 650 1.11rem/1.26 var(--font-display); }
 .guide p { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; color: var(--subtle); font-size: .88rem; }

@@ -26,9 +26,18 @@ export async function addSecurityEmail(next: string, _: SecurityEmailState, form
   const { error } = await session.supabase.auth.updateUser(
     { email }, { emailRedirectTo: new URL("/auth/callback", origin).href },
   );
-  if (error) return { error: error.status === 429
-    ? "Подождите минуту и запросите письмо снова."
-    : "Не удалось отправить письмо. Проверьте адрес или используйте другую почту." };
+  if (error) {
+    if (error.code === "email_address_not_authorized") {
+      return { error: "Сейчас письма доступны только адресам команды проекта. Используйте почту своего аккаунта Supabase или дождитесь подключения почтового сервиса." };
+    }
+    if (error.code === "email_exists" || error.code === "user_already_exists") {
+      return { error: "Этот адрес уже связан с другим аккаунтом. Выберите другую почту." };
+    }
+    if (error.code === "email_address_invalid") return { error: "Почтовый сервис отклонил этот адрес. Проверьте домен." };
+    if (error.status === 429) return { error: "Достигнут лимит отправки писем. Попробуйте позже." };
+    console.warn("MADZONE security email delivery failed", { code: error.code ?? "unknown", status: error.status ?? null });
+    return { error: "Почтовый сервис не отправил письмо. Попробуйте позже." };
+  }
   const jar = await cookies();
   const options = { ...authCookieOptions, path: "/auth/callback", maxAge: 1800 };
   jar.set(telegramLinkIntentCookie, "", { ...options, maxAge: 0 });

@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import "@fontsource-variable/onest";
 import "@fontsource-variable/oxanium";
 import "@fontsource-variable/golos-text";
@@ -14,16 +14,12 @@ export const metadata: Metadata = {
   icons: { icon: ["/favicon.ico", "/icon-192.png"], apple: "/icon-192.png" },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#0c0d0f",
-};
-
-const themeScript = "try{var t=localStorage.getItem('madzone-theme')||localStorage.getItem('autoquest-theme');if(t==='light'||t==='dark'||t==='system'){document.documentElement.dataset.theme=t}}catch{}";
+const themeScript = "try{var t=localStorage.getItem('madzone-theme')||localStorage.getItem('autoquest-theme');if(t==='light'||t==='dark'||t==='system'){document.documentElement.dataset.theme=t;var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.querySelector('meta[name=theme-color]').content=l?'#f4f5f7':'#0c0d0f'}}catch{}";
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ru" data-theme="dark" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <head><meta name="theme-color" content="#0c0d0f" /><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <a className="skip-link" href="#main">К содержанию</a>
         <SiteHeader />

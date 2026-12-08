@@ -4,6 +4,8 @@
   --color-surface: light-dark(#fff, #15171b);
   --color-surface-elevated: light-dark(#ebedf0, #1d1f24);
   --color-surface-hover: light-dark(#e2e5e9, #25282d);
+  --color-control: light-dark(#e4e6ea, #24262b);
+  --color-control-hover: light-dark(#dadddf, #30333a);
   --color-accent: #d9ff43;
   --color-accent-hover: #e3ff70;
   --color-accent-pressed: #c4e831;
@@ -38,6 +40,8 @@
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-full: 999px;
+  --radius-control: 5px;
+  --radius-panel: 7px;
   --shadow-float: 0 12px 32px rgb(0 0 0 / .24);
   --duration-fast: 120ms;
   --duration-normal: 180ms;
@@ -58,7 +62,12 @@
   --focus: light-dark(#4f680b, var(--color-accent));
   --positive: var(--color-success);
   --negative: var(--color-error);
+  --control: var(--color-control);
+  --control-hover: var(--color-control-hover);
 }
 
 :root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="system"] { color-scheme: light dark; }
+:root[data-theme="system"] { color-scheme: dark; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] { color-scheme: light; }
+}

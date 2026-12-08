@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { DemoRunSummary } from "@/components/demo-run-summary";
-import { previousSeason, type SeasonRanking } from "@/lib/game-results";
+import { previousSeason, seasonLabel, type SeasonRanking } from "@/lib/game-results";
 import { requirePlayer } from "@/lib/supabase/profile-session";
+import { SeasonPicker } from "./season-picker";
 import styles from "./rating.module.css";
 
 export const metadata: Metadata = { title: "Рейтинг" };
@@ -23,6 +24,14 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
   const { data, error } = await supabase.rpc("season_team_ranking", { city, season_start: requestedSeason });
   const ranking = data as SeasonRanking | null;
   const currentDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Omsk", dateStyle: "short" }).format(new Date());
+  const month = Number(currentDay.slice(5, 7));
+  const currentSeason = month < 3 ? `${Number(currentDay.slice(0, 4)) - 1}-12-01`
+    : `${currentDay.slice(0, 4)}-${String(Math.floor(month / 3) * 3).padStart(2, "0")}-01`;
+  const seasons = ranking
+    ? [...new Set([currentSeason, ranking.startsOn, ...(ranking.seasons ?? [])])].sort().reverse().map(date => ({
+      date, label: seasonLabel(date), href: ratingUrl(city, date === currentSeason ? null : date),
+    }))
+    : [];
   const numeric = new Intl.NumberFormat("ru");
   return <main className={`frame inner ${styles.rating}`} id="main">
     <header className="section-heading"><h1>Рейтинг</h1></header>
@@ -32,7 +41,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
         {ranking && <>
           <div className={styles.season}>
             <Link href={ratingUrl(city, previousSeason(ranking.startsOn))} aria-label="Предыдущий сезон"><ChevronLeft aria-hidden="true" /></Link>
-            <p>{ranking.seasonLabel}</p>
+            <SeasonPicker picked={ranking.startsOn} label={ranking.seasonLabel} seasons={seasons} />
             {ranking.endsOn <= currentDay
               ? <Link href={ratingUrl(city, ranking.endsOn)} aria-label="Следующий сезон"><ChevronRight aria-hidden="true" /></Link>
               : <span className={styles.inactiveSeason} aria-hidden="true"><ChevronRight /></span>}

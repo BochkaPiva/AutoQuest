@@ -53,7 +53,9 @@ export async function emailLogin(previous: LoginState, form: FormData): Promise<
       step: previous.step,
       email,
       resendAt: attempt?.resendAt,
-      error: error.status === 429 ? "Подождите минуту и запросите код снова." : "Не удалось отправить код. Попробуйте снова.",
+      error: error.code === "email_address_not_authorized" ? "Почтовый вход сейчас доступен адресам команды проекта. Можно войти через Telegram."
+        : error.status === 429 ? "Достигнут лимит отправки писем. Попробуйте позже."
+        : "Почтовый сервис не отправил код. Попробуйте позже.",
     };
   }
   const challenge = await writeEmailAttempt(email);

@@ -20,6 +20,7 @@ export type SeasonRanking = {
   startsOn: string;
   endsOn: string;
   seasonLabel: string;
+  seasons?: string[];
   cities: { slug: string; name: string }[];
   standings: { place: number; team: string; points: number; games: number; wins: number }[];
 };
@@ -34,4 +35,14 @@ export function previousSeason(startsOn: string) {
   const date = new Date(`${startsOn}T00:00:00Z`);
   date.setUTCMonth(date.getUTCMonth() - 3);
   return date.toISOString().slice(0, 10);
+}
+
+export function seasonLabel(startsOn: string) {
+  const [year, month] = startsOn.split("-");
+  switch (month) {
+    case "03": return `Весна ${year}`;
+    case "06": return `Лето ${year}`;
+    case "09": return `Осень ${year}`;
+    default: return `Зима ${year}/${String(Number(year) + 1).slice(-2)}`;
+  }
 }

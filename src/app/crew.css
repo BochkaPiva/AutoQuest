@@ -61,8 +61,8 @@
 .crew-section, .crew-invites { margin: 0 var(--space-2) var(--space-4); }
 .crew-section > h2 { margin: 0 2px var(--space-3); font-size: 1.15rem; }
 .crew-roster, .roster-members, .roster-guests ul, .roster-locked ul {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-block: 1px solid var(--line);
+  border-radius: 0;
   background: var(--surface);
   overflow: hidden;
 }

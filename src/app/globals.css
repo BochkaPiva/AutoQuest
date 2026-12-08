@@ -82,17 +82,17 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
 .theme-control { position: relative; z-index: 2; }
 .theme-control summary, .header-login {
   min-height: 44px;
-  border: 1px solid var(--line);
+  border: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 .theme-control summary { width: 44px; cursor: pointer; list-style: none; }
 .theme-control summary::-webkit-details-marker { display: none; }
-.header-login { padding-inline: 16px; }
-.header-login:hover, .theme-control summary:hover, .theme-control[open] summary { background: var(--panel); }
+.header-login { padding-inline: 16px; background: var(--control); }
+.header-login:hover, .theme-control summary:hover, .theme-control[open] summary { background: var(--control-hover); }
 .theme-options {
   position: absolute;
   top: calc(100% + 9px);
@@ -101,8 +101,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   overflow: hidden;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
   box-shadow: var(--shadow-float);
 }
 .theme-options button {
@@ -119,7 +119,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   color: var(--ink);
   cursor: pointer;
 }
-.theme-options button:hover, .theme-options button[aria-pressed="true"] { background: var(--panel); }
+.theme-options button:hover { background: var(--control); }
+.theme-options button[aria-pressed="true"] { background: var(--control); color: var(--accent); }
 .theme-options button:focus-visible { outline-offset: -2px; }
 .theme-options svg { width: 16px; height: 16px; }
 .theme-check { margin-left: auto; color: var(--accent); }
@@ -161,8 +162,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   min-height: 48px;
   padding: 10px 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font-weight: 650;
+  border-radius: var(--radius-control);
+  font-weight: 635;
   font-size: .92rem;
   line-height: 1.25;
   text-align: center;
@@ -170,11 +171,11 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
 .button svg { width: 17px; height: 17px; }
-.button.primary { color: var(--action-text); background: var(--action); }
-.button.secondary { color: var(--ink); background: var(--surface); border-color: var(--line); }
+.button.primary { color: var(--action-text); background: var(--action); box-shadow: inset 0 -2px rgb(22 29 0 / .18); }
+.button.secondary { color: var(--ink); background: var(--control); }
 .button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
 .button.primary:active:not(:disabled) { background: var(--color-accent-pressed); }
-.button.secondary:hover:not(:disabled) { background: var(--panel); }
+.button.secondary:hover:not(:disabled) { background: var(--control-hover); }
 .button:active:not(:disabled) { transform: translateY(1px); }
 .button:disabled { opacity: .55; cursor: default; }
 

@@ -24,17 +24,17 @@
 .builder-index-list a:hover strong { color: var(--accent); }
 .builder-index-list small { display: block; color: var(--subtle); }
 .builder-index-list svg { width: 16px; height: 16px; }
-.builder-create { align-self: start; display: grid; gap: 10px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.builder-create { align-self: start; display: grid; gap: 10px; padding: 22px; background: var(--surface); border-inline-start: 2px solid var(--line); }
 .builder-create h2 { margin: 0 0 5px; }
 .builder-create .builder-primary { margin-top: 5px; }
 .builder-primary, .builder-secondary, .builder-icon, .builder-danger {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; min-width: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 7px;
-  background: var(--surface); color: var(--ink); font-size: .92rem; font-weight: 640; cursor: pointer;
+  min-height: 44px; min-width: 44px; padding: 8px 14px; border: 1px solid transparent; border-radius: var(--radius-control);
+  background: var(--control); color: var(--ink); font-size: .92rem; font-weight: 640; cursor: pointer;
 }
-.builder-primary { border-color: transparent; background: var(--action); color: var(--action-text); }
+.builder-primary { border-color: transparent; background: var(--action); color: var(--action-text); box-shadow: inset 0 -2px rgb(22 29 0 / .18); }
 .builder-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
-.builder-secondary:hover:not(:disabled), .builder-icon:hover:not(:disabled) { background: var(--panel); }
+.builder-secondary:hover:not(:disabled), .builder-icon:hover:not(:disabled) { background: var(--control-hover); }
 .builder button:disabled, .builder fieldset:disabled :is(input, select, textarea) { opacity: .6; cursor: default; }
 .builder .builder-icon { padding: 0; border: 0; background: transparent; }
 .builder :is(.builder-icon,.builder-primary,.builder-secondary,.builder-danger) svg { width: 16px; height: 16px; }
