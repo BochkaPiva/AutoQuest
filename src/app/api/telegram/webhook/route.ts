@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { isTelegramStartCommand, telegramPairToken } from "@/lib/telegram";
-import { pairingHash, sendShum, telegramBotEvent, telegramBotReady } from "@/lib/telegram-server";
+import { pairingHash, sendShum, sendShumWelcome, telegramBotEvent, telegramBotReady } from "@/lib/telegram-server";
 
 function reply(status = 200) {
   return Response.json({ ok: status === 200 }, { status });
@@ -40,9 +40,8 @@ export async function POST(request: Request) {
 
   const token = telegramPairToken(message.text);
   if (!token) {
-    const result = await sendShum(chat,
-      "Привет, я ШУМ. Открой MADZONE, выбери город и подключи Telegram в профиле. Я пришлю приглашение в городскую беседу.",
-      { title: "Открыть MADZONE", path: "/" });
+    const result = await sendShumWelcome(chat,
+      "Привет, я ШУМ. Открой MADZONE, выбери город и подключи Telegram в профиле. Я пришлю приглашение в городскую беседу.");
     if (result !== "sent") return reply(result === "blocked" ? 200 : 502);
     const saved = await telegramBotEvent({ p_action: "reachable", p_chat: chat, p_at: new Date().toISOString() });
     return reply(saved ? 200 : 502);

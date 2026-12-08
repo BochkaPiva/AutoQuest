@@ -5,6 +5,7 @@ import { siteOrigin, supabaseConfig } from "@/lib/config";
 
 type BotResult = "sent" | "blocked" | "retry";
 export type BotDelivery = { status: "sent" | "unavailable" | "retry" | "failed" | "uncertain"; delay?: number };
+type ShumLink = { title: string; path: string };
 type BotEvent = {
   p_action: "claim" | "delivered" | "blocked" | "reachable" | "oidc_reserve" | "oidc_delivered";
   p_hash?: string;
@@ -39,20 +40,22 @@ export async function telegramBotEvent(args: BotEvent): Promise<{ result: string
   return response.error ? null : response.data;
 }
 
-export async function deliverShum(chat: string, text: string, link: { title: string; path: string }): Promise<BotDelivery> {
+export async function deliverShum(chat: string, text: string, link: ShumLink, photoPath?: string): Promise<BotDelivery> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const origin = siteOrigin();
   const chatId = Number(chat);
   if (!token || !origin?.startsWith("https://") || !Number.isSafeInteger(chatId) || chatId <= 0) return { status: "failed" };
   try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const method = photoPath ? "sendPhoto" : "sendMessage";
+    const content = photoPath ? { photo: new URL(photoPath, origin).href, caption: text } : { text };
+    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        chat_id: chatId, text,
+        chat_id: chatId, ...content,
         reply_markup: { inline_keyboard: [[{ text: link.title, url: new URL(link.path, origin).href }]] },
       }),
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(photoPath ? 8000 : 4500),
     });
     const body = await response.json().catch(() => null);
     if (response.ok && body?.ok === true) return { status: "sent" };
@@ -65,17 +68,25 @@ export async function deliverShum(chat: string, text: string, link: { title: str
   }
 }
 
-export async function sendShum(chat: string, text: string, link: { title: string; path: string }): Promise<BotResult> {
-  const { status } = await deliverShum(chat, text, link);
+function botResult({ status }: BotDelivery): BotResult {
   return status === "sent" ? "sent" : status === "unavailable" ? "blocked" : "retry";
+}
+
+export async function sendShum(chat: string, text: string, link: ShumLink): Promise<BotResult> {
+  return botResult(await deliverShum(chat, text, link));
+}
+
+export async function sendShumWelcome(chat: string, text: string): Promise<BotResult> {
+  const link = { title: "Открыть MADZONE", path: "/" };
+  const photo = await deliverShum(chat, text, link, "/images/shum-telegram-welcome.jpg");
+  return photo.status === "failed" ? sendShum(chat, text, link) : botResult(photo);
 }
 
 export async function tryTelegramWelcome(playerId: string) {
   if (!telegramBotReady() || process.env.TELEGRAM_LOGIN_BOT_ACCESS !== "true") return;
   const attempt = await telegramBotEvent({ p_action: "oidc_reserve", p_player: playerId });
   if (!attempt?.chat) return;
-  if (await sendShum(attempt.chat, "ШУМ на связи. Когда понадобится, позову тебя сюда. До встречи на маршруте.",
-    { title: "Открыть MADZONE", path: "/" }) === "sent") {
+  if (await sendShumWelcome(attempt.chat, "ШУМ на связи. Когда понадобится, позову тебя сюда. До встречи на маршруте.") === "sent") {
     await telegramBotEvent({ p_action: "oidc_delivered", p_player: playerId, p_chat: attempt.chat });
   }
 }
