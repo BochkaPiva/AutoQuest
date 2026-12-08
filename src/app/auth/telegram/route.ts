@@ -3,7 +3,7 @@ import { authDestination, signInUrl } from "@/lib/auth-destination";
 import { authCookieOptions, siteOrigin } from "@/lib/config";
 import { serverSupabase } from "@/lib/supabase/server";
 import {
-  exchangeTelegramCode, finishTelegramLogin, readTelegramLogin,
+  exchangeTelegramCode, finishTelegramLogin, readTelegramLogin, rememberVerifiedTelegramIdentity,
   telegramCallback, telegramLoginCookie, telegramOidcConfig,
 } from "@/lib/telegram-login";
 
@@ -35,6 +35,10 @@ export async function GET(request: NextRequest) {
   if (!supabase) return fail("callback");
   const { data, error } = await supabase.auth.signInWithIdToken({ provider: "custom:telegram", nonce: flow.nonce, ...tokens });
   if (error || !data.user) return fail("callback");
+  if (!await rememberVerifiedTelegramIdentity(tokens.token, data.user.id, config.clientId)) {
+    await supabase.auth.signOut({ scope: "local" });
+    return fail("telegram_mismatch");
+  }
   const next = await finishTelegramLogin(supabase, data.user.id, destination);
   return next ? finish(new URL(next, origin)) : fail("telegram_mismatch");
 }

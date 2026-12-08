@@ -63,6 +63,7 @@ begin
 
   update public.profiles set home_city = 'omsk' where id = player;
   assert public.reserve_telegram_start(chat, 4, started)->>'nickname' = 'shum_e2e';
+  perform public.finish_telegram_start(chat, 4, false);
   greeting := public.reserve_telegram_onboarding(player, array[]::text[]);
   assert greeting->>'nickname' = 'shum_e2e' and (greeting->>'club')::boolean and not (greeting->>'invite')::boolean;
   assert public.reserve_telegram_onboarding(player, array['omsk']) is null;
@@ -71,6 +72,34 @@ begin
   assert greeting->>'city' = 'omsk' and not (greeting->>'club')::boolean and (greeting->>'invite')::boolean;
   perform public.finish_telegram_onboarding(player, false, 'omsk');
   assert public.reserve_telegram_onboarding(player, array['omsk']) is null;
+end;
+$$;
+
+do $$
+declare
+  player constant uuid := 'd1150000-0000-4000-8000-000000000101';
+  chat constant bigint := 99000000101;
+  subject constant text := 'oidc-subject-distinct-from-chat';
+begin
+  delete from madzone.telegram_connections where player_id = player;
+  insert into auth.identities (user_id, provider_id, provider, identity_data)
+    values (player, subject, 'custom:telegram', jsonb_build_object('sub', subject));
+
+  assert not has_function_privilege('authenticated', 'public.remember_telegram_identity(uuid,text,bigint)', 'EXECUTE');
+  assert madzone.telegram_identity_chat(player) is null;
+  assert not public.remember_telegram_identity(player, 'different-subject', chat);
+  assert public.remember_telegram_identity(player, subject, chat);
+  assert public.remember_telegram_identity(player, subject, chat);
+  assert not public.remember_telegram_identity(player, subject, chat + 1);
+  assert (public.telegram_bot_event('oidc_reserve', p_player => player)->>'chat')::bigint = chat;
+
+  assert public.reserve_telegram_start(chat, 10, statement_timestamp())->>'nickname' = 'shum_e2e';
+  assert exists (select 1 from madzone.telegram_connections where player_id = player and chat_id = chat and reachable);
+  delete from madzone.telegram_connections where player_id = player;
+  update madzone.telegram_login_attempts set welcome_suppressed = true where player_id = player;
+  perform public.finish_telegram_start(chat, 10, false);
+  assert public.reserve_telegram_start(chat, 11, statement_timestamp())->>'state' = 'visitor';
+  assert not exists (select 1 from madzone.telegram_connections where player_id = player);
 end;
 $$;
 

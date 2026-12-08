@@ -36,13 +36,13 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         <PlayerExperience experience={data.experience} />
       </div>
       <div className="dossier-body">
-        <ProfileStats data={data} />
-        <ProfileSections data={data} />
         <TelegramPanel key={`${telegramStatus?.state}/${telegramStatus?.label}/${telegramStatus?.expiresAt}/${query.telegram}`}
           initial={telegramStatus} available={telegramBotReady()}
           pairUrl={pairToken && telegramStatus?.state === "waiting" ? telegramPairUrl(pairToken) : null}
           allowLoginLink={process.env.TELEGRAM_LOGIN_ENABLED === "true" && process.env.TELEGRAM_IDENTITY_LINKING === "true"}
           notice={query.telegram} />
+        <ProfileStats data={data} />
+        <ProfileSections data={data} />
       </div>
     </> : <div className="dossier-body"><h1>Профиль</h1>
       <p className="empty-state" role="alert">Не удалось загрузить профиль. Попробуй обновить страницу.</p>

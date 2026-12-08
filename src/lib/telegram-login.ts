@@ -1,6 +1,10 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { after } from "next/server";
+import { cookies } from "next/headers";
+import { authCookieOptions } from "@/lib/config";
+import { telegramOnboardingCookie } from "@/lib/telegram-connection";
+import { adminSupabase } from "@/lib/supabase/admin";
 import { jsonObject } from "@/lib/supabase/json";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
 import type { serverSupabase } from "@/lib/supabase/server";
@@ -72,15 +76,41 @@ export async function exchangeTelegramCode(config: { clientId: string; clientSec
   }
 }
 
+export async function rememberVerifiedTelegramIdentity(token: string, playerId: string, clientId: string): Promise<boolean> {
+  // Supabase has verified this exact token and opened the corresponding session before this runs.
+  const [, payload] = token.split(".");
+  if (!payload) return true;
+  let claims: { id?: unknown; sub?: unknown; aud?: unknown; iss?: unknown };
+  try { claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); }
+  catch { return true; }
+  if (!claims || claims.iss !== "https://oauth.telegram.org" || typeof claims.sub !== "string") return true;
+  if (claims.aud !== clientId && !(Array.isArray(claims.aud) && claims.aud.includes(clientId))) return true;
+  const id = typeof claims.id === "number" || typeof claims.id === "string" && /^[1-9][0-9]{0,15}$/.test(claims.id)
+    ? Number(claims.id) : 0;
+  if (!Number.isSafeInteger(id) || id < 1 || id > 4503599627370495) return true;
+  const admin = adminSupabase();
+  if (!admin) return true;
+  const { data, error } = await admin.rpc("remember_telegram_identity", { p_chat: id, p_player: playerId, p_subject: claims.sub })
+    .abortSignal(AbortSignal.timeout(3500));
+  return error ? true : data === true;
+}
+
 export async function finishTelegramLogin(supabase: Client, playerId: string, destination: string) {
   const status = await supabase.rpc("player_telegram");
   if (jsonObject(status.data)?.loginConflict === true) {
     await supabase.auth.signOut({ scope: "local" });
     return null;
   }
-  after(async () => {
+  const next = await destinationAfterSignIn(supabase, destination);
+  if (next.startsWith("/account/setup?")) {
+    const jar = await cookies();
+    jar.set(telegramOnboardingCookie, playerId, { ...authCookieOptions, path: "/account", maxAge: 1800 });
     await tryTelegramWelcome(playerId);
-    await tryTelegramCityWelcome(playerId);
-  });
-  return destinationAfterSignIn(supabase, destination);
+  } else {
+    after(async () => {
+      await tryTelegramWelcome(playerId);
+      await tryTelegramCityWelcome(playerId);
+    });
+  }
+  return next;
 }

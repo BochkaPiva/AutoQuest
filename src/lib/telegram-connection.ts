@@ -8,3 +8,4 @@ export type TelegramStatus = {
 
 export const botPairCookie = "madzone-shum-pair";
 export const telegramLinkIntentCookie = "madzone-telegram-link";
+export const telegramOnboardingCookie = "madzone-telegram-onboarding";

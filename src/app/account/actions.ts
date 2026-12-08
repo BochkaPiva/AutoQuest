@@ -2,6 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { cookies } from "next/headers";
+import { authCookieOptions } from "@/lib/config";
+import { telegramOnboardingCookie } from "@/lib/telegram-connection";
+import { telegramBotReady } from "@/lib/telegram-server";
+import { jsonObject } from "@/lib/supabase/json";
 import { serverSupabase } from "@/lib/supabase/server";
 import { authDestination, signInUrl } from "@/lib/auth-destination";
 import { normalizeHandle } from "@/lib/player-identity";
@@ -40,7 +45,18 @@ export async function saveProfile(next: string, _previous: ProfileFeedback, form
   if (error) return { issue: { field: "form", message: "Профиль не сохранился. Попробуйте ещё раз." } };
   const playerId = session.data.claims.sub;
   after(async () => { await tryTelegramCityWelcome(playerId); });
-  redirect(authDestination(next));
+  const destination = authDestination(next);
+  const jar = await cookies();
+  if (jar.get(telegramOnboardingCookie)?.value === playerId) {
+    jar.set(telegramOnboardingCookie, "", { ...authCookieOptions, path: "/account", maxAge: 0 });
+    if (telegramBotReady()) {
+      const { data } = await supabase.rpc("player_telegram");
+      if (jsonObject(data)?.state !== "connected") {
+        redirect(`/account/telegram?${new URLSearchParams({ next: destination })}`);
+      }
+    }
+  }
+  redirect(destination);
 }
 
 export async function signOut() {

@@ -58,15 +58,13 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
         <p role="status">{state === "connected" ? <>На связи {observed?.label && <span>· {observed.label}</span>}</>
           : state === "blocked" ? "ШУМ потерял связь"
           : state === "confirm" ? "Сигнал получен"
-          : waiting ? "Ждём Start в Telegram" : "Личные приглашения и допуск в экипаж"}</p>
+          : waiting ? "Ждём Start в Telegram" : "Личные приглашения и сообщения об играх"}</p>
       </div>
       {state === "connected" && <Check className="shum-connected-icon" aria-hidden="true" />}
     </header>
     {!initial && <p className="form-note">Подключение сейчас недоступно.</p>}
     {notice && notices[notice] && <p className="form-note" role="status">{notices[notice]}</p>}
-    {state === "connected" && observed?.loginLinked && <p className="form-note">
-      {observed.loginMatches ? "Вход через Telegram подключён к этому профилю." : "Проверь, какой Telegram используется для входа."}
-    </p>}
+    {state === "connected" && observed?.loginMatches && <p className="form-note">Вход через Telegram подключён к этому профилю.</p>}
     {state === "connected" && allowLoginLink && !observed?.loginLinked &&
       <form action={addTelegramLogin} className="shum-action">
         <button className="button secondary"><Send aria-hidden="true" />Разрешить вход через Telegram</button>
@@ -84,7 +82,7 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
       {(state === "idle" || state === "blocked" || (waiting && !pairUrl)) && <>
         {state === "blocked" && <p className="form-note">Разблокируй бота и нажми Start, чтобы восстановить связь.</p>}
         {available && <button className="button primary" name="intent" value="start" disabled={pending}>
-          <Send aria-hidden="true" />{waiting ? "Получить новую ссылку" : state === "blocked" ? "Восстановить связь" : "Подключить Telegram"}
+          <Send aria-hidden="true" />{waiting ? "Получить новую ссылку" : state === "blocked" ? "Восстановить связь" : "Подключить уведомления"}
         </button>}
         {!available && initial && <p className="form-note">Подключение сейчас недоступно.</p>}
       </>}

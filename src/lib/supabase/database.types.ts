@@ -179,6 +179,9 @@ export type Database = {
 "player_telegram":
 { Args: { "p_action"?: string,"p_hash"?: string }; Returns: Json
                            },
+"remember_telegram_identity":
+{ Args: { "p_chat": number,"p_player": string,"p_subject": string }; Returns: boolean
+                           },
 "reopen_game_results":
 { Args: { "game": string,"reason": string,"request_id": string,"version": number }; Returns: string
                            },
