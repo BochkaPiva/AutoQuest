@@ -31,14 +31,14 @@ function CrewHeader() {
 
 function CrewSheet({ team }: { team: Crew }) {
   return (
-    <>
+    <div className="crew-workspace">
       <div className="crew-hero">
-        <Image src="/images/crew-night.webp" alt="" fill sizes="(max-width: 700px) 100vw, 680px" preload />
+        <Image src="/images/crew-night.webp" alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 94vw, 1190px" preload />
         <CrewHeader />
       </div>
       <section className="crew-identity" aria-label="Ваш экипаж">
         <span className="crew-crest" aria-hidden="true"><Icon name="crown" /></span>
-        <div><h2>{team.name}</h2><p>Твоя команда</p></div>
+        <div><h2>{team.name}</h2><p>{team.isCaptain ? "Ты капитан" : "Твоя команда"}</p></div>
         <div className="crew-size"><strong>{team.members.length}</strong><span>В составе</span></div>
       </section>
       <section className="crew-section" aria-labelledby="crew-roster">
@@ -48,8 +48,8 @@ function CrewSheet({ team }: { team: Crew }) {
             {team.members.map(({ id, nickname, displayName, avatarVersion, isCaptain }) => (
               <li key={id} data-captain={isCaptain || undefined}>
                 {nickname ? <PlayerCard player={{ nickname, avatarVersion: avatarVersion ?? null }}
-                  role={[displayName, isCaptain ? "Вожак экипажа" : null].filter(Boolean).join(" · ")} />
-                  : <><PlayerMark nickname={nickname} /><strong>{playerHandle(nickname)}</strong></>}
+                  role={[displayName, isCaptain ? "Капитан" : null].filter(Boolean).join(" · ")} />
+                  : <><PlayerMark nickname={nickname} /><span><strong>{playerHandle(nickname)}</strong>{isCaptain && <small>Капитан</small>}</span></>}
                 {isCaptain && <Icon name="crown" className="captain-mark" />}
               </li>
             ))}
@@ -60,11 +60,11 @@ function CrewSheet({ team }: { team: Crew }) {
           </details>}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
-function CrewEmpty({ workspace, canJoin }: { workspace: Workspace; canJoin: boolean }) {
+function CrewEmpty({ workspace, canJoin }: { workspace: Workspace; canJoin: boolean | null }) {
   const hasInvites = Boolean(workspace?.invites.length);
   return (
     <>
@@ -73,15 +73,17 @@ function CrewEmpty({ workspace, canJoin }: { workspace: Workspace; canJoin: bool
         <span className="mobile-theme"><ThemeControl /></span>
       </div>
       <section className="crew-empty" aria-labelledby="crew-empty-title">
-        <Image className="crew-shum" src="/images/shum.webp" alt="" width={174} height={140} preload />
+        <Image className="crew-shum" src="/images/shum.webp" alt="" width={310} height={249} preload />
         <div className="crew-empty-content">
           <h1 id="crew-empty-title">У тебя ещё нет команды</h1>
-          <p>Собери экипаж или присоединись по приглашению.</p>
+          <p>{workspace.canCreate && canJoin === false && !hasInvites
+            ? "Подключи ШУМа, чтобы создать экипаж или вступить по приглашению."
+            : "Собери экипаж или присоединись по приглашению."}</p>
           {workspace.canCreate && canJoin && <details className="crew-create">
             <summary className="button primary"><Icon name="plus" />Создать команду</summary>
             <TeamNameForm />
           </details>}
-          {workspace.canCreate && !canJoin && !hasInvites &&
+          {workspace.canCreate && canJoin === false && !hasInvites &&
             <Link href="/account#telegram" className="button primary">Подключить ШУМа <Icon name="telegram" /></Link>}
           {hasInvites && <a className="button secondary" href="#crew-invites"><Icon name="inbox" />У меня есть приглашение</a>}
         </div>
@@ -98,16 +100,19 @@ export default async function TeamPage() {
   return (
     <main className="crew-frame" id="main">
       {reply.error || !workspace ? (
-        <><CrewHeader /><p className="empty-state" role="alert">Не удалось загрузить команду. Попробуйте ещё раз.</p></>
+        <><CrewHeader /><form className="games-load-error" action="/team">
+          <p className="form-note error" role="alert">Не удалось загрузить команду.</p>
+          <button className="button secondary">Повторить загрузку</button>
+        </form></>
       ) : workspace.team ? (
         <CrewSheet team={workspace.team} />
-      ) : <CrewEmpty workspace={workspace} canJoin={canJoin} />}
-      {workspace && workspace.invites.length > 0 && (
+      ) : <CrewEmpty workspace={workspace} canJoin={eligibility.error ? null : canJoin} />}
+      {!reply.error && workspace && workspace.invites.length > 0 && (
         <section className="crew-invites" id="crew-invites" aria-label="Приглашения">
           {workspace.invites.map(({ id, teamName }) => (
             <article key={id} className="crew-invite">
               <header><Icon name="team" /><div><h2>Приглашение в команду</h2><p>{teamName}</p></div></header>
-              {!workspace.team && !canJoin && <Link href="/account#telegram" className="button primary">
+              {!eligibility.error && !workspace.team && !canJoin && <Link href="/account#telegram" className="button primary">
                 Подключить ШУМа <Icon name="telegram" />
               </Link>}
               <InviteResponseForm inviteId={id} canAccept={!workspace.team && canJoin} />
@@ -115,6 +120,10 @@ export default async function TeamPage() {
           ))}
         </section>
       )}
+      {!reply.error && workspace && !workspace.team && eligibility.error && <form className="games-load-error" action="/team">
+        <p className="form-note error" role="alert">Не удалось проверить подключение ШУМа.</p>
+        <button className="button secondary">Повторить проверку</button>
+      </form>}
       <DemoRunSummary hideBeforeStart />
     </main>
   );

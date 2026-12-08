@@ -13,8 +13,8 @@ const filters = [
   { id: "finished", label: "Завершённые", empty: "Завершённых игр пока нет." },
 ] as const;
 
-export function GamesCatalog({ announcements, cities, defaultCity }: {
-  announcements: Announcement[]; cities: PlayerCity[]; defaultCity: string;
+export function GamesCatalog({ announcements, cities, defaultCity, unavailable }: {
+  announcements: Announcement[]; cities: PlayerCity[]; defaultCity: string; unavailable: boolean;
 }) {
   const session = useDemoSession();
   const [openedAt] = useState(() => Date.now());
@@ -27,30 +27,37 @@ export function GamesCatalog({ announcements, cities, defaultCity }: {
   const visibleGames = announcements.filter((game) =>
     (game.phase ?? "upcoming") === filter && (!city || game.city.slug === city),
   );
+  const showDemo = filter === phase;
   return <>
-    {cities.length > 1 && <div className="game-city-filter">
-      <label htmlFor="game-city">Город</label>
-      <select id="game-city" value={city} onChange={(event) => setCity(event.target.value)}>
-        <option value="">Все города</option>
-        {cities.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
-      </select>
-    </div>}
-    <div className="game-filters" role="group" aria-label="Статус игры">
-      {filters.map((item) => <button key={item.id} type="button" aria-pressed={filter === item.id}
-        onClick={() => { if (item.id !== filter) setPicked(item.id); }}><span>{item.label}</span></button>)}
+    <div className="games-toolbar">
+      <div className="game-filters" role="group" aria-label="Статус игры">
+        {filters.map((item) => <button key={item.id} type="button" aria-pressed={filter === item.id}
+          aria-controls="game-catalog-results" onClick={() => setPicked(item.id)}><span>{item.label}</span></button>)}
+      </div>
+      {cities.length > 1 && <div className="game-city-filter">
+        <label htmlFor="game-city">Город</label>
+        <select id="game-city" value={city} onChange={(event) => setCity(event.target.value)}>
+          <option value="">Все города</option>
+          {cities.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
+        </select>
+      </div>}
     </div>
-    <div key={`${filter}/${city}`} className={picked === null && city === defaultCity ? undefined : "catalog-result"}>
-      {visibleGames.map((game) => (
-        <GameCard key={game.id} title={game.title} href={`/games/${game.id}`}
-          status={game.phase === "live" ? "active" : game.phase === "finished" ? "finished" : game.registrationOpen ? "open" : "closed"}
-          date={`${gameDate(game)} · ${game.city.name}`} time={gameTime(game)} />
-      ))}
-      {filter === phase ? (
+    <div className="game-catalog-results" id="game-catalog-results">
+      {visibleGames.length > 0 && <section className="game-list" aria-label="Игры по городу и статусу">
+        {visibleGames.map((game) => (
+          <GameCard key={game.id} title={game.title} href={`/games/${game.id}`}
+            status={game.phase === "live" ? "active" : game.phase === "finished" ? "finished" : game.registrationOpen ? "open" : "closed"}
+            date={`${gameDate(game)} · ${game.city.name}`} time={gameTime(game)} />
+        ))}
+      </section>}
+      {showDemo && <section className="game-demo" aria-label="Демонстрационная игра">
         <GameCard title={demoGameTitle} status={active ? "active" : finished ? "finished" : "demo"}
           image="/images/factory-7.webp" href={active || finished ? "/demo" : "/games/demo"} taskCount={demoTasks.length}
           time={`Лимит ${demoDuration / 60_000} мин`}
           action={active ? "Продолжить демо" : finished ? "Открыть демо" : "Подробнее"} />
-      ) : !visibleGames.length && <p className="empty-state" role="status">{filters.find((entry) => entry.id === filter)?.empty}</p>}
+      </section>}
+      {!showDemo && !visibleGames.length && !unavailable &&
+        <p className="empty-state" role="status">{filters.find((entry) => entry.id === filter)?.empty}</p>}
     </div>
   </>;
 }

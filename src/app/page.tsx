@@ -49,7 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
             <a href="#game">Как играть</a>
             <a href="#faq">Новичкам</a>
           </nav>
-          <a className="landing-login" href={target}>{session ? "Продолжить" : "Войти"}<ArrowUpRight aria-hidden="true" /></a>
+          <a className="landing-login" href={target}>{session ? "Продолжить" : "Войти"}<ArrowRight aria-hidden="true" /></a>
         </div>
       </header>
       <LandingHero desktop={photo.wide} mobile={photo.portrait}>
@@ -58,34 +58,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
           <h1 id="landing-title"><WelcomeWordmark /></h1>
         </div>
         <div className="landing-hero-content landing-frame">
-          <p className="landing-hero-line">Город. Задания.<br /><strong>Твоя команда.</strong></p>
+          <p className="landing-hero-line">Город. Задания.<br />Твоя команда.</p>
           <p className="landing-hero-description">Разгадывай загадки, находи локации и коды в реальном городе.</p>
           <a className="landing-button landing-challenge" href={target}>Принять вызов<ArrowRight aria-hidden="true" /></a>
-          <a className="landing-scroll" href="#city"><span>Листай, чтобы узнать больше</span><ArrowDown aria-hidden="true" /></a>
+          <a className="landing-scroll" href="#city" aria-label="О проекте"><ArrowDown aria-hidden="true" /></a>
         </div>
       </LandingHero>
 
       <LandingStory photo={photo.crew}>
         <div className="landing-frame landing-city-content">
-          <p className="landing-index">01 / Другая сторона города</p>
-          <h2 id="city-title">У города<br />две <strong>жизни.</strong></h2>
+          <h2 id="city-title">У города<br />две жизни.</h2>
           <p className="landing-city-copy">Днём — знакомые улицы. Ночью — маршрут, который предстоит разгадать вместе с друзьями.</p>
         </div>
       </LandingStory>
 
       <section id="game" className="landing-route" aria-labelledby="landing-route-title">
         <div className="landing-frame">
-          <p className="landing-index">02 / Маршрут</p>
-          <h2 id="landing-route-title">Одна ночь.<br />Один маршрут.</h2>
+          <h2 id="landing-route-title">Как проходит игра</h2>
           <LandingRoute />
         </div>
       </section>
 
       <section id="faq" className="landing-faq landing-frame" aria-labelledby="landing-faq-title">
-        <div>
-          <p className="landing-index">03 / Перед первой игрой</p>
-          <h2 id="landing-faq-title">В первый<br />раз?</h2>
-        </div>
+        <h2 id="landing-faq-title">В первый раз?</h2>
         <div className="landing-faq-list">
           {faq.map(([question, answer], index) => <LandingQuestion key={question} index={index} question={question} answer={answer} />)}
         </div>
@@ -96,10 +91,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         <img src="/images/landing-finale.webp" srcSet={photo.end} sizes="100vw"
           alt="" width={1664} height={832} loading="lazy" decoding="async" />
         <div className="landing-frame">
-          <p className="landing-index">04 / Твой выход</p>
           <h2 id="landing-finale-title">Увидимся<br />после заката.</h2>
-          <p className="landing-finale-copy">Присоединяйся к MADZONE. Выбирай игру и открывай город с другой стороны.</p>
-          <a className="landing-button" href={target}>Присоединиться к MADZONE<ArrowUpRight aria-hidden="true" /></a>
+          <a className="landing-button" href={target}>Присоединиться к MADZONE<ArrowRight aria-hidden="true" /></a>
         </div>
       </section>
       <footer className="landing-footer">

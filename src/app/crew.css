@@ -1,17 +1,17 @@
-.crew-frame, .announcement {
-  width: min(calc(100% - 32px), 680px);
+.crew-frame, .announcement.frame {
+  width: min(calc(100% - 48px), 1190px);
   margin-inline: auto;
   padding-bottom: 28px;
 }
 .crew-frame, .roster-frame { padding-top: var(--space-3); }
 .crew-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
-.crew-heading h1, .roster-frame h1 { font-size: clamp(1.55rem, 5vw, 2rem); font-weight: 850; letter-spacing: -.045em; }
+.crew-heading h1, .roster-frame h1 { font-size: clamp(1.75rem, 5vw, 2.15rem); letter-spacing: -.03em; overflow-wrap: anywhere; }
 .mobile-theme { display: none; }
 .crew-hero, .announcement-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  color: #f4f5f7;
+  color: #f4f3ef;
   background: #0c0d0f;
   border-radius: var(--radius-lg);
 }
@@ -28,6 +28,8 @@
 }
 .crew-hero .crew-heading { padding: clamp(12px, 4vw, 24px) var(--space-4); }
 .crew-hero .theme-control summary { color-scheme: dark; }
+.crew-hero .theme-options, .announcement-hero .theme-options { color-scheme: dark; }
+.crew-hero :focus-visible, .announcement-hero :focus-visible { outline-color: var(--action); }
 .crew-identity {
   position: relative;
   display: grid;
@@ -52,12 +54,12 @@
   background: #12160e;
 }
 .crew-crest svg { width: 28px; height: 28px; fill: currentColor; }
-.crew-identity h2 { font-size: clamp(1.13rem, 4.7vw, 1.65rem); line-height: 1.17; font-weight: 900; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.crew-identity h2 { font-size: clamp(1.2rem, 4.7vw, 1.7rem); line-height: 1.17; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .crew-identity p, .crew-size span { color: var(--subtle); font-size: .73rem; }
 .crew-size { display: grid; justify-items: center; padding-inline: var(--space-3) 2px; border-left: 1px solid var(--line); }
 .crew-size strong { color: var(--accent); font-size: 1.3rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .crew-section, .crew-invites { margin: 0 var(--space-2) var(--space-4); }
-.crew-section > h2 { margin: 0 2px var(--space-2); font-size: 1.05rem; font-weight: 850; }
+.crew-section > h2 { margin: 0 2px var(--space-3); font-size: 1.15rem; }
 .crew-roster, .roster-members, .roster-guests ul, .roster-locked ul {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -76,6 +78,9 @@
   overflow-wrap: anywhere;
 }
 .crew-roster li + li, .roster-player + .roster-player { border-top: 1px solid var(--line); }
+.crew-roster li > .player-row-link { grid-column: 1 / span 2; }
+.crew-roster li:focus-within, .roster-player:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.crew-roster li .player-row-link:focus-visible { outline: none; }
 .crew-roster li[data-captain] { background: var(--panel); }
 .crew-roster small, .roster-player small { display: block; color: var(--subtle); font-size: .73rem; }
 .captain-mark { color: var(--accent); }
@@ -121,11 +126,10 @@
   text-align: center;
 }
 .crew-empty h1 {
-  font: italic 850 clamp(1.32rem, 5vw, 1.85rem)/1.17 var(--font-display);
-  letter-spacing: -.035em;
-  max-width: 15ch;
+  font: 680 clamp(1.55rem, 5vw, 2.2rem)/1.17 var(--font-display);
+  letter-spacing: -.028em;
+  max-width: 19ch;
   margin-inline: auto;
-  text-transform: uppercase;
 }
 .crew-empty p { max-width: 32ch; margin-inline: auto; font-size: .89rem; color: var(--subtle); }
 .crew-shum { position: absolute; z-index: 1; bottom: calc(100% - 53px); left: 50%; width: 169px; height: auto; transform: translateX(-50%); pointer-events: none; }
@@ -139,7 +143,9 @@
 }
 .crew-invite header { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
 .crew-invite header > svg { color: var(--accent); }
-.crew-invite h2 { font-size: .97rem; font-weight: 850; overflow-wrap: anywhere; }
+.crew-invite h2 { font-size: 1.03rem; overflow-wrap: anywhere; }
+.crew-invite > .button { margin-bottom: var(--space-2); }
+.team-response > .form-note, .team-form > .form-note { margin-top: var(--space-2); }
 .crew-invite p { color: var(--subtle); font-size: .83rem; }
 .crew-invite .team-response-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .crew-invite .team-response-buttons button { gap: 5px; padding-inline: 5px; font-size: .82rem; }
@@ -147,7 +153,7 @@
 .crew-invite .form-note.error { color: var(--negative); }
 .crew-invite .form-note.success { color: var(--positive); }
 
-.announcement { padding-top: var(--space-3); }
+.announcement.frame { padding-top: var(--space-3); }
 .announcement-hero { min-height: clamp(264px, 70vw, 390px); display: grid; align-content: space-between; }
 .announcement-hero > img { object-position: 59% 43%; }
 .announcement-hero::after { background: linear-gradient(#05070899 0, transparent 35%, #0c0d0f 100%); }
@@ -155,34 +161,40 @@
 .announcement-back:hover { background: #15171bc9; }
 .announcement-title { padding: var(--space-4); }
 .announcement-title > span {
-  display: inline-flex; width: fit-content; padding: 3px 8px; border: 1px solid #d9ff43;
-  border-radius: 8px; color: #d9ff43; font-size: .71rem; font-weight: 830; letter-spacing: .05em; text-transform: uppercase;
+  display: inline-flex; width: fit-content; padding: 3px 8px; border: 1px solid rgb(217 255 67 / .5);
+  border-radius: var(--radius-sm); color: var(--action); background: #0c0d0f; font-size: .81rem; font-weight: 600;
 }
 .announcement-title h1 {
-  margin-top: 7px; font: italic 880 clamp(1.55rem, 6.8vw, 2.85rem)/1.14 var(--font-display);
-  letter-spacing: -.045em; text-transform: uppercase; overflow-wrap: anywhere;
+  margin-top: var(--space-3); font: 680 clamp(1.95rem, 6.8vw, 3rem)/1.12 var(--font-display);
+  letter-spacing: -.03em; overflow-wrap: anywhere; max-width: 24ch;
 }
 .announcement-content { display: grid; gap: var(--space-4); padding: var(--space-4); }
-.announcement-summary { max-width: 60ch; color: var(--ink); font-size: .95rem; }
+.announcement-status { font-size: .86rem; color: var(--subtle); font-weight: 600; }
+.announcement-status[data-open] { color: var(--accent); }
+.announcement-summary { max-width: 52ch; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .announcement-summary:empty { display: none; }
-.announcement-facts { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; margin: 0; padding: 0; }
+.announcement-facts { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--space-3); margin: 0; padding: var(--space-4) 0; border-block: 1px solid var(--line); }
 .announcement-facts li { display: flex; align-items: start; gap: var(--space-2); font-size: .91rem; }
+.announcement-facts svg { width: 18px; height: 18px; margin-top: 2px; color: var(--subtle); }
 .announcement-facts .fact-wide { grid-column: 1 / -1; }
-.announcement-facts small { display: block; color: var(--subtle); }
-.announcement-content .announcement-action { position: relative; min-height: 52px; padding-inline: 52px; font-weight: 880; }
-.announcement-action svg { position: absolute; right: 16px; }
-.game-card + .game-card { margin-top: var(--space-3); }
+.announcement-facts span { min-width: 0; overflow-wrap: anywhere; }
+.announcement-facts small { display: block; color: var(--subtle); font-size: .83rem; }
+.announcement-content .announcement-action { justify-content: space-between; min-height: 52px; }
+.announcement-back { background: rgb(12 13 15 / .7); }
 
-.roster-frame { max-width: 540px; padding-bottom: var(--space-8); }
+.roster-frame { padding-bottom: var(--space-8); }
 .roster-top, .announcement-top { display: flex; align-items: center; justify-content: space-between; }
-.roster-top > .back-link { margin: 0; }
+.roster-top { gap: var(--space-3); }
+.roster-top > .back-link { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .announcement-top .mobile-theme { margin-right: 12px; color-scheme: dark; }
 .announcement-hero:has(.theme-control[open]) { overflow: visible; }
 .announcement-hero > img, .announcement-hero::after { border-radius: inherit; }
-.roster-deadline { margin-block: 4px var(--space-4); font-size: .83rem; color: var(--subtle); }
-.roster-form { display: grid; gap: var(--space-3); }
+.roster-intro { margin-block: var(--space-2) var(--space-5); }
+.roster-intro p { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); color: var(--subtle); font-size: .88rem; margin-top: var(--space-2); }
+.roster-intro svg { width: 16px; height: 16px; }
+.roster-form, .roster-picker { display: grid; gap: var(--space-3); align-content: start; }
 .roster-tabs { display: grid; grid-template-columns: 1.25fr 1fr; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.roster-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--ink); cursor: pointer; font-weight: 750; }
+.roster-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--ink); cursor: pointer; font-weight: 650; }
 .roster-tabs button[aria-pressed="true"] { background: var(--action); color: var(--action-text); }
 .roster-tabs span { font-size: .77rem; }
 .roster-members { min-width: 0; margin: 0; padding: 0; }
@@ -190,22 +202,106 @@
 label.roster-player { cursor: pointer; }
 .roster-player input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--action); }
 .roster-player button { background: none; border: 0; color: var(--ink); }
+.roster-empty-list { color: var(--subtle); padding: var(--space-4); }
 .roster-guests .auth-form, .roster-add { margin-top: var(--space-2); }
 .roster-add { width: 100%; justify-content: start; }
 .roster-actions { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
-.roster-actions .primary { min-height: 52px; font-weight: 850; }
+.roster-actions .primary { min-height: 52px; }
+.roster-checkout {
+  margin-bottom: var(--space-2);
+  border-block: 1px solid var(--line);
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.roster-checkout h2 { font-size: 1.15rem; }
+.roster-checkout dl { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; font-size: .87rem; }
+.roster-checkout dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--space-2); }
+.roster-checkout dt { color: var(--subtle); }
+.roster-checkout dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .roster-frame .crew-invite, .roster-assignment, .roster-locked, .roster-login { margin-top: var(--space-4); }
 .roster-assignment, .roster-locked h2 { display: flex; align-items: center; gap: 9px; font-size: 1rem; }
-.roster-locked h2 { margin-bottom: var(--space-3); color: var(--accent); }
+.roster-locked header { margin-bottom: var(--space-3); }
+.roster-locked header p { color: var(--subtle); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.roster-locked h2 { color: var(--accent); }
+
+@media (min-width: 851px) {
+  .announcement.frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1.64fr) minmax(0, 1fr);
+    gap: clamp(24px, 3vw, 44px);
+    align-items: start;
+  }
+  .announcement-hero { min-height: clamp(390px, 37vw, 490px); }
+  .announcement-hero > img { object-position: 54% 46%; }
+  .announcement-title { padding: clamp(22px, 3vw, 42px); }
+  .announcement-content {
+    align-self: stretch;
+    align-content: center;
+    gap: var(--space-5);
+    padding: var(--space-5) 0;
+  }
+  .announcement-summary { font-size: 1.08rem; }
+  .crew-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.64fr) minmax(0, 1fr);
+    grid-template-areas: "cover roster" "identity roster";
+    grid-template-rows: auto 1fr;
+    gap: 0 clamp(24px, 3vw, 44px);
+  }
+  .crew-hero { grid-area: cover; height: clamp(260px, 28vw, 355px); margin: 0; }
+  .crew-hero .crew-heading { padding-inline: var(--space-6); }
+  .crew-identity {
+    grid-area: identity;
+    align-self: start;
+    margin: -20px var(--space-4) var(--space-4);
+    padding: var(--space-4);
+  }
+  .crew-section { grid-area: roster; min-width: 0; margin: var(--space-4) 0; }
+  .crew-workspace ~ .crew-invites { margin: var(--space-4) 0; }
+  .crew-frame:has(.crew-empty) { position: relative; }
+  .crew-empty-top { display: none; }
+  .crew-empty {
+    max-width: none;
+    margin: var(--space-3) 0 var(--space-6);
+  }
+  .crew-empty-content {
+    justify-items: start;
+    text-align: left;
+    padding: clamp(28px, 5vw, 72px);
+    padding-right: 47%;
+    background: radial-gradient(ellipse at 86% 45%, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 64%);
+  }
+  .crew-empty-content :is(h1, p) { margin-inline: 0; }
+  .crew-empty-content .button, .crew-empty-content details { width: min(100%, 360px); }
+  .crew-shum {
+    width: clamp(235px, 31vw, 440px);
+    max-height: calc(100% + 20px);
+    object-fit: contain;
+    left: auto;
+    right: 5%;
+    bottom: 50%;
+    transform: translateY(50%);
+  }
+  .crew-invites, .crew-frame > .demo-run { max-width: 650px; margin-inline: 0; }
+  .roster-intro { border-bottom: 1px solid var(--line); padding-bottom: var(--space-5); }
+  .roster-form, .roster-locked {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: clamp(24px, 4vw, 56px);
+  }
+  .roster-locked header { order: 1; }
+  .roster-actions { margin: 0; align-content: start; }
+  .roster-frame > .empty-state, .roster-frame > .crew-invite { max-width: 650px; }
+}
 
 @media (max-width: 700px) {
   .site-header.hide-mobile-header { display: none; }
   .mobile-theme { display: block; }
-  .crew-frame, .announcement { width: 100%; padding-inline: 12px; }
+  .crew-frame, .announcement.frame { width: 100%; padding-inline: 12px; }
   .crew-hero, .announcement-hero { margin-inline: -12px; border-radius: 0; }
   .crew-identity, .crew-section { margin-inline: 0; }
   .announcement, .roster-frame { display: flex; flex-direction: column; min-height: calc(100svh - 68px - env(safe-area-inset-bottom)); }
-  .announcement { padding-top: 0; }
+  .announcement.frame { padding-top: 0; }
   .announcement-hero { min-height: clamp(278px, 83vw, 385px); }
   .announcement-content { flex: 1; display: flex; flex-direction: column; padding-inline: var(--space-1); }
   .announcement-action { margin-top: auto; }

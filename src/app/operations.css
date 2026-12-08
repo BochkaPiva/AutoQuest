@@ -1,6 +1,6 @@
 .ops-frame { max-width: 580px; padding: 8px 0 32px; }
 .ops-frame:has(.ops-console) { max-width: 1140px; }
-.ops-frame h1 { margin: 0 0 16px; font-size: clamp(1.45rem, 6vw, 2rem); line-height: 1.15; font-weight: 850; letter-spacing: -.045em; }
+.ops-frame h1 { margin: 0 0 16px; font-size: clamp(1.45rem, 6vw, 2rem); line-height: 1.15; font-weight: 680; letter-spacing: -.035em; }
 .ops-frame > .roster-top { margin-bottom: 12px; }
 .ops-console, .ops-sidebar, .ops-workspace, .ops-message { display: grid; align-content: start; gap: 12px; min-width: 0; }
 .ops-workspace section { min-width: 0; }
@@ -62,7 +62,7 @@
 [data-team-tone="10"] { --team-ink: light-dark(#27632c,#8bdf95); }
 [data-team-tone="11"] { --team-ink: light-dark(#735143,#d5ad98); }
 .ops-detail, .ops-compose, .ops-journal { display: grid; gap: 14px; }
-.ops-compose h2, .ops-journal h2, .ops-detail h2 { font-size: clamp(1.24rem,4vw,1.58rem); font-weight: 820; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.ops-compose h2, .ops-journal h2, .ops-detail h2 { font-size: clamp(1.24rem,4vw,1.58rem); font-weight: 660; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .ops-panel-back { display: inline-flex; align-items: center; gap: 6px; width: fit-content; min-height: 34px; color: var(--subtle); font-size: .84rem; }
 .ops-panel-back svg { width: 17px; }
 .ops-detail-banner { padding: 64px 14px 14px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(0deg,var(--surface) 30%,transparent 100%), url("/images/crew-night.webp") center 48% / cover, var(--surface); }

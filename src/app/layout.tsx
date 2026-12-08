@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/manrope";
-import "@fontsource-variable/unbounded";
+import "@fontsource-variable/onest";
 import "@fontsource-variable/oxanium";
 import "@fontsource-variable/golos-text";
 import { BottomNavigation } from "@/components/bottom-navigation";

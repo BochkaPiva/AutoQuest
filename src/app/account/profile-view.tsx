@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, MapPin, Pencil, Settings, UsersRound } from "lucide-react";
 import { PlayerAvatar } from "@/components/player-card";
+import { PlayerExperience } from "@/components/player-experience";
 import { PlayerMark } from "@/components/player-mark";
 import { historyDate, historyOutcomes, profileBanner, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
 import { playerHandle } from "@/lib/player-identity";
@@ -36,6 +37,7 @@ export function ProfileBanner({ data, manage = false, preview = false }: { data:
         <Link className="profile-icon" href="/account/edit" aria-label="Редактировать профиль"><Pencil /></Link>
         <CopyHandle handle={handle} />
       </div>}
+      {!preview && <PlayerExperience experience={data.experience} />}
     </div>
   </section>;
 }

@@ -3,12 +3,12 @@
   --entry-subtle: var(--color-text-secondary);
   --entry-border: color-mix(in srgb, var(--color-text-primary) 27%, transparent);
   --entry-floor: clamp(42px, 8.5svh, 74px);
-  --entry-font: "Golos Text Variable", var(--font-interface);
   min-height: 100svh;
   color: var(--color-text-primary);
   background: var(--color-background);
-  font-family: var(--entry-font);
+  font-family: var(--font-interface);
 }
+.entry-scene { display: none; }
 .entry-surface :focus-visible { outline-color: var(--color-accent); }
 .entry-column {
   width: min(100%, 440px);
@@ -32,9 +32,10 @@
   cursor: pointer;
 }
 .entry-back svg { width: 25px; height: 25px; stroke-width: 1.8; }
+.entry-back > span { display: none; }
 .entry-column h1, .entry-legal h1 {
-  font: 750 clamp(28px, 5vw, 33px)/1.14 var(--entry-font);
-  letter-spacing: -.05em;
+  font: 650 clamp(29px, 5vw, 37px)/1.12 var(--font-display);
+  letter-spacing: -.035em;
   word-spacing: normal;
   text-wrap: balance;
 }
@@ -58,7 +59,7 @@
   border: 1px solid transparent;
   border-radius: 14px;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 670;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
@@ -114,7 +115,7 @@
 }
 .entry-method-content { margin: clamp(58px, 12.5svh, 134px) 0 auto; }
 .entry-method-content > img { display: block; width: 117px; height: auto; margin: 0 auto 28px; }
-.entry-method-content h1, .entry-method-content > .entry-lead { text-align: center; }
+.entry-method-content h1 { text-align: center; }
 .entry-method-options { display: grid; gap: 17px; margin-top: clamp(32px, 6.7svh, 66px); }
 .entry-documents { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; margin-top: 22px; }
 .entry-documents a, .entry-acceptances a { text-decoration: underline; text-underline-offset: 3px; }
@@ -209,7 +210,7 @@
 .entry-city-sheet::backdrop { background: rgb(0 0 0 / .68); }
 .entry-sheet-content { padding: 8px 20px max(16px, env(safe-area-inset-bottom)); }
 .entry-sheet-content header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.entry-sheet-content h2 { font-family: var(--entry-font); font-size: 22px; letter-spacing: -.035em; }
+.entry-sheet-content h2 { font-family: var(--font-display); font-size: 22px; letter-spacing: -.025em; }
 .entry-sheet-drag { width: 70px; height: 17px; margin: 0 auto; touch-action: none; cursor: grab; }
 .entry-sheet-drag::before { content: ""; display: block; margin-inline: 15px; height: 4px; background: var(--color-border-strong); border-radius: 10px; }
 .entry-city-list { display: grid; margin: 10px 0 0; padding: 0; list-style: none; }
@@ -248,8 +249,48 @@
   .entry-method-content { margin-top: 30px; }
   .entry-method-options { margin-top: 22px; }
 }
+@media (min-width: 880px) {
+  .entry-flow { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(400px, 1fr); align-items: start; }
+  .entry-scene {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100svh;
+    padding: clamp(32px, 5vw, 76px);
+    background: linear-gradient(180deg, #0c0d0f9e, transparent 38%, #0c0d0f38),
+      #161819 url("/images/landing-hero-portrait-940.webp") center 66% / cover no-repeat;
+  }
+  .entry-flow .entry-column { width: min(100%, 620px); padding: clamp(30px, 6svh, 65px) clamp(44px, 5.5vw, 90px) clamp(30px, 6svh, 65px); }
+  .entry-flow .entry-column h1 { font-size: clamp(2.3rem, 3.45vw, 3.65rem); text-wrap: initial; }
+  .entry-flow .entry-top { margin-inline: 0; gap: 12px; }
+  .entry-flow .entry-top .entry-back { display: inline-flex; width: auto; gap: 6px; padding-right: 8px; border-radius: 0; color: var(--entry-subtle); }
+  .entry-flow .entry-top .entry-back:hover { color: var(--color-text-primary); }
+  .entry-flow .entry-top .entry-back svg { width: 19px; height: 19px; margin-left: -6px; }
+  .entry-flow .entry-top .entry-back > span { display: inline; font: 540 .9rem var(--font-interface); }
+  .entry-flow .entry-switch { margin-right: 0; }
+  .entry-method-content { margin: auto 0; padding-block: 34px; }
+  .entry-method-content h1 { text-align: left; }
+  .entry-streak, .entry-method-content > img { display: none; }
+  .entry-method-options { gap: 12px; margin-top: 37px; }
+  .entry-flow .entry-action { border-radius: 7px; }
+  .entry-flow .entry-secondary { min-height: 62px; font-weight: 620; }
+  .entry-flow .entry-secondary.entry-telegram { background: var(--color-accent); color: var(--color-text-on-accent); }
+  .entry-flow .entry-telegram > svg:first-child { color: currentColor; }
+  .entry-flow .entry-telegram:hover:not(:disabled) { background: var(--color-accent-hover); }
+  .entry-flow .entry-documents { justify-content: flex-start; margin-top: 0; }
+  .entry-flow .entry-step { flex: initial; margin-block: auto; padding-block: 30px; }
+  .entry-flow .entry-step-content { padding-top: 0; }
+  .entry-flow .entry-fields { margin-top: 25px; }
+  .entry-flow .entry-dock { margin-top: 0; padding-top: 28px; }
+  .entry-flow .entry-progress { margin-top: 10px; }
+  .entry-flow .entry-progress span { height: 4px; }
+  .entry-flow .entry-city-signal { display: none; }
+  .entry-city-sheet { inset: 0; width: min(100% - 48px, 460px); height: fit-content; margin: auto; border-radius: 12px; }
+  .entry-sheet-content { padding: 18px 22px 24px; }
+  .entry-sheet-drag { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .entry-enter, .entry-city-sheet, .entry-spinner { animation: none; }
   .entry-action, .entry-progress span { transition: none; }
-  html:has(.welcome) { scroll-behavior: auto; }
 }

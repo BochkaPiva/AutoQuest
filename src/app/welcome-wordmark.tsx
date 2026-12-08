@@ -9,7 +9,8 @@ export function WelcomeWordmark({ variant = "wordmark" }: { variant?: "wordmark"
   return (
     <span className="landing-wordmark" data-variant={variant} data-loaded={loaded}>
       <span>MADZONE</span>
-      <Image src={`/brand/${variant}.webp`} alt="" fill unoptimized loading={variant === "wordmark" ? "eager" : "lazy"}
+      <Image src={variant === "wordmark" ? "/brand/wordmark-display.webp" : "/brand/lockup.webp"} alt="" fill unoptimized
+        loading={variant === "wordmark" ? "eager" : "lazy"}
         onLoad={(event) => setLoaded(event.currentTarget.naturalWidth > 0)} />
     </span>
   );

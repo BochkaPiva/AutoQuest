@@ -21,8 +21,11 @@ export default async function GamesPage() {
       <h1>Игры</h1>
       <Link href="/#game" className="section-guide">Как играть</Link>
     </header>
-    {reply?.error && <p className="form-note" role="status">Анонсы сейчас недоступны.</p>}
+    {(reply.error || citiesReply.error) && <form className="games-load-error" action="/games">
+      <p className="form-note error" role="alert">{reply.error ? "Не удалось загрузить афишу." : "Не удалось загрузить список городов."}</p>
+      <button className="button secondary">Повторить загрузку</button>
+    </form>}
     <GamesCatalog key={defaultCity} announcements={(reply?.data as Announcement[] | null) ?? []}
-      cities={cities} defaultCity={defaultCity} />
+      cities={cities} defaultCity={defaultCity} unavailable={Boolean(reply.error)} />
   </main>;
 }

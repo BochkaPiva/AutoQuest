@@ -26,10 +26,7 @@ svg { display: block; width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
 ::selection { color: var(--action-text); background: var(--action); }
 
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3, .brand {
-  font-family: var(--font-interface);
-}
-h1, h2, h3 { word-spacing: .06em; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
 
 .frame { width: min(1190px, calc(100% - 88px)); margin-inline: auto; }
 

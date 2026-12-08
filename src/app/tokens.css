@@ -19,8 +19,8 @@
   --color-error: light-dark(#a01e31, #ff4d5e);
   --color-warning: light-dark(#87520b, #ffb547);
   --color-info: light-dark(#1d5cae, #649bff);
-  --font-interface: "Manrope Variable", system-ui, sans-serif;
-  --font-display: "Unbounded Variable", var(--font-interface);
+  --font-interface: "Golos Text Variable", system-ui, sans-serif;
+  --font-display: "Onest Variable", var(--font-interface);
   --font-timer: "Oxanium Variable", var(--font-interface);
   --space-1: 4px;
   --space-2: 8px;

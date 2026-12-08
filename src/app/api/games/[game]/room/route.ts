@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { normalizeGameCode } from "@/lib/game-code";
 import { isGameId } from "@/lib/game-registration";
-import { type CodeReply } from "@/lib/live-game-room";
+import { type RoomSubmissionReply } from "@/lib/live-game-room";
 import { serverSupabase } from "@/lib/supabase/server";
 
 type RoomContext = { params: Promise<{ game: string }> };
@@ -16,7 +16,7 @@ async function roomSession(context: RoomContext) {
   const supabase = await serverSupabase();
   if (!supabase) return { failure: reply({ error: "unavailable" }, 503) };
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims.sub) return { failure: reply({ error: "sign_in" }, 401) };
+  if (!data?.claims.sub || data.claims.is_anonymous === true) return { failure: reply({ error: "sign_in" }, 401) };
   return { game, supabase };
 }
 
@@ -48,10 +48,18 @@ export async function POST(request: NextRequest, context: RoomContext) {
     if (error) return reply({ error: "unavailable" }, 503);
     return data ? reply({ opened: true }) : reply({ opened: false }, 409);
   }
-  const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
-  if (!code) return reply({ result: "format", room: null });
-  const { data, error } = await session.supabase.rpc("submit_game_room_code", { game: session.game, stage, code });
+  let submission;
+  if (body?.action === "riddle") {
+    const answer = typeof body.answer === "string" ? body.answer.trim() : "";
+    if (!answer || answer.length > 120) return reply({ result: "format", room: null });
+    submission = await session.supabase.rpc("submit_game_room_riddle", { game: session.game, stage, answer });
+  } else {
+    const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
+    if (!code) return reply({ result: "format", room: null });
+    submission = await session.supabase.rpc("submit_game_room_code", { game: session.game, stage, code });
+  }
+  const { data, error } = submission;
   if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
-  const result = data as CodeReply;
+  const result = data as RoomSubmissionReply;
   return result.result === "forbidden" ? reply({ error: "forbidden" }, 403) : reply(result);
 }

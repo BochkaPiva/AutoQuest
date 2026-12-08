@@ -185,9 +185,9 @@ export function ProfileSetup({ next, welcome, profile, draftKey, documents }: {
 
   return <>
     <div className="entry-top">
-      {step === 1 ? <EntryBack href={welcome} label="На приветствие" />
+      {step === 1 ? <EntryBack href={welcome} label="На главную" />
         : <button className="entry-back" type="button" aria-label="На предыдущий шаг"
-          disabled={pending} onClick={goBack}><ChevronLeft aria-hidden="true" /></button>}
+          disabled={pending} onClick={goBack}><ChevronLeft aria-hidden="true" /><span>Назад</span></button>}
       {step === 1 && <form className="entry-switch" action={signOut} onSubmit={(event) => {
         if (!window.confirm("Сменить аккаунт? Черновик регистрации в этой вкладке будет удалён.")) {
           event.preventDefault();

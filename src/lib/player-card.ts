@@ -1,5 +1,9 @@
 export type PlayerPortrait = { nickname: string; avatarVersion: string | null };
 export type PlayerHistory = { id: string; title: string; startsAt: string; timeZone: string; outcome: "finished" | "closed" | "expired" };
+export type PlayerExperienceData = { level: number } & (
+  { xp: number; levelStartXp: number; nextLevelXp: number } |
+  { xp?: never; levelStartXp?: never; nextLevelXp?: never }
+);
 export type PlayerCardData = PlayerPortrait & {
   own: boolean;
   name: string | null;
@@ -8,6 +12,7 @@ export type PlayerCardData = PlayerPortrait & {
   games: number;
   wins: number | null;
   codes: number;
+  experience?: PlayerExperienceData;
   canInvite: boolean;
   team: { name: string; members: PlayerPortrait[] } | null;
   history: PlayerHistory[];

@@ -11,6 +11,13 @@ import { GuestResponse, RosterForm } from "./roster-forms";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Стартовый состав" };
 
+function RosterError({ game, message }: { game: string; message: string }) {
+  return <form className="games-load-error" action={`/games/${game}/roster`}>
+    <p className="form-note error" role="alert">{message}</p>
+    <button className="button secondary">Повторить загрузку</button>
+  </form>;
+}
+
 export default async function RosterPage({ params }: { params: Promise<{ game: string }> }) {
   const { game: gameId } = await params;
   if (!isGameId(gameId)) notFound();
@@ -18,32 +25,38 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
   const [announcement, result] = await Promise.all([
     supabase.rpc("game_catalog", { game: gameId }), supabase.rpc("game_roster_workspace", { game: gameId }),
   ]);
-  if (announcement.error) return <main className="frame inner" id="main"><p className="empty-state" role="alert">Не удалось загрузить игру.</p></main>;
   const game = (announcement.data as Announcement[] | null)?.[0];
-  if (!game) notFound();
+  if (!announcement.error && !game) notFound();
 
   const workspace = result.data as RosterWorkspace | null;
   const roster = workspace?.captainRoster;
   return (
     <main className="roster-frame frame" id="main">
       <header className="roster-top">
-        <Link href={`/games/${gameId}`} className="back-link"><Icon name="back" />{game.title}</Link>
+        <Link href={game ? `/games/${gameId}` : "/games"} className="back-link"><Icon name="back" />{game?.title ?? "К играм"}</Link>
         <span className="mobile-theme"><ThemeControl /></span>
       </header>
-      <h1>Стартовый состав</h1>
-      {result.error || !workspace ? (
-        <p className="empty-state" role="alert">Не удалось загрузить заявку.</p>
+      <div className="roster-intro">
+        <h1>Стартовый состав</h1>
+        {game && <p><Icon name="pin" />{game.city.name}<span aria-hidden="true">·</span>
+          <time dateTime={game.startsAt}>{gameDate(game)}, {gameTime(game)}</time>
+        </p>}
+      </div>
+      {announcement.error || !game ? <RosterError game={gameId} message="Не удалось загрузить игру." />
+        : result.error || !workspace ? (
+        <RosterError game={gameId} message="Не удалось загрузить заявку." />
       ) : (
         <>
           {roster?.lockedAt ? <section className="roster-locked">
-            <h2><Icon name="check" />Состав утверждён</h2>
+            <header><h2><Icon name="check" />Состав утверждён</h2><p>{roster.teamName}</p></header>
             <ul>{roster.lineup.map(({ id, nickname, isGuest }) => (
               <li key={id} className="roster-player"><PlayerMark nickname={nickname} /><span>{playerHandle(nickname)}{isGuest && <small>Гость</small>}</span></li>
             ))}</ul>
-          </section> : roster && workspace.registrationOpen ? <>
-            <p className="roster-deadline">До {gameDate(game, game.registrationClosesAt)}, {gameTime(game, game.registrationClosesAt)} · {game.city.name}</p>
-            <RosterForm game={gameId} roster={roster} max={game.maxPlayers} />
-          </> : !workspace.assignment && !workspace.guestInvites.length && (
+          </section> : roster && workspace.registrationOpen ?
+            <RosterForm game={gameId} roster={roster} min={game.minPlayers} max={game.maxPlayers}
+              deadline={game.registrationClosesAt}
+              deadlineLabel={`${gameDate(game, game.registrationClosesAt)}, ${gameTime(game, game.registrationClosesAt)}`} />
+          : !workspace.assignment && !workspace.guestInvites.length && (
             <p className="empty-state">{workspace.registrationOpen ? "Заявку подаёт капитан. Гостевое приглашение появится здесь." : "Приём заявок завершён."}</p>
           )}
           {workspace.assignment && !roster?.lockedAt && <p className="roster-assignment"><Icon name="check" />

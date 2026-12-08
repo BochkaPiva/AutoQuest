@@ -25,6 +25,10 @@ const events: Record<GameAuditKind, { label: string; icon: Parameters<typeof Ico
   team_finished: { label: "Экипаж на финише", icon: "flag", tone: "accepted" },
   roster_locked: { label: "Состав утверждён", icon: "team", tone: "neutral" },
   hint_opened: { label: "Подсказка открыта", icon: "light", tone: "warning" },
+  riddle_solved: { label: "Загадка решена · точка открыта", icon: "pin", tone: "accepted" },
+  riddle_incorrect: { label: "Неверная разгадка", icon: "close", tone: "rejected" },
+  code_riddle_required: { label: "Код до открытия точки", icon: "code", tone: "warning" },
+  results_confirmed: { label: "Итоги утверждены", icon: "rating", tone: "accepted" },
 };
 
 function JournalEvent({ entry, clock, team }: { entry: GameAuditEntry; clock: Intl.DateTimeFormat; team?: TeamTone }) {

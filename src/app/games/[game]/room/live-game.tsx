@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { CodeInput, GameProgress, GameTimer, MascotMessage, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
 import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
 import { playerHandle } from "@/lib/player-identity";
-import { type CodeReply, type CodeVerdict, type LiveRoom, type LiveStage } from "@/lib/live-game-room";
+import { type LiveRoom, type LiveStage, type RoomSubmissionReply, type StagePoint } from "@/lib/live-game-room";
+import "./room-unlocks.css";
 
-const feedback: Record<CodeVerdict, string> = {
+const feedback: Record<RoomSubmissionReply["result"], string> = {
   accepted: "Код зачтён.",
   bonus: "Бонус зачтён.",
   duplicate: "Этот код уже зачтён.",
@@ -20,10 +21,20 @@ const feedback: Record<CodeVerdict, string> = {
   waiting: "Игра ещё не началась.",
   paused: "Игра на паузе. Код сохранён.",
   forbidden: "Доступ к комнате закрыт.",
+  riddle_required: "Сначала реши загадку этапа.",
+  point_opened: "Загадка решена. Точка открыта для экипажа.",
+  riddle_solved: "Экипаж уже открыл точку.",
+};
+const riddleFeedback: Partial<typeof feedback> = {
+  format: "Проверь формат ответа.",
+  incorrect: "Ответ не подошёл.",
+  paused: "Игра на паузе. Ответ сохранён.",
+  ended: "Игра завершена.",
 };
 
 type Notice = { text: string; kind: "success" | "error" };
 type Connection = "online" | "offline" | "denied";
+type SubmissionKind = "code" | "riddle";
 
 function secondsUntil(value: string, now: number) {
   return Math.max(0, Math.ceil((Date.parse(value) - now) / 1000));
@@ -34,15 +45,11 @@ function currentOrNewer(next: LiveRoom, current: LiveRoom) {
     || (next.revision === current.revision && next.serverNow >= current.serverNow);
 }
 
-function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }: {
-  stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean;
-  submit: (code: string, stage: number) => Promise<boolean>;
-  openHint: (stage: number) => Promise<boolean>;
+function StageResponseForm({ draftKey, kind, pending, expired, submit }: {
+  draftKey: string; kind: SubmissionKind; pending: boolean; expired: boolean;
+  submit: (value: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
-  const [hintOpen, setHintOpen] = useState(false);
-  const [hintPending, setHintPending] = useState(false);
-  const [hintError, setHintError] = useState(false);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -61,7 +68,90 @@ function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (await submit(draft, stage.position)) changeDraft("");
+    if (await submit(draft)) changeDraft("");
+  }
+
+  const isRiddle = kind === "riddle";
+  return <form method="post" onSubmit={send} className={isRiddle ? "code-form room-riddle-form" : "code-form"}>
+    {isRiddle ? <>
+      <label htmlFor="room-riddle-answer">Твой ответ</label>
+      <input id="room-riddle-answer" type="text" name="answer" className="field room-answer"
+        autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={120}
+        aria-describedby="room-feedback" readOnly={pending || expired} value={draft}
+        onChange={event => changeDraft(event.target.value)} />
+    </> : <CodeInput id="room-code" feedbackId="room-feedback" invalid={false} codeLength={GAME_CODE_LENGTH}
+      readOnly={pending || expired} value={draft} onChange={(value) => changeDraft(value.slice(0, 40))} />}
+    <button type="submit" className="button primary" disabled={pending || expired}>
+      {pending ? "Проверяем…" : isRiddle ? "Проверить ответ" : "Проверить код"}
+    </button>
+  </form>;
+}
+
+function PointCard({ point, heading }: { point: StagePoint; heading: Ref<HTMLHeadingElement> }) {
+  const [copyStatus, setCopyStatus] = useState("");
+  const latitude = point.lat.toFixed(6);
+  const longitude = point.lng.toFixed(6);
+  const display = `${latitude}, ${longitude}`;
+  const marker = `${longitude},${latitude}`;
+  const yandex = new URLSearchParams({ ll: marker, pt: marker, z: "17" });
+
+  async function copyCoordinates() {
+    try {
+      await navigator.clipboard.writeText(display);
+      setCopyStatus("Координаты скопированы.");
+    } catch {
+      setCopyStatus("Выдели координаты и скопируй их через меню.");
+    }
+  }
+
+  return <section className="room-point" aria-labelledby="room-point-title">
+    <div className="room-point-meta">
+      <Icon name="pin" />
+      <div>
+        <h2 id="room-point-title" ref={heading} tabIndex={-1}>{point.label}</h2>
+        <span className="room-point-coordinates">{display}</span>
+      </div>
+      <button type="button" className="icon-button" aria-label="Копировать координаты"
+        title="Копировать координаты" onClick={copyCoordinates}><Icon name="paste" /></button>
+    </div>
+    <div className="room-point-links">
+      <a className="button secondary" href={`https://yandex.ru/maps/?${yandex}`} target="_blank" rel="noopener noreferrer"
+        aria-label="Открыть в Яндекс Картах">
+        Яндекс Карты <Icon name="forward" />
+      </a>
+      <a className="button secondary" href={`https://2gis.ru/geo/${marker}`} target="_blank" rel="noopener noreferrer"
+        aria-label="Открыть в 2ГИС">
+        2ГИС <Icon name="forward" />
+      </a>
+    </div>
+    <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
+  </section>;
+}
+
+function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }: {
+  stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean;
+  submit: (value: string, stage: number, kind: SubmissionKind) => Promise<boolean>;
+  openHint: (stage: number) => Promise<boolean>;
+}) {
+  const [hintOpen, setHintOpen] = useState(false);
+  const [hintPending, setHintPending] = useState(false);
+  const [hintError, setHintError] = useState(false);
+  const focusPointOnUnlock = useRef(false);
+  const pointHeading = useRef<HTMLHeadingElement>(null);
+  const kind = stage.riddle ? "riddle" : "code";
+
+  useEffect(() => {
+    if (stage.point && focusPointOnUnlock.current) {
+      pointHeading.current?.focus();
+      focusPointOnUnlock.current = false;
+    }
+  }, [stage.point]);
+
+  async function sendResponse(value: string) {
+    if (kind === "riddle") focusPointOnUnlock.current = true;
+    const accepted = await submit(value, stage.position, kind);
+    if (!accepted) focusPointOnUnlock.current = false;
+    return accepted;
   }
 
   async function toggleHint() {
@@ -79,19 +169,15 @@ function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }
     <>
       <div className="game-panel live-stage">
         <TaskCard title={stage.title} photo={stage.photo ? { src: stage.photo, alt: "", width: 1100, height: 550 } : undefined}>
-          <p>{stage.task}</p>
+          <p className={stage.riddle ? "room-riddle-text" : undefined}>{stage.riddle ?? stage.task}</p>
         </TaskCard>
-        <div className="room-counts" aria-label="Коды этапа">
+        {stage.point && <PointCard point={stage.point} heading={pointHeading} />}
+        {!stage.riddle && <div className="room-counts" aria-label="Коды этапа">
           <span>Коды <strong>{stage.found}/{stage.required}</strong></span>
           {stage.bonusTotal > 0 && <span>Бонусы <strong>{stage.bonusFound}/{stage.bonusTotal}</strong></span>}
-        </div>
-        <form method="post" onSubmit={send} className="code-form">
-          <CodeInput id="room-code" feedbackId="room-feedback" invalid={false} codeLength={GAME_CODE_LENGTH}
-            readOnly={pending || expired} value={draft} onChange={(value) => changeDraft(value.slice(0, 40))} />
-          <button type="submit" className="button primary" disabled={pending || expired}>
-            {pending ? "Проверяем…" : "Проверить код"}
-          </button>
-        </form>
+        </div>}
+        <StageResponseForm key={kind} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
+          submit={sendResponse} pending={pending} expired={expired} />
         {stage.hintAt && <button className="button secondary hint-button" type="button" aria-expanded={hintOpen}
           aria-controls="room-hint" disabled={!stage.hint || hintPending} onClick={toggleHint}>
           <Icon name="light" />
@@ -175,11 +261,12 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
     };
   }, [endpoint, initial.serverNow]);
 
-  async function submit(raw: string, stage: number) {
+  async function submit(raw: string, stage: number, kind: SubmissionKind) {
     if (submitting.current || accessRevoked.current) return false;
-    const code = normalizeGameCode(raw);
-    if (!code) {
-      setNotice({ text: feedback.format, kind: "error" });
+    const isRiddle = kind === "riddle";
+    const value = isRiddle ? raw.trim() : normalizeGameCode(raw);
+    if (!value) {
+      setNotice({ text: isRiddle ? "Введи ответ на загадку." : feedback.format, kind: "error" });
       return false;
     }
     submitting.current = true;
@@ -187,27 +274,29 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
     setNotice(null);
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, stage }), signal: AbortSignal.timeout(6500) });
+        body: JSON.stringify(isRiddle ? { action: "riddle", stage, answer: value } : { code: value, stage }),
+        signal: AbortSignal.timeout(6500) });
       if (response.status === 401 || response.status === 403) {
         accessRevoked.current = true;
         setConnection("denied");
         return false;
       }
       if (!response.ok) throw new Error("Room unavailable");
-      const { result, room: updated } = await response.json() as CodeReply;
+      const { result, room: updated } = await response.json() as RoomSubmissionReply;
       if (accessRevoked.current) return false;
       if (updated && currentOrNewer(updated, latest.current)) {
         latest.current = updated;
         setRoom(updated);
       }
-      const accepted = result === "accepted" || result === "bonus";
-      setNotice({ text: feedback[result], kind: accepted ? "success" : "error" });
+      const accepted = result === "accepted" || result === "bonus" || result === "point_opened" || result === "riddle_solved";
+      const text = (isRiddle ? riddleFeedback[result] : undefined) ?? feedback[result];
+      setNotice({ text, kind: accepted ? "success" : "error" });
       setConnection("online");
       return accepted || result === "duplicate";
     } catch {
       if (!accessRevoked.current) {
         setConnection("offline");
-        setNotice({ text: "Код сохранён. Повторите отправку, когда появится связь.", kind: "error" });
+        setNotice({ text: `${isRiddle ? "Ответ" : "Код"} сохранён. Повторите отправку, когда появится связь.`, kind: "error" });
       }
       return false;
     } finally {
@@ -265,6 +354,9 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
               <li key={`${nickname}-${index}`}><strong>{playerHandle(nickname)}</strong><span>Коды {codes} · Бонусы {bonuses}</span></li>
             ))}
           </ul>}
+          <Link className="button secondary" href={`/games/${game}/results`}>
+            <Icon name="rating" />Итоги игры<Icon name="arrow" />
+          </Link>
         </div>
       ) : room.stage && (
         <>

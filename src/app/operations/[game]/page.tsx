@@ -22,6 +22,7 @@ export default async function GameOperationsPage({ params }: { params: Promise<{
     <main className="frame ops-frame" id="main">
       <header className="roster-top">
         <Link href="/operations" className="back-link"><Icon name="back" />Игры организатора</Link>
+        {workspace && <Link href={`/operations/${game}/results`} className="back-link"><Icon name="rating" />Итоги</Link>}
         <span className="mobile-theme"><ThemeControl /></span>
       </header>
       <h1 className={workspace && !error ? "visually-hidden" : undefined}>Пульт организатора</h1>

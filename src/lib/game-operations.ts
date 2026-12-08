@@ -4,7 +4,8 @@ export type GameOperation = typeof gameOperations[number];
 export const auditCategories = ["all", "teams", "codes", "system"] as const;
 export type AuditCategory = typeof auditCategories[number];
 export type GameAuditKind = GameOperation | "code_accepted" | "code_bonus" | "code_incorrect" | "code_duplicate"
-  | "code_stage_changed" | "code_paused" | "code_ended" | "stage_opened" | "team_finished" | "roster_locked" | "hint_opened";
+  | "code_stage_changed" | "code_paused" | "code_ended" | "stage_opened" | "team_finished" | "roster_locked" | "hint_opened"
+  | "riddle_solved" | "riddle_incorrect" | "code_riddle_required" | "results_confirmed";
 export type GameAuditEntry = {
   id: string;
   at: string;

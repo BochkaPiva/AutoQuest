@@ -1,3 +1,5 @@
+export type StagePoint = { label: string; lat: number; lng: number };
+
 export type LiveStage = {
   position: number;
   title: string;
@@ -10,6 +12,8 @@ export type LiveStage = {
   hintAt: string | null;
   hintRemaining: number | null;
   hint: string | null;
+  riddle?: string | null;
+  point?: StagePoint | null;
 };
 
 export type LiveRoom = {
@@ -32,6 +36,6 @@ export type LiveRoom = {
 };
 
 export type CodeVerdict = "accepted" | "bonus" | "duplicate" | "stage_changed" | "ended"
-  | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused";
+  | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused" | "riddle_required";
 
-export type CodeReply = { result: CodeVerdict; room: LiveRoom | null };
+export type RoomSubmissionReply = { result: CodeVerdict | "point_opened" | "riddle_solved"; room: LiveRoom | null };

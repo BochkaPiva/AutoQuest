@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 const steps = [
-  { title: "Собери экипаж", description: "Выбери игру и собери команду.", label: "СТАРТ", point: [96, 428], text: [61, 460] },
-  { title: "Разгадай локацию", description: "Реши задание и открой следующую точку.", label: "ЗАГАДКА", point: [305, 244], text: [203, 222] },
-  { title: "Найди код", description: "Введи его в игровой комнате и продолжи маршрут.", label: "КОД", point: [477, 215], text: [494, 247] },
-  { title: "Доберись до финиша", description: "Заверши задания и узнай результат экипажа.", label: "ФИНИШ", point: [514, 85], text: [532, 80] },
+  { title: "Собери экипаж", description: "Выбери игру и зарегистрируй состав.", label: "Старт", point: [96, 428], text: [61, 460] },
+  { title: "Разгадай локацию", description: "Реши задание и открой следующую точку.", label: "Загадка", point: [305, 244], text: [223, 222] },
+  { title: "Найди код", description: "Введи его в игровой комнате.", label: "Код", point: [477, 215], text: [493, 247] },
+  { title: "Доберись до финиша", description: "Посмотри место экипажа в итогах.", label: "Финиш", point: [514, 85], text: [532, 80] },
 ] as const;
 
 const route = [
@@ -83,8 +83,6 @@ export function LandingRoute() {
           </g>
         ))}
       </svg>
-      <p className="landing-map-label">Маршрут / Пример</p>
-      <figcaption>Схема, не реальная карта</figcaption>
     </figure>
   </div>;
 }

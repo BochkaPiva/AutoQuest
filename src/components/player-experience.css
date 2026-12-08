@@ -1,0 +1,46 @@
+.player-experience {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 2.4vw, 14px);
+  min-width: 0;
+  width: min(100%, 500px);
+  color: #f4f5f7;
+  font-variant-numeric: tabular-nums;
+}
+.player-experience-public {
+  width: auto;
+  justify-self: end;
+}
+.player-experience-level {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 11px;
+  min-height: 28px;
+  border: 1px solid var(--action);
+  border-radius: 999px;
+  color: var(--action);
+  background: #0c0d0f;
+  font-size: .79rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.player-experience-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--action);
+  color: var(--action);
+  background: #383b42;
+  appearance: none;
+}
+.player-experience-bar::-webkit-progress-bar { border-radius: inherit; background: #383b42; }
+.player-experience-bar::-webkit-progress-value { border-radius: inherit; background: var(--action); }
+.player-experience-bar::-moz-progress-bar { border-radius: inherit; background: var(--action); }
+.player-experience-count { color: #c9cbd1; font-size: clamp(.74rem, 3.2vw, .87rem); white-space: nowrap; }
+.player-experience-count strong { color: #f4f5f7; font-weight: 630; }

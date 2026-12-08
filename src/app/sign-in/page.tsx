@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Mail } from "lucide-react";
 import { EntryBack } from "@/components/entry-shell";
+import { EntryLayout } from "@/components/entry-layout";
 import { EntryDocuments } from "@/components/entry-documents";
 import { siteOrigin, supabaseConfig } from "@/lib/config";
 import { authDestination, emailSignInUrl, signInUrl } from "@/lib/auth-destination";
@@ -32,18 +33,16 @@ export default async function SignIn({ searchParams }: {
   const attempt = showEmail ? await readEmailAttempt() : null;
   const landing = destination === "/games" ? "/" : `/?${new URLSearchParams({ next: destination })}`;
   return (
-    <main className="entry-surface" id="main">
-      <div className={`entry-column ${showEmail ? "entry-email" : "entry-method"}`}>
+    <EntryLayout screen={showEmail ? "email" : "method"}>
         {!showEmail && <Image className="entry-streak" src="/images/welcome-entry-streak.webp" alt="" width={164} height={111} />}
         <div className="entry-top">
-          <EntryBack href={showEmail ? signInUrl(destination) : landing} label={showEmail ? "К выбору входа" : "На приветствие"} />
+          <EntryBack href={showEmail ? signInUrl(destination) : landing} label={showEmail ? "К выбору входа" : "На главную"} />
         </div>
         {showEmail ? <EmailForm next={destination} initial={attempt
           ? { step: "otp", email: attempt.email, resendAt: attempt.resendAt } : { step: "email", email: "" }} />
           : <div className="entry-method-content">
             <Image src="/brand/monogram.webp" alt="" width={111} height={57} priority />
             <h1>Вход в MADZONE</h1>
-            <p className="entry-lead">Продолжи через удобный способ</p>
             <div className="entry-method-options">
               {telegramEnabled && <form action={telegramLogin}>
                 <input type="hidden" name="next" value={destination} /><TelegramSubmit />
@@ -59,7 +58,6 @@ export default async function SignIn({ searchParams }: {
             </div>
           </div>}
         <EntryDocuments />
-      </div>
-    </main>
+    </EntryLayout>
   );
 }

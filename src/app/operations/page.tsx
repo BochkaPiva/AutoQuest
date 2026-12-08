@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { ThemeControl } from "@/components/theme-control";
+import type { BuilderWorkspace } from "@/lib/game-builder";
 import { type OperatorGame } from "@/lib/game-operations";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 
@@ -9,7 +10,11 @@ export const dynamic = "force-dynamic";
 
 export default async function OperationsPage() {
   const { supabase } = await requirePlayer("/operations");
-  const { data, error } = await supabase.rpc("operator_games");
+  const [{ data, error }, builder] = await Promise.all([
+    supabase.rpc("operator_games"),
+    supabase.rpc("game_builder_workspace"),
+  ]);
+  const builderWorkspace = builder.data as BuilderWorkspace | null;
   const games = data as OperatorGame[] | null;
   return (
     <main className="frame ops-frame" id="main">
@@ -18,6 +23,9 @@ export default async function OperationsPage() {
         <span className="mobile-theme"><ThemeControl /></span>
       </header>
       <h1>Пульт организатора</h1>
+      {Boolean(builderWorkspace?.cities.length) && <Link className="back-link" href="/operations/builder">
+        <Icon name="game" />Конструктор игр<Icon name="arrow" />
+      </Link>}
       {error ? <p className="empty-state" role="alert">Не удалось загрузить список игр.</p>
         : !games?.length ? <p className="empty-state">У вас пока нет назначенных игр.</p> : (
           <ul className="ops-game-list">
