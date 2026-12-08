@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { ThemeControl } from "@/components/theme-control";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
-import { gameDate, gameTime, isGameId, type Announcement } from "@/lib/game-registration";
+import { gameDate, gameTime, isGameId, type Announcement, type RosterWorkspace } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,9 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   if (!demo && !isGameId(gameId)) notFound();
 
   const { supabase } = await requirePlayer(`/games/${gameId}`);
-  const response = demo ? null : await supabase.rpc("game_catalog", { game: gameId });
+  const [response, detailsResponse] = demo ? [null, null] : await Promise.all([
+    supabase.rpc("game_catalog", { game: gameId }), supabase.rpc("game_announcement_details", { game: gameId }),
+  ]);
   if (response?.error) return <main className="frame inner game-page-error" id="main">
     <Link href="/games" className="back-link"><Icon name="back" />К играм</Link>
     <h1>Анонс игры</h1>
@@ -26,6 +28,15 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   </main>;
   const game = (response?.data as Announcement[] | undefined)?.[0];
   if (!demo && !game) notFound();
+  const details = detailsResponse?.data as { duration: number; stages: number } | null;
+  const roster = game?.phase === "finished"
+    ? await supabase.rpc("game_roster_workspace", { game: gameId }) : null;
+  const canSeeResults = Boolean((roster?.data as RosterWorkspace | null)?.assignment);
+  const point = game?.meetingPoint;
+  const map = point && point.lat !== null && point.lng !== null
+    ? `https://yandex.ru/maps/?${new URLSearchParams({ pt: `${point.lng},${point.lat}`, z: "16" })}` : null;
+  const title = game?.title ?? demoGameTitle;
+  const kind = demo ? "Демо-маршрут" : game?.ranked ? "Зачётный автоквест" : "Автоквест";
 
   return (
     <main className="announcement frame" id="main">
@@ -36,31 +47,39 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
           <Link className="announcement-back icon-button" aria-label="К играм" href="/games"><Icon name="back" /></Link>
           <span className="mobile-theme"><ThemeControl /></span>
         </div>
-        <div className="announcement-title">
-          <span>{demo ? "Демо-маршрут" : game?.ranked ? "Зачётный автоквест" : "Автоквест"}</span>
-          <h1>{game?.title ?? demoGameTitle}</h1>
+        <div className="announcement-title announcement-mobile-title">
+          <span>{kind}</span>
+          <h1>{title}</h1>
         </div>
       </header>
       <div className="announcement-content">
+        <div className="announcement-title announcement-desktop-title"><span>{kind}</span><h1>{title}</h1></div>
         {game && <p className="announcement-status" data-open={game.registrationOpen && (!game.phase || game.phase === "upcoming") || undefined}>
           {game.phase === "live" ? "Игра идёт" : game.phase === "finished" ? "Игра завершена"
             : game.registrationOpen ? "Регистрация открыта" : "Регистрация завершена"}
+          <span>{game.city.name}</span>
         </p>}
         <p className="announcement-summary">{game?.summary || (demo ? "Индустриальный квест по ночному городу." : "")}</p>
         <ul className="announcement-facts">
           {game ? <>
-            <li><Icon name="calendar" /><time dateTime={game.startsAt}>{gameDate(game)}</time></li>
-            <li><Icon name="clock" /><time dateTime={game.startsAt}>{gameTime(game)}</time></li>
-            <li className="fact-wide"><Icon name="pin" /><span>{game.city.name}{game.meetingPoint && <small>Место сбора: {game.meetingPoint.label}</small>}</span></li>
-            <li className="fact-wide"><Icon name="team" /><span>{game.minPlayers === game.maxPlayers ? game.maxPlayers : `${game.minPlayers}–${game.maxPlayers}`} игроков в экипаже</span></li>
+            <li><Icon name="calendar" /><span><time dateTime={game.startsAt}>{gameDate(game)}</time><small>Дата и время</small></span><strong>{gameTime(game)}</strong></li>
+            {point && <li><Icon name="pin" /><span>Точка сбора<small>{point.label}</small></span>
+              {map && <a className="icon-button" href={map} target="_blank" rel="noopener noreferrer" aria-label="Открыть точку сбора"><Icon name="forward" /></a>}</li>}
+            {details && <li><Icon name="clock" /><span>{details.duration} мин<small>Лимит игры</small></span><strong>Этапов: {details.stages}</strong></li>}
+            <li><Icon name="team" /><span>Экипаж</span><strong>{game.minPlayers === game.maxPlayers ? game.maxPlayers : `${game.minPlayers}–${game.maxPlayers}`}</strong></li>
           </> : <>
             <li><Icon name="clock" />{demoDuration / 60_000} мин</li>
             <li><Icon name="flag" />Этапов: {demoTasks.length}</li>
           </>}
         </ul>
+        <details className="announcement-rules">
+          <summary><Icon name="flag" />Правила и безопасность<Icon name="forward" /></summary>
+          <p>Соблюдайте правила дорожного движения. Открывайте задания и вводите коды на остановке или передайте телефон штурману. Используйте только доступные участникам площадки.</p>
+        </details>
         <Link className="button primary announcement-action"
-          href={demo ? "/demo" : `/games/${gameId}/${game?.hasRoom && game.phase === "live" ? "room" : "roster"}`}>
-          {demo ? "Начать демо" : game?.hasRoom && game.phase === "live" ? "Игровая комната"
+          href={demo ? "/demo" : game?.phase === "finished" && !canSeeResults ? "/games"
+            : `/games/${gameId}/${game?.phase === "finished" ? "results" : game?.hasRoom && game.phase === "live" ? "room" : "roster"}`}>
+          {demo ? "Начать демо" : game?.phase === "finished" ? (canSeeResults ? "Итоги игры" : "К афише") : game?.hasRoom && game.phase === "live" ? "Игровая комната"
             : game?.registrationOpen ? "Подать заявку" : "Стартовый состав"}<Icon name="arrow" />
         </Link>
       </div>

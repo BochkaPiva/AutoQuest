@@ -11,6 +11,7 @@ const errors: Record<string, string> = {
   builder_conflict: "Черновик изменился в другой вкладке. Открой свежую версию. Твоя правка сохранена в этой вкладке.",
   builder_locked: "Маршрут уже опубликован.",
   builder_invalid_payload: "Проверь заполнение полей и размер черновика.",
+  builder_invalid_media: "Вложение недоступно. Убери его и выбери файл заново.",
   builder_invalid_title: "Проверь название игры.",
   builder_invalid_schedule: "Старт должен быть в будущем, а регистрация — завершиться до старта.",
   builder_invalid_meeting_point: "Укажи точку сбора.",
@@ -23,11 +24,29 @@ const errors: Record<string, string> = {
   builder_duplicate_code: "Одинаковый код может встречаться в маршруте только один раз.",
   builder_required_code: "Добавь обязательный код на каждом этапе.",
 };
+const invalidFields: Record<string, string> = {
+  builder_invalid_title: "title", builder_invalid_schedule: "startsAt", builder_invalid_meeting_point: "meetingPoint",
+  builder_invalid_crew: "minPlayers", builder_invalid_stages: "stages", builder_invalid_stage: "stage-task",
+  builder_invalid_point: "stage-point", builder_invalid_riddle: "stage-answer", builder_invalid_code: "stage-codes",
+  builder_duplicate_code: "stage-codes", builder_required_code: "stage-codes",
+};
 
 function message(code?: string, details?: string) {
   const reason = code ? errors[code] : undefined;
   const step = details && /^\d{1,2}$/.test(details) ? `Этап ${details}. ` : "";
   return reason ? step + reason : "Не удалось выполнить действие. Повтори попытку.";
+}
+
+export async function checkBuilderDraft(draft: string, version: number, payload: BuilderPayload | null) {
+  const { supabase } = await requirePlayer(draftBuilderPath(draft));
+  if (!isGameId(draft) || !Number.isSafeInteger(version) || version < 1 || (payload && JSON.stringify(payload).length > 180_000))
+    return { error: message("builder_invalid_payload") } as const;
+  const { data, error } = await supabase.rpc("game_builder_check", { draft, expected_version: version, payload });
+  if (error || data !== true) return {
+    error: message(error?.message, error?.details), conflict: error?.message === "builder_conflict",
+    field: error && invalidFields[error.message], position: error && /^\d{1,2}$/.test(error.details) ? Number(error.details) : undefined,
+  } as const;
+  return { checked: true } as const;
 }
 
 export async function createBuilderDraft(form: FormData) {

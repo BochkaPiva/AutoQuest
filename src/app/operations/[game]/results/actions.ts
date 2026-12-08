@@ -14,3 +14,19 @@ export async function confirmResults(game: string, version: number) {
   for (const path of [`/games/${game}/results`, `/operations/${game}/results`, "/rating"]) revalidatePath(path);
   return { success: true };
 }
+
+export async function reopenResults(game: string, version: number, request: string, form: FormData) {
+  const reason = form.get("reason");
+  if (!isGameId(game) || !isGameId(request) || !Number.isSafeInteger(version) || version < 0
+    || typeof reason !== "string" || !reason.trim() || reason.length > 400) return { error: "Укажите причину пересмотра." };
+  const { supabase } = await requirePlayer(`/operations/${game}/results`);
+  const { data, error } = await supabase.rpc("reopen_game_results", {
+    game, version, request_id: request, reason: reason.trim(),
+  });
+  if (error || (data !== "ok" && data !== "already_open")) return {
+    error: data === "stale" ? "Протокол изменился. Обновите страницу."
+      : "Нет подтверждения пересмотра. Проверьте протокол перед повтором.",
+  };
+  for (const path of [`/games/${game}/results`, `/operations/${game}/results`, "/rating"]) revalidatePath(path);
+  return { success: true };
+}

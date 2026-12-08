@@ -24,6 +24,12 @@
       "http://localhost:3000/auth/callback",
       "http://127.0.0.1:3000/auth/callback"
     ],
+    "mfa": {
+      "totp": {
+        "enroll_enabled": true,
+        "verify_enabled": true
+      }
+    },
     "email": {
       "enabled": true,
       "enable_confirmations": true,

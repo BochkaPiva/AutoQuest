@@ -4,6 +4,7 @@ import { isGameId } from "@/lib/game-registration";
 import type { GameResults } from "@/lib/game-results";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { ConfirmResults } from "./confirm-results";
+import { ReopenResults } from "./reopen-results";
 
 export const metadata = { title: "Протокол игры" };
 
@@ -17,5 +18,6 @@ export default async function OperatorResults({ params }: { params: Promise<{ ga
   if (!results?.canOperate) notFound();
   return <GameResultsView results={results} back={`/operations/${game}`}>
     {results.canConfirm && <ConfirmResults game={game} version={results.version} />}
+    {results.state === "confirmed" && <ReopenResults game={game} version={results.version} />}
   </GameResultsView>;
 }

@@ -1,12 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
-import { CodeInput, GameProgress, GameTimer, MascotMessage, TaskCard } from "@/components/game-parts";
+import { CodeInput, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
 import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
 import { playerHandle } from "@/lib/player-identity";
 import { type LiveRoom, type LiveStage, type RoomSubmissionReply, type StagePoint } from "@/lib/live-game-room";
+import { gameMediaEmptyText } from "@/lib/game-media";
+import { RoomStageMedia } from "./room-stage-media";
 import "./room-unlocks.css";
 
 const feedback: Record<RoomSubmissionReply["result"], string> = {
@@ -24,6 +27,7 @@ const feedback: Record<RoomSubmissionReply["result"], string> = {
   riddle_required: "Сначала реши загадку этапа.",
   point_opened: "Загадка решена. Точка открыта для экипажа.",
   riddle_solved: "Экипаж уже открыл точку.",
+  disqualified: "Команда дисквалифицирована.",
 };
 const riddleFeedback: Partial<typeof feedback> = {
   format: "Проверь формат ответа.",
@@ -45,8 +49,8 @@ function currentOrNewer(next: LiveRoom, current: LiveRoom) {
     || (next.revision === current.revision && next.serverNow >= current.serverNow);
 }
 
-function StageResponseForm({ draftKey, kind, pending, expired, submit }: {
-  draftKey: string; kind: SubmissionKind; pending: boolean; expired: boolean;
+function StageResponseForm({ draftKey, kind, pending, expired, offline, submit }: {
+  draftKey: string; kind: SubmissionKind; pending: boolean; expired: boolean; offline: boolean;
   submit: (value: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
@@ -74,26 +78,31 @@ function StageResponseForm({ draftKey, kind, pending, expired, submit }: {
   const isRiddle = kind === "riddle";
   return <form method="post" onSubmit={send} className={isRiddle ? "code-form room-riddle-form" : "code-form"}>
     {isRiddle ? <>
-      <label htmlFor="room-riddle-answer">Твой ответ</label>
+      <label htmlFor="room-riddle-answer">Ответ</label>
       <input id="room-riddle-answer" type="text" name="answer" className="field room-answer"
         autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={120}
-        aria-describedby="room-feedback" readOnly={pending || expired} value={draft}
+        placeholder="Введите ответ" aria-describedby="room-feedback" readOnly={pending || expired} value={draft}
         onChange={event => changeDraft(event.target.value)} />
-    </> : <CodeInput id="room-code" feedbackId="room-feedback" invalid={false} codeLength={GAME_CODE_LENGTH}
-      readOnly={pending || expired} value={draft} onChange={(value) => changeDraft(value.slice(0, 40))} />}
-    <button type="submit" className="button primary" disabled={pending || expired}>
+    </> : <><p className="room-input-label">Введите код</p><CodeInput id="room-code" feedbackId="room-feedback" invalid={false} codeLength={GAME_CODE_LENGTH} boxed
+      readOnly={pending || expired} value={draft} onChange={(value) => changeDraft(value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, GAME_CODE_LENGTH))} /></>}
+    {offline && draft && <p className="room-offline-note" role="status">{isRiddle ? "Ответ сохранён на устройстве" : "Код сохранён на устройстве"}</p>}
+    <button type="submit" className="button primary" disabled={pending || expired || offline || (isRiddle ? !draft.trim() : draft.length !== GAME_CODE_LENGTH)}>
+      <Icon name="check" />
       {pending ? "Проверяем…" : isRiddle ? "Проверить ответ" : "Проверить код"}
     </button>
   </form>;
 }
 
-function PointCard({ point, heading }: { point: StagePoint; heading: Ref<HTMLHeadingElement> }) {
+function PointCard({ point, heading, expanded, continueToCodes }: {
+  point: StagePoint; heading: Ref<HTMLHeadingElement>; expanded: boolean; continueToCodes: () => void;
+}) {
   const [copyStatus, setCopyStatus] = useState("");
   const latitude = point.lat.toFixed(6);
   const longitude = point.lng.toFixed(6);
   const display = `${latitude}, ${longitude}`;
   const marker = `${longitude},${latitude}`;
   const yandex = new URLSearchParams({ ll: marker, pt: marker, z: "17" });
+  const mapDialog = useRef<HTMLDialogElement>(null);
 
   async function copyCoordinates() {
     try {
@@ -104,8 +113,9 @@ function PointCard({ point, heading }: { point: StagePoint; heading: Ref<HTMLHea
     }
   }
 
-  return <section className="room-point" aria-labelledby="room-point-title">
-    <div className="room-point-meta">
+  return <section className="room-point" data-expanded={expanded} aria-label="Точка маршрута">
+    {expanded && <p className="room-point-success"><Icon name="check" />Точка открыта</p>}
+    {expanded && <div className="room-point-meta">
       <Icon name="pin" />
       <div>
         <h2 id="room-point-title" ref={heading} tabIndex={-1}>{point.label}</h2>
@@ -113,8 +123,16 @@ function PointCard({ point, heading }: { point: StagePoint; heading: Ref<HTMLHea
       </div>
       <button type="button" className="icon-button" aria-label="Копировать координаты"
         title="Копировать координаты" onClick={copyCoordinates}><Icon name="paste" /></button>
-    </div>
-    <div className="room-point-links">
+    </div>}
+    <button className={expanded ? "button primary" : "button secondary"} type="button" onClick={() => mapDialog.current?.showModal()}>
+      <Icon name="pin" />{expanded ? "Открыть карту" : "Карта"}
+    </button>
+    {expanded && <p className="form-note">Перед движением передайте телефон штурману.</p>}
+    {expanded && <button className="button secondary room-point-continue" type="button" onClick={continueToCodes}>
+      <Icon name="arrow" />К поиску кодов</button>}
+    <dialog ref={mapDialog} className="room-map-dialog" aria-label="Открыть карту">
+      <h2>Открыть карту</h2><p>{point.label}</p>
+      <div className="room-point-links">
       <a className="button secondary" href={`https://yandex.ru/maps/?${yandex}`} target="_blank" rel="noopener noreferrer"
         aria-label="Открыть в Яндекс Картах">
         Яндекс Карты <Icon name="forward" />
@@ -123,32 +141,37 @@ function PointCard({ point, heading }: { point: StagePoint; heading: Ref<HTMLHea
         aria-label="Открыть в 2ГИС">
         2ГИС <Icon name="forward" />
       </a>
-    </div>
-    <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
+      </div>
+      <button type="button" className="button secondary" onClick={copyCoordinates}><Icon name="paste" />Скопировать координаты</button>
+      <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
+      <button type="button" className="button secondary" onClick={() => mapDialog.current?.close()}>Закрыть</button>
+    </dialog>
   </section>;
 }
 
-function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }: {
-  stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean;
+function StageEntry({ game, stage, now, draftKey, submit, openHint, pending, expired, offline }: {
+  game: string; stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean; offline: boolean;
   submit: (value: string, stage: number, kind: SubmissionKind) => Promise<boolean>;
   openHint: (stage: number) => Promise<boolean>;
 }) {
   const [hintOpen, setHintOpen] = useState(false);
   const [hintPending, setHintPending] = useState(false);
   const [hintError, setHintError] = useState(false);
+  const [continueToCodes, setContinueToCodes] = useState(false);
+  const [showMascot, setShowMascot] = useState(false);
   const focusPointOnUnlock = useRef(false);
   const pointHeading = useRef<HTMLHeadingElement>(null);
   const kind = stage.riddle ? "riddle" : "code";
 
   useEffect(() => {
-    if (stage.point && focusPointOnUnlock.current) {
+    if (stage.point && focusPointOnUnlock.current && !continueToCodes) {
       pointHeading.current?.focus();
       focusPointOnUnlock.current = false;
     }
-  }, [stage.point]);
+  }, [stage.point, continueToCodes]);
 
   async function sendResponse(value: string) {
-    if (kind === "riddle") focusPointOnUnlock.current = true;
+    if (kind === "riddle") { focusPointOnUnlock.current = true; setContinueToCodes(false); }
     const accepted = await submit(value, stage.position, kind);
     if (!accepted) focusPointOnUnlock.current = false;
     return accepted;
@@ -162,31 +185,49 @@ function StageEntry({ stage, now, draftKey, submit, openHint, pending, expired }
     setHintPending(false);
     setHintOpen(opened);
     setHintError(!opened);
+    if (opened) {
+      try {
+        const key = `madzone:first-hint:${game}`;
+        setShowMascot(!sessionStorage.getItem(key));
+        sessionStorage.setItem(key, "1");
+      } catch { setShowMascot(false); }
+    }
   }
 
   const hintDelay = stage.hintAt ? expired ? stage.hintRemaining ?? 0 : secondsUntil(stage.hintAt, now) : 0;
+  const stageText = stage.riddle ?? stage.task;
+  const slot = stage.riddle ? "riddle" : "task";
+  const pointView = Boolean(stage.point && !continueToCodes);
   return (
     <>
-      <div className="game-panel live-stage">
+      {pointView && stage.point ? <div className="live-stage room-point-view">
+        <PointCard point={stage.point} heading={pointHeading} expanded continueToCodes={() => setContinueToCodes(true)} />
+      </div> : <div className="live-stage">
+        <div className="room-story">
         <TaskCard title={stage.title} photo={stage.photo ? { src: stage.photo, alt: "", width: 1100, height: 550 } : undefined}>
-          <p className={stage.riddle ? "room-riddle-text" : undefined}>{stage.riddle ?? stage.task}</p>
+          {stageText !== gameMediaEmptyText && <p className={stage.riddle ? "room-riddle-text" : undefined}>{stageText}</p>}
+          <RoomStageMedia key={slot} game={game} position={stage.position} slot={slot} required={stageText === gameMediaEmptyText} />
         </TaskCard>
-        {stage.point && <PointCard point={stage.point} heading={pointHeading} />}
-        {!stage.riddle && <div className="room-counts" aria-label="Коды этапа">
-          <span>Коды <strong>{stage.found}/{stage.required}</strong></span>
-          {stage.bonusTotal > 0 && <span>Бонусы <strong>{stage.bonusFound}/{stage.bonusTotal}</strong></span>}
-        </div>}
-        <StageResponseForm key={kind} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
-          submit={sendResponse} pending={pending} expired={expired} />
         {stage.hintAt && <button className="button secondary hint-button" type="button" aria-expanded={hintOpen}
-          aria-controls="room-hint" disabled={!stage.hint || hintPending} onClick={toggleHint}>
+          aria-controls="room-hint" disabled={!stage.hint || hintPending || offline} onClick={toggleHint}>
           <Icon name="light" />
           {hintOpen ? "Скрыть подсказку" : "Подсказка"}
-          {hintDelay > 0 && <span>{hintDelay} сек</span>}
+          {hintDelay > 0 && <span>{Math.floor(hintDelay / 60)}:{String(hintDelay % 60).padStart(2, "0")}</span>}
         </button>}
         {hintError && <p className="form-note error" role="status">Не удалось открыть подсказку. Проверьте связь и этап.</p>}
-      </div>
-      <div id="room-hint" hidden={!hintOpen}>{hintOpen && stage.hint && <MascotMessage mood="curious">{stage.hint}</MascotMessage>}</div>
+        <div id="room-hint" hidden={!hintOpen}>{hintOpen && stage.hint && <>
+        {stage.hint !== gameMediaEmptyText && (showMascot ? <MascotMessage mood="curious">{stage.hint}</MascotMessage> : <p>{stage.hint}</p>)}
+        <RoomStageMedia game={game} position={stage.position} slot="hint" required={stage.hint === gameMediaEmptyText} />
+        </>}</div>
+        </div>
+        {!stage.riddle && <div className="room-code-status"><div className="room-counts" aria-label="Коды этапа">
+          <span>Коды <strong>{stage.found}/{stage.required}</strong></span>
+          {stage.bonusTotal > 0 && <span>Бонусы <strong>{stage.bonusFound}/{stage.bonusTotal}</strong></span>}
+          {stage.point && <PointCard point={stage.point} heading={pointHeading} expanded={false} continueToCodes={() => {}} />}
+        </div><StageSegments label="Обязательные коды" completed={stage.found} current={stage.found + 1} total={stage.required} /></div>}
+        <StageResponseForm key={kind} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
+          submit={sendResponse} pending={pending} expired={expired} offline={offline} />
+      </div>}
     </>
   );
 }
@@ -198,10 +239,12 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
   const [connection, setConnection] = useState<Connection>("online");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pending, setPending] = useState(false);
+  const [shumSignal, setShumSignal] = useState(false);
   const latest = useRef(initial);
   const offset = useRef<number | null>(null);
   const submitting = useRef(false);
   const accessRevoked = useRef(false);
+  const failedSend = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -214,8 +257,9 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
     offset.current = initial.serverNow - Date.now();
 
     async function sync() {
+      const runPhase = latest.current.runPhase ?? latest.current.phase;
       if (active || accessRevoked.current || document.hidden
-        || latest.current.phase === "finished" || latest.current.phase === "expired" || latest.current.phase === "stopped") return;
+        || runPhase === "finished" || runPhase === "expired" || runPhase === "stopped") return;
       active = true;
       const start = Date.now();
       try {
@@ -291,10 +335,21 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
       const accepted = result === "accepted" || result === "bonus" || result === "point_opened" || result === "riddle_solved";
       const text = (isRiddle ? riddleFeedback[result] : undefined) ?? feedback[result];
       setNotice({ text, kind: accepted ? "success" : "error" });
+      if (accepted && failedSend.current) {
+        failedSend.current = false;
+        try {
+          const key = `madzone:recovered:${game}:${player}`;
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, "1");
+            setShumSignal(true);
+          }
+        } catch { /* The submission status is available independently. */ }
+      }
       setConnection("online");
       return accepted || result === "duplicate";
     } catch {
       if (!accessRevoked.current) {
+        failedSend.current = true;
         setConnection("offline");
         setNotice({ text: `${isRiddle ? "Ответ" : "Код"} сохранён. Повторите отправку, когда появится связь.`, kind: "error" });
       }
@@ -310,6 +365,9 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
   const done = room.phase === "finished" || room.phase === "expired" || room.phase === "stopped";
   const [announcement, ...earlierAnnouncements] = room.announcements ?? [];
   const noticeTitle = announcement?.kind === "message" ? "Сообщение организатора" : "Подсказка организатора";
+  const incident = room.incident;
+  const incidentTitle = incident?.kind === "incident_skip" ? `Этап ${incident.stage} снят`
+    : incident?.kind === "incident_unlock" ? "Организатор открыл точку" : "Команда возвращена в игру";
   const beforeStart = secondsUntil(room.startsAt, now);
   async function openHint(stage: number) {
     try {
@@ -322,11 +380,12 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
     <section className="game-screen live-room" aria-label={`Игровая комната · ${room.teamName}`}>
       <header className="game-header">
         <Link href={`/games/${game}`} className="icon-button" aria-label="К анонсу игры"><Icon name="back" /></Link>
-        <p>{room.title}</p>
+        <p><strong>{room.title}</strong><small>Игровая комната</small></p>
         <span className="room-connection" data-status={connection}>
           {connection === "online" ? "Онлайн" : connection === "offline" ? "Нет связи" : "Доступ закрыт"}
         </span>
       </header>
+      <div className="room-notices">
       {connection !== "denied" && announcement && (
         <aside className="game-panel room-announcement" aria-label={noticeTitle} aria-live="polite">
           <strong><Icon name={announcement.kind === "message" ? "message" : "light"} />{noticeTitle}</strong>
@@ -337,9 +396,21 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
           </details>}
         </aside>
       )}
+      {connection !== "denied" && room.phase !== "disqualified" && incident
+        && (incident.kind !== "incident_unlock" || incident.stage === room.stage?.position) && (
+        <aside className="game-panel room-announcement" aria-live="polite">
+          <strong><Icon name="flag" />{incidentTitle}</strong><p>{incident.reason}</p>
+        </aside>
+      )}
+      </div>
       {connection === "denied" ? <div className="game-panel">
         <h1>Доступ к комнате закрыт</h1>
         <Link href={`/games/${game}/roster`} className="back-link">К стартовому составу</Link>
+      </div> : room.phase === "disqualified" ? <div className="game-panel">
+        <TaskCard title="Команда дисквалифицирована">
+          {room.disqualificationReason && <p>{room.disqualificationReason}</p>}
+        </TaskCard>
+        <Link className="button secondary" href={`/games/${game}/results`}>Итоги игры</Link>
       </div> : room.phase === "waiting" ? (
         <div className="game-panel"><h1>Ожидание старта</h1>
           <p>{beforeStart > 0 ? `По расписанию через ${beforeStart} сек` : "Организатор скоро запустит игру."}</p>
@@ -349,6 +420,8 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
           <TaskCard title={room.phase === "finished" ? "Маршрут пройден" : room.phase === "stopped" ? "Игра завершена" : "Время вышло"}>
             <p>Этапы {room.completed}/{room.stageCount} · Коды {room.found} · Бонусы {room.bonuses}</p>
           </TaskCard>
+          {room.phase === "finished" && initial.phase !== "finished" &&
+            <MascotMessage mood="victory">Маршрут пройден. Встречаемся в итогах.</MascotMessage>}
           {!!room.contribution?.length && <ul aria-label="Вклад игроков">
             {room.contribution.map(({ nickname, codes, bonuses }, index) => (
               <li key={`${nickname}-${index}`}><strong>{playerHandle(nickname)}</strong><span>Коды {codes} · Бонусы {bonuses}</span></li>
@@ -360,18 +433,31 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
         </div>
       ) : room.stage && (
         <>
+          <div className="room-desktop-heading">
+            <Link href="/games" aria-label="Игры MADZONE"><Image src="/brand/lockup.webp" alt="MADZONE" width={148} height={32} /></Link>
+            <span>{room.teamName}</span>
+          </div>
+          <div className="room-timing">
           <GameTimer seconds={seconds} />
           {paused && <p className="room-paused" role="status"><Icon name="pause" />Игра на паузе</p>}
-          <GameProgress completed={room.completed} current={room.completed + 1} total={room.stageCount} />
-          <StageEntry key={room.stage.position} stage={room.stage} now={now}
+          <div className="room-stage-label"><span>Этап {String(room.stage.position).padStart(2, "0")} / {String(room.stageCount).padStart(2, "0")}</span>
+            <span className="room-phase-main">{room.stage.riddle ? "Загадка" : "Поиск кодов"}</span>
+            <span className="room-phase-point">Точка открыта</span></div>
+          <StageSegments completed={room.completed} current={room.completed + 1} total={room.stageCount} label="Пройденные этапы" />
+          </div>
+          <StageEntry key={room.stage.position} game={game} stage={room.stage} now={now}
             draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit} openHint={openHint}
-            pending={pending} expired={paused || seconds === 0} />
+            pending={pending} expired={paused || seconds === 0} offline={connection === "offline"} />
         </>
       )}
       <p className={`form-note room-feedback ${notice?.kind ?? ""}`} id="room-feedback" role="status">
         {notice?.text ?? (connection === "online" && room.lastFind?.nickname
           ? `${playerHandle(room.lastFind.nickname)} · ${room.lastFind.isBonus ? "найден бонус" : "код зачтён"}` : "")}
       </p>
+      {shumSignal && connection === "online" && !done && <div className="room-shum-signal">
+        <MascotMessage>Сигнал вернулся. Отправка прошла.</MascotMessage>
+        <button type="button" className="text-button" onClick={() => setShumSignal(false)}>Скрыть</button>
+      </div>}
     </section>
   );
 }

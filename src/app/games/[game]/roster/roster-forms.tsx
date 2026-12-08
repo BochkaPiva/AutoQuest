@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
 import { guestLabels, type RosterWorkspace } from "@/lib/game-registration";
 import { normalizeHandle, playerHandle } from "@/lib/player-identity";
+import { findPlayerByHandle } from "@/app/player-lookup";
 import { answerGuest, saveRoster, type RosterFeedback } from "./actions";
 
 function Feedback({ state }: { state: RosterFeedback }) {
@@ -32,21 +33,32 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel }: 
   game: string; roster: NonNullable<RosterWorkspace["captainRoster"]>; min: number; max: number;
   deadline: string; deadlineLabel: string;
 }) {
-  const [state, action, pending] = useActionState(
-    (previous: RosterFeedback, form: FormData) => submitRosterAction(saveRoster.bind(null, game), previous, form), {},
-  );
   const [view, setView] = useState<"members" | "guests">("members");
   const [selected, setSelected] = useState(() => roster.members.filter((member) => member.selected).map((member) => member.id));
   const [guests, setGuests] = useState(() => roster.guests.map(({ id }) => id));
   const [guestInput, setGuestInput] = useState("");
   const [guestError, setGuestError] = useState("");
   const [adding, setAdding] = useState(false);
+  const [foundGuest, setFoundGuest] = useState("");
+  const [finding, setFinding] = useState(false);
+  const guestDialog = useRef<HTMLDialogElement>(null);
   const guestField = useRef<HTMLInputElement>(null);
   const guestTab = useRef<HTMLButtonElement>(null);
+  const accepted = roster.guests.filter(guest => guest.status === "accepted" && guests.includes(guest.id));
+  const confirmedCount = selected.length + accepted.length;
   const count = selected.length + guests.length;
+  const [state, action, pending] = useActionState(
+    (previous: RosterFeedback, form: FormData) => {
+      if (form.get("intent") === "lock") {
+        form.delete("guests");
+        accepted.forEach(guest => form.append("guests", guest.id));
+      }
+      return submitRosterAction(saveRoster.bind(null, game), previous, form);
+    }, {},
+  );
 
   useEffect(() => {
-    if (adding && view === "guests") guestField.current?.focus();
+    if (adding && view === "guests" && guestDialog.current && !guestDialog.current.open) guestDialog.current.showModal();
   }, [adding, view]);
 
   useEffect(() => {
@@ -55,7 +67,7 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel }: 
     return () => cancelAnimationFrame(frame);
   }, [roster.guests]);
 
-  function addGuest() {
+  async function searchGuest() {
     const nickname = normalizeHandle(guestInput);
     if (!nickname) {
       setGuestError("Введите @ник гостя латиницей.");
@@ -64,24 +76,51 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel }: 
       setGuestError("Этот гость уже в списке.");
     } else if (count >= max) {
       setGuestError("В составе уже нет свободных мест.");
+    } else if (roster.members.some(member => member.nickname === nickname)) {
+      setGuestError("Игрок уже в основном экипаже.");
     } else {
-      setGuests([...guests, nickname]);
-      setGuestInput("");
+      setFinding(true);
+      setFoundGuest("");
       setGuestError("");
-      setAdding(false);
-      guestTab.current?.focus();
+      try {
+        const result = await findPlayerByHandle(nickname);
+        if (result.nickname) setFoundGuest(result.nickname);
+        else setGuestError(result.error || "Игрок не найден.");
+      } catch {
+        setGuestError("Проверьте связь и повторите поиск.");
+      } finally { setFinding(false); }
     }
+  }
+
+  async function inviteGuest() {
+    if (!foundGuest || finding || pending) return;
+    setFinding(true);
+    setGuestError("");
+    const form = new FormData();
+    form.set("intent", "save");
+    selected.forEach(id => form.append("members", id));
+    [...guests, foundGuest].forEach(guest => form.append("guests", guest));
+    try {
+      const outcome = await submitRosterAction(saveRoster.bind(null, game), {}, form);
+      if (outcome.error) { setGuestError(outcome.error); return; }
+      setGuests(current => [...current, foundGuest]);
+      setGuestInput("");
+      setFoundGuest("");
+      guestDialog.current?.close();
+    } catch { setGuestError("Не удалось отправить приглашение. Повторите попытку."); }
+    finally { setFinding(false); }
   }
 
   return (
     <form action={action} className="roster-form" aria-busy={pending} onReset={(event) => event.preventDefault()}>
       <div className="roster-picker">
         <div className="roster-tabs" role="group" aria-label="Состав">
-          <button type="button" aria-pressed={view === "members"} aria-controls="roster-members" onClick={() => setView("members")}>Основной <span>{selected.length}/{roster.members.length}</span></button>
+          <button type="button" aria-pressed={view === "members"} aria-controls="roster-members" onClick={() => setView("members")}>Свои <span>· {roster.members.length}</span></button>
           <button ref={guestTab} type="button" aria-pressed={view === "guests"} aria-controls="roster-guests" onClick={() => setView("guests")}>Гости <span>{guests.length}</span></button>
         </div>
         <fieldset id="roster-members" className="roster-members" hidden={view !== "members"} disabled={pending}>
           <legend className="visually-hidden">Игроки основного состава</legend>
+          <h2>Основной экипаж</h2>
           {roster.members.length === 0 && <p className="roster-empty-list">В команде пока нет доступных участников.</p>}
           {roster.members.map(({ id, nickname, isCaptain }) => {
             const checked = selected.includes(id);
@@ -95,8 +134,10 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel }: 
           })}
         </fieldset>
         {view === "members" && <button type="button" className="button secondary roster-add" disabled={pending || count >= max}
-          onClick={() => { setView("guests"); setAdding(true); }}><Icon name="plus" />Добавить гостя</button>}
+          onClick={() => setView("guests")}><Icon name="team" />Гости<Icon name="forward" /></button>}
         <div id="roster-guests" className="roster-guests" hidden={view !== "guests"}>
+          <button type="button" className="button secondary roster-add" disabled={pending || count >= max}
+            onClick={() => setAdding(true)}><Icon name="plus" />Пригласить гостя</button>
           {!guests.length && !adding && <p className="roster-empty-list">Гостей пока нет.</p>}
           {guests.length > 0 && <ul>
             {guests.map((token) => {
@@ -114,31 +155,38 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel }: 
               );
             })}
           </ul>}
-          {!adding && <button type="button" className="button secondary roster-add" disabled={pending || count >= max}
-            onClick={() => setAdding(true)}><Icon name="plus" />Добавить гостя</button>}
-          {adding && <div className="auth-form">
+          <dialog ref={guestDialog} className="roster-guest-dialog" aria-labelledby="guest-search-title"
+            onClose={() => { setAdding(false); setGuestError(""); setFoundGuest(""); }}>
+            <h2 id="guest-search-title">Пригласить гостя</h2>
             <label className="form-label" htmlFor="guest-nickname">@ник гостя</label>
             <input ref={guestField} id="guest-nickname" className="field" maxLength={25} value={guestInput} autoCapitalize="none" spellCheck={false}
               aria-invalid={Boolean(guestError)} aria-describedby={guestError ? "guest-nickname-error" : undefined}
-              autoComplete="off" disabled={pending} onChange={(event) => setGuestInput(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addGuest(); } }} />
+              autoComplete="off" disabled={pending || finding} onChange={(event) => { setGuestInput(event.target.value); setFoundGuest(""); }}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchGuest(); } }} />
             {guestError && <p id="guest-nickname-error" className="form-note error" role="alert">{guestError}</p>}
-            <button type="button" className="button secondary" onClick={addGuest} disabled={pending}>Добавить в список</button>
-          </div>}
+            {foundGuest ? <div className="roster-guest-match"><PlayerMark nickname={foundGuest} /><strong>{playerHandle(foundGuest)}</strong>
+              <button type="button" className="button primary" onClick={() => void inviteGuest()} disabled={finding}>Пригласить</button></div>
+              : <button type="button" className="button primary" onClick={() => void searchGuest()} disabled={finding || !guestInput.trim()}>
+                {finding ? "Ищем…" : "Найти игрока"}</button>}
+            <button type="button" className="button secondary" disabled={finding} onClick={() => guestDialog.current?.close()}>Закрыть</button>
+          </dialog>
         </div>
       </div>
       <div className="roster-actions">
         <div className="roster-checkout">
-          <h2>{roster.teamName}</h2>
+          <h2>На старте</h2>
+          <ul>{[...roster.members.filter(member => selected.includes(member.id)), ...accepted].map(member =>
+            <li key={member.id}><PlayerMark nickname={member.nickname} /><span>{playerHandle(member.nickname)}</span>
+              <small>{"isCaptain" in member ? "Свой" : "Гость"}</small></li>)}</ul>
           <dl>
-            <div><dt>Выбрано игроков</dt><dd aria-live="polite">{count} / {max}</dd></div>
+            <div><dt>Готовы к старту</dt><dd aria-live="polite">{confirmedCount} / {max}</dd></div>
             <div><dt>Минимум игроков</dt><dd>{min}</dd></div>
             <div><dt>Приём заявок до</dt><dd><time dateTime={deadline}>{deadlineLabel}</time></dd></div>
           </dl>
         </div>
         <Feedback state={state} />
         <button className="button secondary" type="submit" name="intent" value="save" disabled={pending}>Сохранить черновик</button>
-        <button className="button primary" type="submit" name="intent" value="lock" disabled={pending}>Подтвердить состав</button>
+        <button className="button primary" type="submit" name="intent" value="lock" disabled={pending || confirmedCount < min}>Подтвердить состав</button>
         {pending && <p className="form-note" role="status">Сохраняем состав…</p>}
       </div>
     </form>

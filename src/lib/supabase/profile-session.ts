@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { authDestination, profileSetupUrl, signInUrl } from "@/lib/auth-destination";
+import { authDestination, profileSetupUrl, secondFactorUrl, signInUrl } from "@/lib/auth-destination";
 import { playerIsReady, type PlayerProfile } from "@/lib/player-identity";
 import { serverSupabase } from "./server";
 
@@ -34,7 +34,9 @@ export async function destinationAfterSignIn(
   next: unknown,
 ): Promise<string> {
   const destination = authDestination(next);
-  const { profile, error } = await loadProfile(supabase);
+  const [{ profile, error }, assurance] = await Promise.all([loadProfile(supabase), supabase.auth.mfa.getAuthenticatorAssuranceLevel()]);
   if (error) return "/account";
-  return playerIsReady(profile) ? destination : profileSetupUrl(destination);
+  if (!playerIsReady(profile)) return profileSetupUrl(destination);
+  const level = assurance.data;
+  return level?.currentLevel === "aal1" && level.nextLevel === "aal2" ? secondFactorUrl(destination) : destination;
 }

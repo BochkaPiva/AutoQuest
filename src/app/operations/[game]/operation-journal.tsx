@@ -29,9 +29,18 @@ const events: Record<GameAuditKind, { label: string; icon: Parameters<typeof Ico
   riddle_incorrect: { label: "Неверная разгадка", icon: "close", tone: "rejected" },
   code_riddle_required: { label: "Код до открытия точки", icon: "code", tone: "warning" },
   results_confirmed: { label: "Итоги утверждены", icon: "rating", tone: "accepted" },
+  results_reopened: { label: "Итоги открыты для пересмотра", icon: "list", tone: "warning" },
+  incident_unlock: { label: "Диспетчер открыл точку", icon: "pin", tone: "warning" },
+  incident_skip: { label: "Этап снят", icon: "forward", tone: "warning" },
+  incident_credit: { label: "Ручной зачёт", icon: "check", tone: "accepted" },
+  incident_time: { label: "Время скорректировано", icon: "clock", tone: "warning" },
+  incident_disqualify: { label: "Команда дисквалифицирована", icon: "close", tone: "rejected" },
+  incident_reinstate: { label: "Команда возвращена", icon: "team", tone: "accepted" },
 };
 
-function JournalEvent({ entry, clock, team }: { entry: GameAuditEntry; clock: Intl.DateTimeFormat; team?: TeamTone }) {
+function JournalEvent({ entry, clock, team, selected, select }: {
+  entry: GameAuditEntry; clock: Intl.DateTimeFormat; team?: TeamTone; selected: boolean; select: () => void;
+}) {
   const event = events[entry.kind];
   const isHint = entry.noticeKind === "hint";
   const messageLabel = entry.team ? (isHint ? "Подсказка команде" : "Сообщение команде")
@@ -41,17 +50,17 @@ function JournalEvent({ entry, clock, team }: { entry: GameAuditEntry; clock: In
   const location = entry.location ? [stage, entry.location].filter(Boolean).join(" · ") : stage;
   return <li className="ops-event">
     <time dateTime={entry.at} title={new Date(entry.at).toISOString()}>{clock.format(new Date(entry.at))}</time>
-    <div className="ops-event-card" data-tone={event.tone}>
+    <button className="ops-event-card" type="button" aria-pressed={selected} onClick={select} data-tone={event.tone}>
       <Icon name={entry.kind === "announce" && entry.noticeKind === "hint" ? "light" : event.icon} />
-      <div>
+      <span>
         {entry.team && <span className="ops-team-badge" data-team-tone={team?.tone}>
           {team && <span>{team.number}</span>}{entry.team}
         </span>}
-        <p><strong>{entry.kind === "announce" ? messageLabel : event.label}</strong>{entry.code && <code>{entry.code}</code>}</p>
+        <span className="ops-event-name"><strong>{entry.kind === "announce" ? messageLabel : event.label}</strong>{entry.code && <code>{entry.code}</code>}</span>
         {(actor || location) && <small>{[actor, location].filter(Boolean).join(" · ")}</small>}
-        {entry.message && <p className="ops-event-message">{entry.message}</p>}
-      </div>
-    </div>
+        {entry.message && <small className="ops-event-message">{entry.message}</small>}
+      </span>
+    </button>
   </li>;
 }
 
@@ -62,6 +71,8 @@ function JournalFeed({ game, timeZone, category, teamId, tones }: {
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "denied">("loading");
   const [paging, setPaging] = useState(false);
   const [historyMode, setHistoryMode] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string>();
   const request = useRef<AbortController | null>(null);
 
   const load = useCallback(async (cursor?: GameAuditEntry) => {
@@ -118,21 +129,41 @@ function JournalFeed({ game, timeZone, category, teamId, tones }: {
   const clock = new Intl.DateTimeFormat("ru-RU", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const day = new Intl.DateTimeFormat("ru-RU", { timeZone, day: "numeric", month: "long", year: "numeric" });
   const cursor = page?.entries.at(-1);
+  const filtered = page?.entries.filter(entry => [entry.team, entry.actor, entry.stage, entry.code, entry.location, entry.message]
+    .some(value => String(value ?? "").toLocaleLowerCase("ru").includes(search.trim().toLocaleLowerCase("ru")))) ?? [];
+  const selected = filtered.find(entry => entry.id === selectedId) ?? filtered[0];
   return <>
+    <label className="ops-journal-search"><span className="visually-hidden">Поиск по событиям</span>
+      <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Команда, этап или код" />
+    </label>
     {status === "loading" && <p className="ops-empty" role="status">Загружаем журнал…</p>}
     {status === "denied" && <p className="ops-empty" role="alert">Доступ к журналу закрыт.</p>}
     {status === "failed" && <p className="ops-empty" role="status">Не удалось обновить журнал. <button type="button" className="text-button"
       onClick={() => void load()}>Повторить</button></p>}
     {status === "ready" && page?.entries.length === 0 && <p className="ops-empty">По этим фильтрам событий пока нет.</p>}
-    {!!page?.entries.length && <ol className="ops-timeline">
-      {page.entries.map((entry, index) => {
+    {Boolean(page?.entries.length) && filtered.length === 0 && <p className="ops-empty">Совпадений нет среди загруженных событий.</p>}
+    {filtered.length > 0 && <div className="ops-journal-columns"><ol className="ops-timeline">
+      {filtered.map((entry, index) => {
         const date = day.format(new Date(entry.at));
-        const previous = page.entries[index - 1];
+        const previous = filtered[index - 1];
         const newDay = !previous || day.format(new Date(previous.at)) !== date;
         return <JournalRow key={entry.id} entry={entry} date={newDay ? date : null}
-          clock={clock} team={entry.teamId ? tones.get(entry.teamId) : undefined} />;
+          clock={clock} team={entry.teamId ? tones.get(entry.teamId) : undefined}
+          selected={selected?.id === entry.id} select={() => setSelectedId(entry.id)} />;
       })}
-    </ol>}
+    </ol>
+    {selected && <aside className="ops-event-preview" aria-label="Сведения о событии" data-explicit={selectedId === selected.id}>
+      <h3>Событие</h3>
+      <time dateTime={selected.at}>{clock.format(new Date(selected.at))}</time>
+      <strong>{selected.team || "Игра"}</strong>
+      <dl>
+        {selected.stage !== null && <div><dt>Этап</dt><dd>{selected.stage}{selected.location ? ` · ${selected.location}` : ""}</dd></div>}
+        {selected.code && <div><dt>Код</dt><dd>{selected.code}</dd></div>}
+        {selected.actor && <div><dt>Игрок</dt><dd>{selected.actor}</dd></div>}
+      </dl>
+      {selected.message && <p>{selected.message}</p>}
+      {selected.teamId && <a className="button secondary" href={`?view=team&team=${selected.teamId}`}>К экипажу</a>}
+    </aside>}</div>}
     {(page?.hasMore || historyMode) && <div className="ops-journal-actions">
       {page?.hasMore && cursor && <button type="button" className="button secondary" disabled={paging}
         onClick={() => void load(cursor)}>{paging ? "Загрузка…" : "Показать ещё"}</button>}
@@ -142,10 +173,12 @@ function JournalFeed({ game, timeZone, category, teamId, tones }: {
   </>;
 }
 
-function JournalRow({ entry, date, clock, team }: Parameters<typeof JournalEvent>[0] & { date: string | null }) {
+function JournalRow({ entry, date, clock, team, selected, select }: Parameters<typeof JournalEvent>[0] & {
+  date: string | null; selected: boolean; select: () => void;
+}) {
   return <>
     {date && <li className="ops-event-day">{date}</li>}
-    <JournalEvent entry={entry} clock={clock} team={team} />
+    <JournalEvent entry={entry} clock={clock} team={team} selected={selected} select={select} />
   </>;
 }
 

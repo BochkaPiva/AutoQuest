@@ -66,17 +66,19 @@ export function TaskCard({ title, children, photo, audio, coordinates }: {
   </section>;
 }
 
-export function CodeInput({ id, value, readOnly, invalid, feedbackId, codeLength, onChange }: {
+export function CodeInput({ id, value, readOnly, invalid, feedbackId, codeLength, boxed, onChange }: {
   id: string;
   value: string;
   readOnly: boolean;
   invalid: boolean;
   feedbackId: string;
   codeLength?: number;
+  boxed?: boolean;
   onChange: (value: string) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
   const [pasteUnavailable, setPasteUnavailable] = useState(false);
+  const [caret, setCaret] = useState(0);
   const slots = codeLength && codeLength <= 10 ? codeLength : 0;
   const exactFit = slots > 0 && Array.from(value).length <= 10;
 
@@ -93,18 +95,22 @@ export function CodeInput({ id, value, readOnly, invalid, feedbackId, codeLength
   }
 
   return <>
-    <div className="code-entry">
+    <div className="code-entry" data-boxed={boxed || undefined}>
       <div className="code-entry-field">
         <label className="visually-hidden" htmlFor={id}>Код</label>
         <input ref={field} id={id} name="code" className="field code-field"
           placeholder={slots ? undefined : "Введите код"} data-spaced={exactFit}
           autoComplete="off" autoCapitalize="characters" spellCheck={false} required
           aria-describedby={feedbackId} aria-invalid={invalid} readOnly={readOnly}
-          value={value} onChange={(event) => {
+          value={value} onSelect={boxed ? (event) => setCaret(event.currentTarget.selectionStart ?? 0) : undefined}
+          onChange={(event) => {
             setPasteUnavailable(false);
             onChange(event.target.value);
           }} />
-        {slots > 0 && !value && <span className="code-slots" aria-hidden="true">
+        {slots > 0 && boxed ? <span className="code-boxes" aria-hidden="true">
+          {Array.from({ length: slots }, (_, index) => <span key={index} data-caret={Math.min(caret, slots - 1) === index}>
+            {value[index] || "–"}</span>)}
+        </span> : slots > 0 && !value && <span className="code-slots" aria-hidden="true">
           {Array.from({ length: slots }, (_, index) => <i key={index} />)}
         </span>}
       </div>

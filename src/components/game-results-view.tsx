@@ -1,29 +1,78 @@
+"use client";
+
 import Link from "next/link";
-import { ArrowLeft, Trophy } from "lucide-react";
-import { timeOnRoute, type GameResults } from "@/lib/game-results";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { useState } from "react";
+import { timeOnRoute, type GameResults, type ResultContribution } from "@/lib/game-results";
+import { playerHandle } from "@/lib/player-identity";
+import { PlayerMark } from "./player-mark";
 import "./game-results-view.css";
 
-export function GameResultsView({ results, back, children }: { results: GameResults; back: string; children?: React.ReactNode }) {
-  return <main className="frame results-frame" id="main">
-    <Link href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />Назад</Link>
+const decisionLabels: Record<string, string> = {
+  incident_credit: "Ручной зачёт", incident_skip: "Этап снят", incident_time: "Время скорректировано",
+  incident_disqualify: "Дисквалификация", incident_reinstate: "Команда возвращена",
+};
+
+export function GameResultsView({ results, back, children, contribution, contributionError }: {
+  results: GameResults; back: string; children?: React.ReactNode; contribution?: ResultContribution | null; contributionError?: boolean;
+}) {
+  const [view, setView] = useState<"ranking" | "contribution">("ranking");
+  const own = results.standings.find(result => result.teamId === contribution?.teamId);
+  const title = view === "contribution" ? "Личный вклад" : results.title;
+  const date = contribution && new Intl.DateTimeFormat("ru", {
+    day: "numeric", month: "long", timeZone: contribution.timeZone,
+  }).format(new Date(contribution.startedAt));
+  return <main className="frame results-frame" id="main" data-view={view}>
+    <Link href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />Итоги игры</Link>
     <header className="results-title">
-      <Trophy aria-hidden="true" />
-      <div><h1>Итоги игры</h1><p>{results.title}</p></div>
+      <div><h1>{title}</h1><p>{view === "contribution" ? contribution?.team : date ? `Итоги · ${date}` : "Итоги игры"}</p></div>
+      {results.state === "confirmed" && <Link className="button secondary results-to-games" href="/games"><ArrowRight />К афише</Link>}
     </header>
+    {own && <div className="results-place"><div>Ваше место<strong>{String(own.place).padStart(2, "0")} <small>/ {results.standings.length}</small></strong></div>
+      <div>Время прохождения<strong>{timeOnRoute(own.elapsedSeconds)}</strong></div></div>}
     {results.state === "waiting" ? <p className="results-notice" role="status">Игра ещё не началась.</p>
       : results.state === "running" ? <p className="results-notice" role="status">Игра ещё продолжается.</p>
       : results.state === "pending" ? <p className="results-notice" role="status">Ожидаем утверждения итогов.</p>
-        : <p className="results-notice" role="status">{results.standings.length === 0 ? "Финишировавших экипажей нет."
-          : results.ranked ? "Результаты учтены в сезонном рейтинге." : "Результаты утверждены."}</p>}
-    {results.standings.length > 0 && <table className="results-table">
+        : <p className="results-notice results-confirmed" role="status">{results.standings.length === 0 ? "Финишировавших экипажей нет."
+          : "Результаты утверждены"}</p>}
+    {contributionError && <p className="form-note error" role="status">Не удалось загрузить личный вклад.</p>}
+    {contribution && <nav className="results-tabs" aria-label="Итоги">
+      <button type="button" aria-pressed={view === "ranking"} onClick={() => setView("ranking")}>Рейтинг</button>
+      <button type="button" aria-pressed={view === "contribution"} onClick={() => setView("contribution")}>Личный вклад</button>
+    </nav>}
+    <div className="results-columns" data-contribution={Boolean(contribution)}>
+    {results.standings.length > 0 && <section className="results-ranking" aria-label="Рейтинг экипажей">
+    <h2>Таблица результатов</h2><table className="results-table">
       <caption className="visually-hidden">Места экипажей</caption>
       <thead><tr><th scope="col">Место</th><th scope="col">Команда</th><th scope="col">Время</th></tr></thead>
       <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds }) => (
-        <tr key={teamId} data-winner={place === 1}>
-          <td>{place}</td><th scope="row">{name}</th><td>{timeOnRoute(elapsedSeconds)}</td>
+        <tr key={teamId} data-own={teamId === contribution?.teamId}>
+          <td>{String(place).padStart(2, "0")}</td><th scope="row">{name}</th><td>{timeOnRoute(elapsedSeconds)}</td>
         </tr>
       ))}</tbody>
-    </table>}
+    </table></section>}
+    {contribution && <section className="results-contribution" aria-label="Личный вклад">
+      <h2>{contribution.team}</h2>
+      <h3>Зачтённые коды</h3>
+      <ul>{contribution.members.map(member => <li key={member.id}>
+        <PlayerMark nickname={member.nickname} /><span><strong>{playerHandle(member.nickname)}</strong>
+          {member.bonuses > 0 && <small>Бонусов: {member.bonuses}</small>}</span><strong>{member.codes}</strong>
+      </li>)}</ul>
+      {contribution.riddles.length > 0 && <><h3>Загадки</h3><ul>{contribution.riddles.map(item => <li key={item.stage}>
+        <Check size={18} /><span><strong>{item.title || `Этап ${item.stage}`}</strong><small>Этап {item.stage}</small></span>
+        <small>{playerHandle(item.nickname)}</small>
+      </li>)}</ul></>}
+      {contribution.decisions.length > 0 && <><h3>Решения диспетчера</h3>
+        <ul>{contribution.decisions.map((item, index) => <li key={index}><span><strong>{decisionLabels[item.kind] || "Решение"}
+          {item.stage ? ` · Этап ${item.stage}` : ""}</strong>{item.reason && <small>{item.reason}</small>}</span></li>)}</ul></>}
+    </section>}
+    </div>
+    {Boolean(results.disqualified?.length) && <section className="results-notice" aria-label="Дисквалифицированные команды">
+      <h2>Дисквалифицированы</h2>
+      <ul>{results.disqualified?.map(({ name, reason }) =>
+        <li key={name}><strong>{name}</strong>{reason && <p>{reason}</p>}</li>
+      )}</ul>
+    </section>}
     {children}
   </main>;
 }

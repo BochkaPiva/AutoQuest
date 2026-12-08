@@ -1,7 +1,9 @@
 import { isGameId } from "./game-registration";
+import type { GameMedia, GameMediaSlot } from "./game-media";
 
 export const codeClasses = ["A", "B", "C", "D", "E"] as const;
 export type BuilderCode = { value: string; difficulty: (typeof codeClasses)[number]; camouflaged: boolean; isBonus: boolean };
+export type BuilderMediaAsset = GameMedia & { name?: string };
 export type BuilderStage = {
   id: string;
   title: string;
@@ -14,6 +16,7 @@ export type BuilderStage = {
   codes: BuilderCode[];
   hint: string;
   hintDelaySeconds: number;
+  media?: Partial<Record<GameMediaSlot, BuilderMediaAsset>>;
 };
 
 export type BuilderPayload = {
@@ -92,15 +95,15 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   for (const [index, stage] of payload.stages.entries()) {
     const number = index + 1;
     if (!stage.title.trim()) add("stage-title", `Этап ${number}. Укажи название.`, stage.id);
-    if (!stage.task.trim()) add("stage-task", `Этап ${number}. Заполни задание.`, stage.id);
+    if (!stage.task.trim() && !stage.media?.task) add("stage-task", `Этап ${number}. Добавь задание.`, stage.id);
     if (!stage.codes.some(({ isBonus }) => !isBonus)) add("stage-codes", `Этап ${number}. Добавь обязательный код.`, stage.id);
-    const gated = Boolean(stage.riddle.trim() || stage.answers.length);
+    const gated = Boolean(stage.riddle.trim() || stage.media?.riddle || stage.answers.length);
     const usesPoint = Boolean(gated || stage.pointLabel.trim() || stage.latitude !== null || stage.longitude !== null);
     if (usesPoint && (!stage.pointLabel.trim() || stage.latitude === null || stage.longitude === null ||
       Math.abs(stage.latitude) > 90 || Math.abs(stage.longitude) > 180)) add("stage-point", `Этап ${number}. Укажи название точки и обе координаты.`, stage.id);
-    if (gated && (!stage.riddle.trim() || !stage.answers.some(answer => answer.trim())))
+    if (gated && ((!stage.riddle.trim() && !stage.media?.riddle) || !stage.answers.some(answer => answer.trim())))
       add("stage-answer", `Этап ${number}. Заполни загадку и добавь ответ.`, stage.id);
-    if (stage.hint.trim() && (!Number.isInteger(stage.hintDelaySeconds) || stage.hintDelaySeconds < 0 || stage.hintDelaySeconds > payload.durationMinutes * 60))
+    if ((stage.hint.trim() || stage.media?.hint) && (!Number.isInteger(stage.hintDelaySeconds) || stage.hintDelaySeconds < 0 || stage.hintDelaySeconds > payload.durationMinutes * 60))
       add("stage-hint", `Этап ${number}. Проверь время подсказки.`, stage.id);
     for (const code of stage.codes) {
       const value = cleanBuilderCode(code.value);

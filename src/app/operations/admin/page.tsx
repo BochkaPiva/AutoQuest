@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { secondFactorUrl } from "@/lib/auth-destination";
+import type { CityAdministration } from "@/lib/city-administration";
+import { OperationsNavigation } from "@/components/operations-navigation";
+import { requirePlayer } from "@/lib/supabase/profile-session";
+import { AddCity, CityAccess, CityInvites, CityList, type CityEvent } from "./city-access";
+import "./city-admin.css";
+
+export const metadata = { title: "Управление городами" };
+export const dynamic = "force-dynamic";
+const destination = "/operations/admin";
+
+export default async function AdministrationPage({ searchParams }: { searchParams: Promise<{ city?: string; view?: string }> }) {
+  const { supabase } = await requirePlayer(destination);
+  const [{ data, error }, { city, view }] = await Promise.all([supabase.rpc("city_admin_workspace"), searchParams]);
+  const workspace = data as CityAdministration | null;
+  const selected = workspace?.cities.find(item => item.slug === city) ?? workspace?.cities[0];
+  const detail = Boolean(city && selected?.slug === city) || workspace?.cities.length === 1 && !workspace.owner;
+  const inviting = Boolean(workspace?.invites.length) && !selected;
+  const history = view === "history" && selected ? await supabase.rpc("city_role_history", { city: selected.slug }) : null;
+  const securityUrl = secondFactorUrl(selected && detail ? `${destination}?city=${selected.slug}` : destination);
+  return <main className="city-admin work-shell" id="main" data-detail={detail} data-view={view ?? "city"} data-invitation={inviting}>
+    <OperationsNavigation active="cities" title={inviting ? "Назначение" : detail ? "Города" : "Командование"}
+      back={detail ? destination : "/account/settings"} subtitle={inviting ? "Командование" : detail ? "Командование" : "Профиль"} />
+    <header className="city-page-title">
+      <div><h1>Управление городами</h1><p>Командование MADZONE</p></div>
+      {workspace?.owner && <AddCity key={selected?.slug ?? "cities"} />}
+    </header>
+    {error || !workspace ? <p className="form-note error" role="alert">Управление городами недоступно.</p> :
+      <>
+        {Boolean(workspace.invites.length) && <CityInvites invites={workspace.invites} fresh={workspace.fresh} />}
+        {workspace.hasAdminRole && !workspace.fresh &&
+          <Link className="button secondary city-mfa" href={securityUrl}>Подтвердить второй фактор</Link>}
+        {selected ? <div className="city-admin-layout">
+          <CityList cities={workspace.cities} selected={selected.slug} />
+          <CityAccess key={selected.slug} city={selected} owner={workspace.owner} view={view}
+            history={(history?.data as CityEvent[] | null) ?? null} />
+        </div> : !workspace.invites.length && <p className="form-note">{workspace.hasAdminRole
+          ? "Подтвердите аутентификатор, чтобы открыть свой город." : "У аккаунта нет действующего городского назначения."}</p>}
+      </>}
+  </main>;
+}

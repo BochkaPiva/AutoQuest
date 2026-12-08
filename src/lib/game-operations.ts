@@ -1,11 +1,13 @@
 export const gameOperations = ["start", "pause", "resume", "finish", "announce"] as const;
 export type GameOperation = typeof gameOperations[number];
+export const gameIncidents = ["unlock", "skip", "credit", "time", "disqualify", "reinstate"] as const;
+export type GameIncident = typeof gameIncidents[number];
 
 export const auditCategories = ["all", "teams", "codes", "system"] as const;
 export type AuditCategory = typeof auditCategories[number];
 export type GameAuditKind = GameOperation | "code_accepted" | "code_bonus" | "code_incorrect" | "code_duplicate"
   | "code_stage_changed" | "code_paused" | "code_ended" | "stage_opened" | "team_finished" | "roster_locked" | "hint_opened"
-  | "riddle_solved" | "riddle_incorrect" | "code_riddle_required" | "results_confirmed";
+  | "riddle_solved" | "riddle_incorrect" | "code_riddle_required" | "results_confirmed" | "results_reopened" | `incident_${GameIncident}`;
 export type GameAuditEntry = {
   id: string;
   at: string;
@@ -25,8 +27,15 @@ export type OperatorTeam = {
   stagePosition: number | null; stageTitle: string | null; stageSeconds: number;
   stageFinds: number; stageRequired: number; errors: number; hints: number; lastActivity: string | null;
   roster: { id: string; nickname: string | null; guest: boolean }[];
+  disqualified?: boolean;
+  disqualificationReason?: string | null;
+  timeAdjustment?: number;
+  pointLocked?: boolean;
 };
 export type OperatorGame = { id: string; title: string; city: string; startsAt: string; timeZone: string };
+export type TelegramDeliveryStatus = {
+  version: number; message: string; sent: number; pending: number; unavailable: number; failed: number; uncertain: number;
+};
 export type GameOperationWorkspace = {
   title: string;
   city: string;
@@ -38,4 +47,6 @@ export type GameOperationWorkspace = {
   stageCount: number;
   teams: OperatorTeam[];
   stages: { position: number; title: string }[];
+  resultsConfirmed?: boolean;
+  removedStages?: number[];
 };

@@ -38,3 +38,106 @@
 }
 .room-point-links > a:hover { color: var(--accent); border-color: var(--accent); }
 .room-point-links svg { width: 15px; height: 15px; }
+
+/* Active room follows the same order on desktop and a phone. */
+.play-frame:has(.live-room) { width:min(1250px,calc(100% - 48px)); max-width:none; padding:0 0 38px; }
+.live-room { width:100%; min-height:calc(100dvh - 72px); }
+.live-room .game-header { min-height:64px; margin:0; border-bottom:1px solid var(--line); }
+.live-room .game-header p { color:var(--ink); text-align:left; font-size:15px; }
+.live-room .game-header strong,.live-room .game-header small { display:block; overflow:hidden; text-overflow:ellipsis; }
+.live-room .game-header small { font-size:12px; font-weight:450; color:var(--subtle); }
+.room-notices:empty { display:none; }
+.room-notices > aside + aside { margin-top:8px; }
+.live-room .room-connection[data-status="offline"] { color:var(--color-warning); }
+.room-desktop-heading { display:none; }
+.live-room .room-timing { padding:24px 0 0; display:grid; gap:9px; }
+.live-room .room-timing .game-timer { background:none; padding:0; text-align:left; }
+.live-room .room-timing .game-timer div { font-size:46px; }
+.room-stage-label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.room-stage-label :is(.room-phase-main,.room-phase-point) { padding:3px 7px; color:var(--subtle); background:var(--panel); font-size:12px; border-radius:5px; }
+.room-phase-point,.live-room:has(.room-point-view) .room-phase-main { display:none; }
+.live-room:has(.room-point-view) .room-phase-point { display:inline; }
+.room-shum-signal { grid-column:2; padding:0 20px; }
+.live-room .progress-segments > span { height:7px; }
+.live-room .progress-segments > span[data-state="current"] { border:1px solid var(--accent); background:color-mix(in srgb,var(--accent) 45%,var(--page)); }
+.live-room .live-stage { min-width:0; display:flex; flex-direction:column; gap:13px; }
+.live-room .room-story { flex:1; min-width:0; }
+.room-story .task-card h1 { font-size:clamp(28px,5vw,41px); margin:0 0 10px; }
+.room-story .task-copy { font-size:17px; line-height:1.55; }
+.room-story .task-copy .game-media-player { margin-top:14px; }
+.live-room .live-stage .task-photo { max-height:320px; }
+.live-room .hint-button {
+  background:transparent; min-height:52px; border:0; border-radius:0; border-top:1px solid var(--line);
+  padding:0; width:100%; justify-content:flex-start; margin-top:18px;
+}
+.live-room #room-hint > p { border-left:2px solid var(--accent); padding-left:12px; }
+.live-room .mascot-message { margin:8px 0; }
+.live-room .room-counts { justify-content:space-between; align-items:center; margin:0 0 9px; }
+.live-room .room-counts > span { font-size:17px; color:var(--ink); font-weight:650; }
+.live-room .room-counts strong { color:var(--accent); }
+.live-room .code-form { gap:8px; margin:0; padding:0; }
+.live-room .code-form > button { justify-content:center; min-height:52px; }
+.room-input-label { font-weight:640; }
+.live-room .code-entry[data-boxed] { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; }
+.live-room .code-entry[data-boxed] .code-field {
+  position:absolute; z-index:1; inset:0; height:100%; border:0; padding:0; letter-spacing:0;
+  color:transparent; caret-color:transparent; background:transparent;
+}
+.code-boxes { display:flex; gap:7px; color:var(--ink); pointer-events:none; }
+.code-boxes > span {
+  flex:1; display:grid; place-items:center; min-width:0; min-height:52px; border:1px solid var(--line);
+  background:var(--surface); border-radius:6px; font-size:clamp(17px,5vw,25px); font-weight:650;
+}
+.code-field:focus + .code-boxes [data-caret="true"] { border-color:var(--accent); }
+.room-offline-note { color:var(--color-warning); font-size:13px; }
+.live-room .room-point { margin:0; padding:0; border:0; border-radius:0; background:none; }
+.live-room .room-point[data-expanded="false"] { margin-left:auto; }
+.live-room .room-point[data-expanded="false"] > button { min-height:44px; color:var(--accent); border:0; background:transparent; }
+.live-room .room-point[data-expanded="true"] { display:grid; gap:18px; }
+.room-point-success { display:flex; gap:8px; align-items:center; color:var(--positive); }
+.room-point-success svg { width:19px; }
+.live-room .room-point-meta { grid-template-columns:minmax(0,1fr) 44px; gap:12px; align-items:end; }
+.live-room .room-point-meta > svg { display:none; }
+.live-room .room-point-meta h2 { font-size:31px; letter-spacing:-.03em; margin-bottom:10px; }
+.live-room .room-point-meta button { width:44px; height:44px; }
+.live-room .room-point [class~="button"] { justify-content:center; }
+.room-map-dialog { width:min(480px,calc(100% - 32px)); padding:24px; background:var(--panel); border:1px solid var(--line); border-radius:12px; color:var(--ink); }
+.room-map-dialog::backdrop { background:rgb(0 0 0 / .68); }
+.room-map-dialog > h2 { font-size:25px; }
+.room-map-dialog > p { color:var(--subtle); margin-block:8px 15px; }
+.room-map-dialog > .button { width:100%; margin-top:8px; }
+.room-map-dialog .room-point-links { grid-template-columns:1fr; }
+@media (min-width:880px) {
+  .live-room:has(.room-timing) { display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,400px); gap:0 38px; align-content:start; }
+  .live-room .game-header,.room-notices,.room-desktop-heading { grid-column:1 / -1; }
+  .live-room .game-header { grid-row:1; }
+  .room-notices { grid-row:2; }
+  .room-desktop-heading { grid-row:3; display:flex; justify-content:space-between; align-items:center; margin-block:14px 26px; }
+  .room-desktop-heading img { height:auto; object-fit:contain; }
+  .room-desktop-heading span { color:var(--subtle); }
+  .live-room .room-timing,.live-room .room-code-status,.live-room .code-form,.live-room #room-feedback { grid-column:2; background:var(--surface); padding:15px 24px; }
+  .live-room .live-stage { display:contents; }
+  .live-room .room-story,.live-room .room-point-view > .room-point { grid-column:1; grid-row:4 / span 5; }
+  .live-room .room-story { min-height:360px; }
+  .live-room .room-timing { grid-row:4; border-top-left-radius:9px; border-top-right-radius:9px; }
+  .live-room .room-code-status { grid-row:5; }
+  .live-room .code-form { grid-row:6; }
+  .live-room #room-feedback { margin:0; }
+}
+@media (max-width:879px) {
+  .play-frame:has(.live-room) { width:100%; padding:0; }
+  .live-room { min-height:100dvh; display:flex; flex-direction:column; gap:15px; }
+  .live-room .game-header { padding:0 20px; }
+  .live-room > :is(.room-timing,.room-notices,.room-end,.game-panel,#room-feedback) { margin-inline:20px; }
+  .live-room .live-stage { flex:1; padding-inline:20px; }
+  .live-room .live-stage .task-photo { max-height:180px; }
+  .live-room .code-form { position:sticky; bottom:0; margin:auto -20px 0; z-index:2; border-top:1px solid var(--line);
+    background:var(--page); padding:14px 20px max(16px,env(safe-area-inset-bottom)); }
+  .live-room .room-feedback:empty { display:none; }
+  .live-room .room-feedback:not(:empty) { padding-bottom:12px; }
+  .live-room .room-code-status { order:-1; }
+  .live-room .room-point-view { padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+  .live-room .room-point-view > .room-point { flex:1; grid-template-rows:auto auto auto auto 1fr; align-items:start; }
+  .room-point-continue { align-self:end; }
+  .room-map-dialog { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; }
+}

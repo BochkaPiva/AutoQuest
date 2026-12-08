@@ -31,14 +31,15 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
   const workspace = result.data as RosterWorkspace | null;
   const roster = workspace?.captainRoster;
   return (
-    <main className="roster-frame frame" id="main">
+    <main className="roster-frame frame lineup-screen" id="main">
       <header className="roster-top">
-        <Link href={game ? `/games/${gameId}` : "/games"} className="back-link"><Icon name="back" />{game?.title ?? "К играм"}</Link>
+        <Link href={game ? `/games/${gameId}` : "/games"} className="back-link"><Icon name="back" />
+          <span><strong>Заявка на игру</strong><small>{game?.title ?? "Игры"}</small></span></Link>
         <span className="mobile-theme"><ThemeControl /></span>
       </header>
       <div className="roster-intro">
-        <h1>Стартовый состав</h1>
-        {game && <p><Icon name="pin" />{game.city.name}<span aria-hidden="true">·</span>
+        <h1>{roster?.lockedAt && game ? game.title : "Стартовый состав"}</h1>
+        {game && <p>{!roster?.lockedAt && <span>{game.title} · </span>}
           <time dateTime={game.startsAt}>{gameDate(game)}, {gameTime(game)}</time>
         </p>}
       </div>
@@ -48,7 +49,7 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
       ) : (
         <>
           {roster?.lockedAt ? <section className="roster-locked">
-            <header><h2><Icon name="check" />Состав утверждён</h2><p>{roster.teamName}</p></header>
+            <header><h2><Icon name="check" />Состав подтверждён</h2><p>{roster.teamName}</p></header>
             <ul>{roster.lineup.map(({ id, nickname, isGuest }) => (
               <li key={id} className="roster-player"><PlayerMark nickname={nickname} /><span>{playerHandle(nickname)}{isGuest && <small>Гость</small>}</span></li>
             ))}</ul>
@@ -61,8 +62,9 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
           )}
           {workspace.assignment && !roster?.lockedAt && <p className="roster-assignment"><Icon name="check" />
             <span>Вы в составе «{workspace.assignment.teamName}»{workspace.assignment.isGuest ? " · Гость" : ""}</span></p>}
-          {workspace.assignment && game.hasRoom && (
-            <Link href={`/games/${gameId}/room`} className="button primary roster-login">Игровая комната <Icon name="arrow" /></Link>
+          {workspace.assignment && (
+            <Link href={`/games/${gameId}${game.hasRoom ? "/room" : ""}`} className="button primary roster-login">
+              {game.hasRoom ? "Игровая комната" : "К игре"} <Icon name="arrow" /></Link>
           )}
           {workspace.guestInvites.map((invite) => (
             <article key={invite.teamId} className="crew-invite">

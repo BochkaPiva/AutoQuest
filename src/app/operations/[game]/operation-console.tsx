@@ -2,20 +2,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StageSegments } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
-import type { GameOperationWorkspace, OperatorTeam } from "@/lib/game-operations";
+import type { GameOperationWorkspace, OperatorTeam, TelegramDeliveryStatus } from "@/lib/game-operations";
 import { playerHandle } from "@/lib/player-identity";
 import { operateGame } from "./actions";
+import { IncidentPanel } from "./incident-panel";
 import { OperationJournal, type TeamTone } from "./operation-journal";
 
 const phases: Record<GameOperationWorkspace["phase"], string> = {
   unavailable: "Маршрут недоступен", waiting: "Ожидает старта", active: "Игра активна",
   paused: "На паузе", expired: "Время вышло", stopped: "Игра завершена",
 };
-const audiences = { all: "Всем", team: "Команде", stage: "По этапу" } as const;
+const audiences = { all: "Объявление", team: "Команде", stage: "По этапу" } as const;
 type Audience = keyof typeof audiences;
 
 function duration(seconds: number, hours = false) {
@@ -26,18 +27,33 @@ function duration(seconds: number, hours = false) {
     : `${minutes}:${remainder}`;
 }
 
+function OperationTimer({ seconds, active }: { seconds: number | null; active: boolean }) {
+  const [remaining, setRemaining] = useState(seconds);
+  useEffect(() => {
+    const deadline = seconds === null ? null : Date.now() + seconds * 1000;
+    const update = () => setRemaining(active && deadline !== null ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : seconds);
+    const frame = requestAnimationFrame(update);
+    const interval = active && deadline !== null ? window.setInterval(update, 1000) : undefined;
+    return () => { cancelAnimationFrame(frame); window.clearInterval(interval); };
+  }, [seconds, active]);
+  return <time role="timer">{remaining === null ? "—:—:—" : duration(remaining, true)}</time>;
+}
+
 function currentStep(team: OperatorTeam, workspace: GameOperationWorkspace) {
   return workspace.stageCount > team.completed && !team.finished && workspace.phase !== "waiting"
     && workspace.phase !== "unavailable" ? team.completed + 1 : undefined;
 }
 
-function TeamRow({ team, identity, workspace }: { team: OperatorTeam; identity: TeamTone; workspace: GameOperationWorkspace }) {
+function TeamRow({ team, identity, workspace, selected }: {
+  team: OperatorTeam; identity: TeamTone; workspace: GameOperationWorkspace; selected: boolean;
+}) {
   const current = currentStep(team, workspace);
   const active = workspace.phase === "active" && current !== undefined;
   const delayed = active && team.stageSeconds >= 20 * 60;
-  const label = team.finished ? "Финиш" : delayed ? "Долго на этапе" : active ? "Сбор кодов" : phases[workspace.phase];
+  const label = team.disqualified ? "Дисквалифицирована" : team.finished ? "Финиш"
+    : delayed ? "Долго на этапе" : active ? (team.pointLocked ? "Решает загадку" : "Сбор кодов") : phases[workspace.phase];
   return <li>
-    <Link href={`?view=team&team=${team.id}`} className="ops-team" data-team-tone={identity.tone}>
+    <Link href={`?view=team&team=${team.id}`} className="ops-team" aria-current={selected ? "true" : undefined} data-delay={delayed}>
       <span className="ops-team-number">{identity.number}</span>
       <div className="ops-team-progress">
         <div className="ops-team-heading">
@@ -46,11 +62,17 @@ function TeamRow({ team, identity, workspace }: { team: OperatorTeam; identity: 
         </div>
         <StageSegments completed={team.completed} current={current} total={workspace.stageCount}
           label={`Пройденные этапы команды «${team.name}»`} />
-        <span className="ops-team-status" data-status={delayed ? "delayed" : active || team.finished ? "live" : "neutral"}>
-          {label}{active && <span> · {duration(team.stageSeconds)}</span>}
+        <span className="ops-team-status" data-status={team.disqualified || delayed ? "delayed" : active || team.finished ? "live" : "neutral"}>
+          {label}{active && !team.pointLocked && !team.disqualified && <span> · {team.stageFinds}/{team.stageRequired}</span>}
         </span>
       </div>
-      <Icon name="forward" />
+      {workspace.stageCount > 0 && workspace.stageCount <= 12 && <span className="ops-table-cells" aria-hidden="true">
+        {Array.from({ length: workspace.stageCount }, (_, index) => <span key={index}
+          data-step={index < team.completed ? "done" : index + 1 === current ? "current" : "waiting"}>
+          {index < team.completed ? <Icon name="check" /> : index + 1 === current ? current : "·"}
+        </span>)}
+      </span>}
+      <span className="ops-stage-time">{active && !team.disqualified ? duration(team.stageSeconds) : "—"}</span><Icon name="forward" />
     </Link>
   </li>;
 }
@@ -65,9 +87,10 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
     <div className="ops-detail-banner">
       <div>
         <h2 id="ops-team-title">{team.name}</h2>
-        <span className="ops-team-number" data-team-tone={identity.tone}>{identity.number}</span>
+        <span className="ops-team-number">Экипаж {identity.number}</span>
       </div>
       <p>{team.completed} / {workspace.stageCount} этапов пройдено</p>
+      {team.disqualified && <p className="form-note error">Дисквалифицирована · {team.disqualificationReason}</p>}
       <StageSegments completed={team.completed} current={current} total={workspace.stageCount} label="Пройденные этапы" />
     </div>
     {current !== undefined && <div className="ops-current-stage">
@@ -80,35 +103,46 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
         <dd>{current !== undefined ? `${team.stageFinds} из ${team.stageRequired}` : team.finds}</dd></div>
       <div><dt><Icon name="close" />Неверных кодов</dt><dd>{team.errors}</dd></div>
       <div><dt><Icon name="light" />Использовано подсказок</dt><dd>{team.hints}</dd></div>
+      {Boolean(team.timeAdjustment) && <div><dt><Icon name="clock" />Поправка времени</dt>
+        <dd>{(team.timeAdjustment ?? 0) > 0 ? "+" : "−"}{duration(Math.abs(team.timeAdjustment ?? 0))}</dd></div>}
       <div><dt><Icon name="activity" />Последняя активность</dt>
         <dd>{team.lastActivity ? <time dateTime={team.lastActivity}>{time.format(new Date(team.lastActivity))}</time> : "—"}</dd></div>
     </dl>
-    <section className="ops-roster" aria-label="Стартовый состав">
-      <h3>Состав команды <span>{team.players}</span></h3>
+    <details className="ops-roster">
+      <summary>Состав <span>{team.players}</span></summary>
       <ul>{team.roster.map(player => <li key={player.id}>
         <span className="ops-roster-avatar" aria-hidden="true">{player.nickname?.slice(0, 2).toUpperCase() ?? "?"}</span>
         <span>{player.nickname ? playerHandle(player.nickname) : "Игрок"}</span>
         {player.guest && <small>Гость</small>}
       </li>)}</ul>
-    </section>
+    </details>
     {canMessage && <div className="ops-detail-actions">
-      <Link className="button primary" href={`?view=send&mode=team&recipient=${team.id}`}><Icon name="message" />Сообщение команде</Link>
-      <Link className="button secondary" href={`?view=send&mode=team&recipient=${team.id}&hint=1`}><Icon name="light" />Выдать подсказку</Link>
+      <Link className="button primary" href={`?view=send&mode=team&recipient=${team.id}`}><Icon name="message" />Сообщение</Link>
+      <Link className="button secondary" href={`?view=send&mode=team&recipient=${team.id}&hint=1`}><Icon name="light" />Подсказка</Link>
     </div>}
+    {workspace.phase !== "waiting" && !workspace.resultsConfirmed &&
+      <Link className="button secondary ops-incident-link" href={`?view=incident&team=${team.id}`}><Icon name="activity" />Действия с командой</Link>}
   </section>;
 }
 
-function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
+function MessageComposer({ game, workspace, initial, initialRecipient, hint, canSendTelegram, telegramDelivery }: {
   game: string; workspace: GameOperationWorkspace; initial: Audience; initialRecipient: string; hint: boolean;
+  canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[];
 }) {
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState<Audience>(initial);
   const [recipient, setRecipient] = useState(initialRecipient);
   const [sendAsHint, setSendAsHint] = useState(hint);
+  const request = useRef<string | null>(null);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
     try {
+      request.current ??= crypto.randomUUID();
+      form.set("request-id", request.current);
       const result = await operateGame(game, previous, form);
-      if (result.sent) setMessage("");
+      if (result.sent) {
+        request.current = null;
+        setMessage("");
+      }
       return result;
     } catch {
       return { error: "Нет подтверждения отправки. Текст сохранён. Когда связь вернётся, проверьте журнал перед повтором." };
@@ -119,17 +153,20 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
   const options = audience === "stage" ? stages : teams;
   const canSend = workspace.phase === "active" || workspace.phase === "paused";
   const target = options.find(option => option.value === recipient);
+  const recipients = workspace.teams.filter(team => audience === "all" ||
+    (audience === "team" ? team.id === recipient : team.stagePosition === Number(recipient)))
+    .reduce((sum, team) => sum + team.players, 0);
   const isHint = audience === "stage" || sendAsHint;
   return <section className="ops-compose" aria-labelledby="ops-compose-title">
     <h2 id="ops-compose-title">{isHint ? "Подсказка участникам" : "Сообщение участникам"}</h2>
     {!canSend ? <p className="ops-empty">Сообщения доступны после старта игры.</p> :
-      <form className="ops-message" action={submit} aria-busy={pending}>
+      <form className="ops-message" action={submit} aria-busy={pending} onChange={() => { request.current = null; }}>
         <input type="hidden" name="version" value={workspace.version} />
         <input type="hidden" name="audience" value={audience} />
         <input type="hidden" name="kind" value={isHint ? "hint" : "message"} />
         <div className="ops-pills" aria-label="Кому отправить">
           {(Object.keys(audiences) as Audience[]).map(option => <button key={option} type="button" disabled={pending}
-            aria-pressed={option === audience} onClick={() => { setAudience(option); setRecipient(""); }}>
+            aria-pressed={option === audience} onClick={() => { request.current = null; setAudience(option); setRecipient(""); }}>
             {audiences[option]}
           </button>)}
         </div>
@@ -139,7 +176,7 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
           Отправить как подсказку
         </label>}
         <label className="ops-message-field">
-          <span className="visually-hidden">Текст сообщения</span>
+          <span>Текст сообщения</span>
           <textarea name="message" rows={5} maxLength={500} required readOnly={pending}
             placeholder={isHint ? "Текст подсказки" : "Текст сообщения"} value={message} onChange={event => setMessage(event.target.value)} />
           <span aria-hidden="true">{message.length} / 500</span>
@@ -156,21 +193,37 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
             </div>}
         </div>
         {message.trim() && <div className="ops-message-preview">
-          <span>Предпросмотр в комнате{target ? ` · ${target.label}` : ""}</span>
-          <div><Image src="/brand/monogram.webp" width={34} height={19} alt="" unoptimized />
+          <h3>Предпросмотр</h3>
+          <div><Image src="/images/shum.webp" width={36} height={36} alt="" />
             <p><strong>{isHint ? "Подсказка организатора" : "Сообщение организатора"}</strong>{message.trim()}</p></div>
         </div>}
+        {canSendTelegram && <label className="ops-message-kind">
+          <input type="checkbox" name="telegram" defaultChecked disabled={pending} />
+          Дублировать через ШУМа
+        </label>}
         {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
         {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
+        <p className="ops-recipient-count">Игроков: {recipients}</p>
         <button type="submit" className="button primary" name="action" value="announce"
           disabled={pending || !message.trim() || (audience !== "all" && !target)}>
           <Icon name={isHint ? "light" : "message"} />{pending ? "Отправляем…" : "Отправить"}
         </button>
       </form>}
+    {telegramDelivery.length > 0 && <section className="ops-telegram-delivery" aria-label="Доставка через ШУМа">
+      <h3>Доставка через ШУМа</h3>
+      <ul>{telegramDelivery.map(item => <li key={item.version}>
+        <p>{item.message}</p>
+        <small>{[
+          item.sent > 0 && `Доставлено ${item.sent}`, item.pending > 0 && `В очереди ${item.pending}`,
+          item.unavailable > 0 && `ШУМ недоступен у ${item.unavailable}`, item.failed > 0 && `Не доставлено ${item.failed}`,
+          item.uncertain > 0 && `Нет подтверждения у ${item.uncertain}`,
+        ].filter(Boolean).join(" · ")}</small>
+      </li>)}</ul>
+    </section>}
   </section>;
 }
 
-function GameControl({ game, workspace }: { game: string; workspace: GameOperationWorkspace }) {
+function GameControl({ game, workspace, connected }: { game: string; workspace: GameOperationWorkspace; connected: boolean }) {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
     try {
@@ -188,19 +241,18 @@ function GameControl({ game, workspace }: { game: string; workspace: GameOperati
   const label = control === "pause" ? "Пауза" : control === "resume" ? "Продолжить" : "Старт";
   return <aside className="ops-sidebar" aria-label="Управление игрой">
     <header className="ops-summary">
-      <Image src="/images/announcement-night.webp" width={72} height={72} alt="" />
-      <div><h2>{workspace.title}</h2><p data-phase={phase}>{phases[phase]}</p><span>{workspace.city}</span></div>
+      <div><h1>{workspace.title}</h1><span>{workspace.city} · Этапов: {stageCount}</span></div>
     </header>
     <form className="ops-control-form" action={submit} aria-busy={pending}>
       <input type="hidden" name="version" value={version} />
       <div className="ops-clock">
         <div>
-          <time role="timer">{remainingSeconds === null ? "—:—:—" : duration(remainingSeconds, true)}</time>
           <span>{phase === "waiting" ? "Длительность игры" : phase === "paused" ? "Таймер на паузе" : "До завершения игры"}</span>
+          <OperationTimer seconds={remainingSeconds} active={phase === "active"} />
         </div>
-        {(inGame || phase === "waiting") && <button className="button primary" name="action" value={control}
+        {(inGame || phase === "waiting") && <button className={inGame ? "button secondary" : "button primary"} name="action" value={control}
           aria-label={label} title={label} disabled={pending || (!inGame && !canStart)}>
-          <Icon name={control === "pause" ? "pause" : "play"} />
+          <Icon name={control === "pause" ? "pause" : "play"} />{label}
         </button>}
       </div>
       {inGame && <button className="ops-finish-toggle" type="button" disabled={pending} onClick={() => setConfirmFinish(!confirmFinish)}
@@ -215,6 +267,7 @@ function GameControl({ game, workspace }: { game: string; workspace: GameOperati
         </div>
       </div>}
     </form>
+    <p className="ops-state" data-phase={phase}>{phases[phase]} <span role="status" data-connected={connected}>{connected ? "Связь" : "Нет связи"}</span></p>
     {phase === "waiting" && !canStart && <p className="form-note">{registrationOpen ? "Старт доступен после закрытия заявок."
       : teams.length === 0 ? "Для старта нужен утверждённый экипаж." : "Для старта добавьте этапы маршрута."}</p>}
     {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
@@ -227,21 +280,39 @@ function GameControl({ game, workspace }: { game: string; workspace: GameOperati
   </aside>;
 }
 
-export function OperationConsole({ game, workspace }: { game: string; workspace: GameOperationWorkspace }) {
+export function OperationConsole({ game, workspace, canSendTelegram, telegramDelivery }: {
+  game: string; workspace: GameOperationWorkspace; canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[];
+}) {
   const router = useRouter();
   const query = useSearchParams();
   const { phase, teams, timeZone } = workspace;
+  const [filter, setFilter] = useState("");
+  const [connected, setConnected] = useState(true);
   const selected = teams.find(team => team.id === query.get("team"));
   const view = query.get("view");
   const detail = view === "team" && selected;
+  const incident = view === "incident" && (!query.has("team") || selected);
   const mode = query.get("mode");
   const audience = mode === "team" || mode === "stage" ? mode : "all";
   const recipient = query.get("recipient") ?? "";
+  const visible = teams.filter(team => team.name.toLocaleLowerCase("ru").includes(filter.trim().toLocaleLowerCase("ru")));
+  const focused = detail || visible[0];
   const tones = new Map(teams.map(team => team.id).sort().map((id, index) =>
     [id, { number: String(index + 1).padStart(2, "0"), tone: index % 12 }]));
 
   useEffect(() => {
-    if (phase === "stopped" || phase === "expired") return;
+    function connection() { setConnected(navigator.onLine); }
+    connection();
+    window.addEventListener("offline", connection);
+    window.addEventListener("online", connection);
+    return () => {
+      window.removeEventListener("offline", connection);
+      window.removeEventListener("online", connection);
+    };
+  }, []);
+
+  useEffect(() => {
+    if ((phase === "stopped" || phase === "expired") && !telegramDelivery.some(item => item.pending > 0)) return;
     const update = () => { if (!document.hidden) router.refresh(); };
     const interval = window.setInterval(update, 5000);
     document.addEventListener("visibilitychange", update);
@@ -249,10 +320,10 @@ export function OperationConsole({ game, workspace }: { game: string; workspace:
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [router, phase]);
+  }, [router, phase, telegramDelivery]);
 
-  return <div className="ops-console" data-section={view === "journal" || view === "send" || detail ? "detail" : "overview"}>
-    <GameControl game={game} workspace={workspace} />
+  return <div className="ops-console" data-view={incident ? "incident" : detail ? "team" : view || "list"}>
+    <GameControl game={game} workspace={workspace} connected={connected} />
     <div className="ops-workspace">
       <nav className="ops-tabs" aria-label="Разделы пульта">
         <Link href="?" aria-current={view !== "send" && view !== "journal" ? "page" : undefined}>Команды</Link>
@@ -261,12 +332,33 @@ export function OperationConsole({ game, workspace }: { game: string; workspace:
       </nav>
       {view === "journal" ? <OperationJournal game={game} timeZone={timeZone} teams={teams} tones={tones} />
         : view === "send" ? <MessageComposer key={`${audience}-${recipient}-${query.get("hint")}`} game={game}
-          workspace={workspace} initial={audience} initialRecipient={recipient} hint={query.get("hint") === "1"} />
-        : detail ? <TeamDetail team={detail} identity={tones.get(detail.id)!} workspace={workspace}
-          canMessage={phase === "active" || phase === "paused"} />
-        : teams.length ? <ul className="ops-team-list" aria-label="Команды игры">
-          {teams.map(team => <TeamRow key={team.id} team={team} identity={tones.get(team.id)!} workspace={workspace} />)}
-        </ul> : <p className="ops-empty">Утверждённых составов пока нет.</p>}
+          workspace={workspace} initial={audience} initialRecipient={recipient} hint={query.get("hint") === "1"}
+          canSendTelegram={canSendTelegram} telegramDelivery={telegramDelivery} />
+        : incident ? <IncidentPanel key={selected?.id ?? "route"} game={game} workspace={workspace} team={selected} />
+        : <div className="ops-monitor" data-dense={workspace.stageCount < 1 || workspace.stageCount > 12}
+            style={{ "--ops-stages": Math.max(1, workspace.stageCount) } as React.CSSProperties}>
+          <section className="ops-monitor-list">
+            <header><h2>Экипажи</h2><label><span className="visually-hidden">Найти экипаж</span>
+              <input type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Найти экипаж" /></label></header>
+            {visible.length > 0 ? <>
+              {workspace.stageCount > 0 && workspace.stageCount <= 12 && <div className="ops-table-header" aria-hidden="true">
+                <span>Экипаж</span><span>{workspace.stages.map(stage => <span key={stage.position}>{String(stage.position).padStart(2, "0")}</span>)}</span>
+                <span>На этапе</span>
+              </div>}
+              <ul className="ops-team-list" aria-label="Команды игры">
+                {visible.map(team => <TeamRow key={team.id} team={team} identity={tones.get(team.id)!}
+                  workspace={workspace} selected={focused?.id === team.id} />)}
+              </ul>
+            </> : <p className="ops-empty">{filter ? "Экипажи не найдены." : "Утверждённых составов пока нет."}</p>}
+            <div className="ops-monitor-actions">
+              {(phase === "active" || phase === "paused") && !workspace.resultsConfirmed &&
+                <Link className="button secondary ops-incident-link" href="?view=incident"><Icon name="activity" />Действия с маршрутом</Link>}
+              <Link className="button secondary" href={`/operations/${game}/results`}><Icon name="rating" />Итоги</Link>
+            </div>
+          </section>
+          {focused && <div className="ops-team-preview"><TeamDetail team={focused} identity={tones.get(focused.id)!}
+            workspace={workspace} canMessage={phase === "active" || phase === "paused"} /></div>}
+        </div>}
     </div>
   </div>;
 }

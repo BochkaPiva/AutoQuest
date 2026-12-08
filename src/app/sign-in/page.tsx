@@ -34,7 +34,7 @@ export default async function SignIn({ searchParams }: {
   const landing = destination === "/games" ? "/" : `/?${new URLSearchParams({ next: destination })}`;
   return (
     <EntryLayout screen={showEmail ? "email" : "method"}>
-        {!showEmail && <Image className="entry-streak" src="/images/welcome-entry-streak.webp" alt="" width={164} height={111} />}
+        {!showEmail && <Image className="entry-streak" src="/images/welcome-entry-streak.webp" alt="" width={164} height={111} loading="eager" />}
         <div className="entry-top">
           <EntryBack href={showEmail ? signInUrl(destination) : landing} label={showEmail ? "К выбору входа" : "На главную"} />
         </div>
@@ -48,7 +48,7 @@ export default async function SignIn({ searchParams }: {
                 <input type="hidden" name="next" value={destination} /><TelegramSubmit />
               </form>}
               {emailEnabled ? <Link className="entry-action entry-secondary" href={emailSignInUrl(destination)}>
-                <Mail aria-hidden="true" /><span>По e-mail</span><ArrowRight aria-hidden="true" />
+                <Mail aria-hidden="true" /><span>{telegramEnabled ? "Войти по почте" : "По e-mail"}</span><ArrowRight aria-hidden="true" />
               </Link> : <p className="entry-error" role="status">Вход пока недоступен.</p>}
               {status && <p className="entry-error" role="alert">
                 {status === "cancelled" ? "Вход через Telegram отменён."

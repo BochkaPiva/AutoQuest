@@ -1,4 +1,10 @@
 export type ResultStanding = { teamId: string; name: string; place: number; elapsedSeconds: number };
+export type ResultContribution = {
+  teamId: string; team: string; startedAt: string; timeZone: string;
+  members: { id: string; nickname: string | null; codes: number; bonuses: number }[];
+  riddles: { stage: number; title: string | null; nickname: string | null }[];
+  decisions: { kind: string; stage: number | null; reason: string | null }[];
+};
 export type GameResults = {
   state: "waiting" | "running" | "pending" | "confirmed";
   canOperate: boolean;
@@ -7,6 +13,7 @@ export type GameResults = {
   title: string;
   ranked: boolean;
   standings: ResultStanding[];
+  disqualified?: { name: string; reason: string | null }[];
 };
 
 export type SeasonRanking = {

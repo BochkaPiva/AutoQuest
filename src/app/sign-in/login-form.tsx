@@ -11,7 +11,8 @@ export type LoginState = { step: "email" | "otp"; email: string; resendAt?: numb
 export function TelegramSubmit() {
   const { pending } = useFormStatus();
   return <button type="submit" className="entry-action entry-secondary entry-telegram" disabled={pending}>
-    <Send aria-hidden="true" /><span>{pending ? "Открываем Telegram…" : "Через Telegram"}</span><ArrowRight aria-hidden="true" />
+    <span className="entry-provider-icon"><Send aria-hidden="true" /></span>
+    <span>{pending ? "Открываем Telegram…" : "Войти через Telegram"}</span><ArrowRight aria-hidden="true" />
   </button>;
 }
 

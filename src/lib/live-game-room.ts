@@ -19,7 +19,11 @@ export type LiveStage = {
 export type LiveRoom = {
   title: string;
   teamName: string;
-  phase: "waiting" | "active" | "paused" | "stopped" | "finished" | "expired";
+  phase: "waiting" | "active" | "paused" | "stopped" | "finished" | "expired" | "disqualified";
+  runPhase?: "waiting" | "active" | "paused" | "stopped" | "expired";
+  disqualificationReason?: string;
+  timeAdjustment?: number;
+  incident?: { kind: "incident_unlock" | "incident_skip" | "incident_reinstate"; stage: number | null; reason: string } | null;
   revision: number;
   serverNow: number;
   startsAt: string;
@@ -36,6 +40,6 @@ export type LiveRoom = {
 };
 
 export type CodeVerdict = "accepted" | "bonus" | "duplicate" | "stage_changed" | "ended"
-  | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused" | "riddle_required";
+  | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused" | "riddle_required" | "disqualified";
 
 export type RoomSubmissionReply = { result: CodeVerdict | "point_opened" | "riddle_solved"; room: LiveRoom | null };

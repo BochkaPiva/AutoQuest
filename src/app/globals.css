@@ -326,3 +326,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
 }
 
 .email-options { display: flex; flex-wrap: wrap; column-gap: 16px; }
+
+@media (prefers-reduced-motion:no-preference) {
+  :is(.work-shell,.live-room,.results-frame,.lineup-screen,.crew-workspace,.announcement) :is(.button,.icon-button) {
+    transition:background-color var(--duration-fast),border-color var(--duration-fast),color var(--duration-fast),transform var(--duration-fast) var(--ease-standard);
+  }
+  :is(.work-shell,.live-room,.results-frame,.lineup-screen,.crew-workspace,.announcement) :is(.button,.icon-button):active:not(:disabled) { transform:scale(.985); }
+  :is(.ops-incident-review,.room-map-dialog,.roster-guest-dialog,.city-dialog,.security-dialog)[open] { animation:surface-appear var(--duration-normal) var(--ease-standard) both; }
+  .live-room .mascot-message { animation:surface-appear var(--duration-normal) var(--ease-standard) both; }
+  @keyframes surface-appear { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+}

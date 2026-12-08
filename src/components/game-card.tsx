@@ -14,13 +14,15 @@ const statusNames: Record<GameStatus, string> = {
   demo: "Демо",
 };
 
-export function GameCard({ title, status, image, href, date, time, teams, taskCount, action = "Подробнее" }: {
+export function GameCard({ title, status, image, href, date, time, location, teams, taskCount, action = "Подробнее", summary }: {
   title: string;
-  status: GameStatus;
+  status?: GameStatus;
   image?: string;
-  href: string;
+  href?: string;
+  summary?: string;
   date?: string;
   time?: string;
+  location?: string;
   teams?: { registered: number; capacity: number };
   taskCount?: number;
   action?: string;
@@ -28,15 +30,18 @@ export function GameCard({ title, status, image, href, date, time, teams, taskCo
   return <article className="game-card" data-status={status} aria-label={title}>
     {image && <Image src={image} alt="" fill sizes="(max-width: 700px) 100vw, 580px" />}
     <div className="game-card-content">
-      <div className="game-card-labels"><span className="game-type">Автоквест</span><span className="game-status">{statusNames[status]}</span></div>
+      <div className="game-card-labels"><span className="game-type">Автоквест</span>{status && <span className="game-status">{statusNames[status]}</span>}</div>
       <h2>{title}</h2>
-      {(date || time || teams || taskCount !== undefined) && <ul className="game-card-meta">
+      {(date || time || location || teams || taskCount !== undefined) && <ul className="game-card-meta">
+        {location && <li><Icon name="pin" />{location}</li>}
         {date && <li><Icon name="calendar" />{date}</li>}
         {time && <li><Icon name="clock" />{time}</li>}
         {teams && <li><Icon name="team" />Команды: {teams.registered} / {teams.capacity}</li>}
         {taskCount !== undefined && <li><Icon name="flag" />Заданий: {taskCount}</li>}
       </ul>}
-      <Link href={href} className="button primary">{action}<Icon name="arrow" /></Link>
+      {summary && <p>{summary}</p>}
+      {href ? <Link href={href} className="button primary">{action}<Icon name="arrow" /></Link>
+        : <span className="button primary">{action}<Icon name="arrow" /></span>}
     </div>
   </article>;
 }
