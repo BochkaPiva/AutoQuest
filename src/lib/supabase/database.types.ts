@@ -77,6 +77,12 @@ export type Database = {
 "finish_telegram_notice_job":
 { Args: { "job": number,"lease": string,"outcome": string,"retry_delay"?: number }; Returns: boolean
                            },
+"finish_telegram_onboarding":
+{ Args: { "p_city"?: string,"p_club": boolean,"p_player": string }; Returns: undefined
+                           },
+"finish_telegram_start":
+{ Args: { "p_chat": number,"p_intro": boolean,"p_update": number }; Returns: undefined
+                           },
 "game_announcement_details":
 { Args: { "game": string }; Returns: Json
                            },
@@ -178,6 +184,12 @@ export type Database = {
                            },
 "reserve_telegram_city_welcome":
 { Args: { "p_cities": (string)[],"p_player": string }; Returns: Json
+                           },
+"reserve_telegram_onboarding":
+{ Args: { "p_cities": (string)[],"p_player": string }; Returns: Json
+                           },
+"reserve_telegram_start":
+{ Args: { "p_chat": number,"p_date": string,"p_update": number }; Returns: Json
                            },
 "resolve_game_incident":
 { Args: { "action": string,"code"?: string,"game": string,"player"?: string,"reason"?: string,"request_id": string,"seconds"?: number,"stage"?: number,"team"?: string,"version": number }; Returns: string

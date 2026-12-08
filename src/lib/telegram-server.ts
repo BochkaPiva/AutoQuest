@@ -85,20 +85,20 @@ export async function sendShum(chat: string, text: string, link: ShumLink): Prom
   return botResult(await deliverShum(chat, text, link));
 }
 
-export async function sendShumWelcome(chat: string, text: string): Promise<BotResult> {
-  const link = { title: "Открыть MADZONE", path: "/" };
+export async function deliverShumIntroduction(chat: string, text: string, link: ShumLink): Promise<BotDelivery> {
   const image = await readFile(join(process.cwd(), "public/images/shum-telegram-welcome.jpg")).catch(() => null);
-  if (!image) return sendShum(chat, text, link);
+  if (!image) return deliverShum(chat, text, link);
   const photo = new Blob([new Uint8Array(image)], { type: "image/jpeg" });
   const delivery = await deliverShum(chat, text, link, photo);
-  return delivery.status === "failed" ? sendShum(chat, text, link) : botResult(delivery);
+  return delivery.status === "failed" ? deliverShum(chat, text, link) : delivery;
 }
 
 export async function tryTelegramWelcome(playerId: string) {
   if (!telegramBotReady() || process.env.TELEGRAM_LOGIN_BOT_ACCESS !== "true") return;
   const attempt = await telegramBotEvent({ p_action: "oidc_reserve", p_player: playerId });
   if (!attempt?.chat) return;
-  if (await sendShumWelcome(attempt.chat, "ШУМ на связи. Когда понадобится, позову тебя сюда. До встречи на маршруте.") === "sent") {
+  if (await sendShum(attempt.chat, "ШУМ на связи. Когда понадобится, позову тебя сюда.",
+    { title: "Открыть MADZONE", path: "/" }) === "sent") {
     await telegramBotEvent({ p_action: "oidc_delivered", p_player: playerId, p_chat: attempt.chat });
   }
 }

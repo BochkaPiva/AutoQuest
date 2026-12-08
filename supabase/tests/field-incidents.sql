@@ -70,6 +70,8 @@ set local role service_role;
 do $$
 declare claimed record;
 begin
+  assert public.reserve_telegram_start(150001, 1, now())->>'game' = 'd1150000-0000-4000-8000-000000000020';
+  assert public.reserve_telegram_start(150002, 2, now())->>'state' = 'new';
   select * into strict claimed from public.claim_telegram_notice_jobs();
   assert claimed.chat = '150001' and claimed.message = 'Подсказка Северу';
   assert not exists (select 1 from public.claim_telegram_notice_jobs());

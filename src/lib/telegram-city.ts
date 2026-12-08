@@ -28,17 +28,22 @@ export async function tryTelegramCityWelcome(playerId: string) {
   if (!telegramBotReady()) return;
   const admin = adminSupabase();
   const invites = cityInvites();
-  if (!admin || !invites.size) return;
-  const { data } = await admin.rpc("reserve_telegram_city_welcome", { p_player: playerId, p_cities: [...invites.keys()] });
+  if (!admin) return;
+  const { data } = await admin.rpc("reserve_telegram_onboarding", { p_player: playerId, p_cities: [...invites.keys()] });
   const target = jsonObject(data);
-  if (typeof target?.chat !== "string" || typeof target.city !== "string" || typeof target.name !== "string") return;
-  const link = invites.get(target.city);
-  if (!link) return;
-  const delivery = await deliverShum(target.chat,
-    `Профиль готов. Твой город — ${target.name}. В беседе можно найти экипаж и обсудить ближайшие игры. До встречи на маршруте!`,
-    { title: "Открыть беседу города", path: link });
+  if (typeof target?.chat !== "string" || typeof target.city !== "string"
+    || typeof target.name !== "string" || typeof target.nickname !== "string") return;
+  const club = target.club === true;
+  const link = target.invite === true ? invites.get(target.city) : undefined;
+  const greeting = club ? `@${target.nickname}, добро пожаловать в MADZONE. Твой город — ${target.name}.`
+    : `@${target.nickname}, на связи ${target.name}.`;
+  const delivery = link
+    ? await deliverShum(target.chat, `${greeting} В беседе собирают экипажи и обсуждают ближайшие игры. Увидимся на маршруте.`,
+      { title: "В беседу города", path: link })
+    : await deliverShum(target.chat, `${greeting} Местная беседа ещё готовится. А пока — к афише.`,
+      { title: "К афише", path: "/games" });
   if (delivery.status === "sent" || delivery.status === "uncertain") {
     // Telegram may have accepted a message before the connection dropped.
-    await admin.rpc("finish_telegram_city_welcome", { p_player: playerId, p_city: target.city });
+    await admin.rpc("finish_telegram_onboarding", { p_player: playerId, p_club: club, ...(link ? { p_city: target.city } : {}) });
   }
 }
