@@ -45,7 +45,3 @@ export function GameCard({ title, status, image, href, date, time, location, tea
     </div>
   </article>;
 }
-
-export function GameCardSkeleton() {
-  return <div className="game-card-skeleton" role="status">Загружаем игры…</div>;
-}

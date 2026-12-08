@@ -152,6 +152,9 @@ export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setB
       {!readOnly && !asset && <button type="button" className="builder-text" disabled={active}
         onClick={() => input.current?.click()}><Plus size={16} aria-hidden="true" />Добавить</button>}
     </div>
+    {!readOnly && !asset && !active && !error && <p className="builder-muted">
+      JPEG, PNG, WebP, AVIF до 10 МиБ · MP3, M4A до 25 МиБ · MP4, WebM до 45 МиБ
+    </p>}
     {!readOnly && (
       <input ref={input} type="file" hidden accept={gameMediaAccept}
         aria-label={label} onChange={(event) => {

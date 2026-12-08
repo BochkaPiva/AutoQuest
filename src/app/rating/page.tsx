@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowRight, BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { DemoRunSummary } from "@/components/demo-run-summary";
-import { Icon } from "@/components/icons";
 import { previousSeason, type SeasonRanking } from "@/lib/game-results";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import styles from "./rating.module.css";
@@ -31,9 +31,11 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
         <h2 id="rating-title">Командный зачёт</h2>
         {ranking && <>
           <div className={styles.season}>
-            <Link href={ratingUrl(city, previousSeason(ranking.startsOn))} aria-label="Предыдущий сезон"><Icon name="back" /></Link>
+            <Link href={ratingUrl(city, previousSeason(ranking.startsOn))} aria-label="Предыдущий сезон"><ChevronLeft aria-hidden="true" /></Link>
             <p>{ranking.seasonLabel}</p>
-            {ranking.endsOn <= currentDay && <Link href={ratingUrl(city, ranking.endsOn)} aria-label="Следующий сезон"><Icon name="arrow" /></Link>}
+            {ranking.endsOn <= currentDay
+              ? <Link href={ratingUrl(city, ranking.endsOn)} aria-label="Следующий сезон"><ChevronRight aria-hidden="true" /></Link>
+              : <span className={styles.inactiveSeason} aria-hidden="true"><ChevronRight /></span>}
           </div>
           <nav className={styles.cities} aria-label="Город рейтинга">
             <Link href={ratingUrl(null, requestedSeason)} aria-current={city === null ? "page" : undefined}>Общий</Link>
@@ -52,13 +54,18 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
               </tr>
             )) : <tr><td colSpan={3}>
               <div className={styles.empty}>
-                <Icon name="rating" />
-                <p>За этот сезон ещё нет утверждённых зачётных игр.</p>
-                <Link className="button secondary" href="/games">К афише<Icon name="arrow" /></Link>
+                <span className={styles.trophy}><Trophy aria-hidden="true" /></span>
+                <strong>За этот сезон ещё нет утверждённых зачётных игр.</strong>
+                <Link className="button secondary" href="/games">К афише<ArrowRight aria-hidden="true" /></Link>
               </div>
             </td></tr>}</tbody>
           </table>}
       </div>
+      {ranking?.standings.length === 0 && !error && <aside className={styles.guide} aria-labelledby="rating-guide">
+        <h2 id="rating-guide">Как попасть в зачёт</h2>
+        <p><CalendarDays aria-hidden="true" />Запишитесь на зачётную игру в афише.</p>
+        <p><BadgeCheck aria-hidden="true" />Сыграйте и дождитесь утверждения результатов.</p>
+      </aside>}
     </section>
     <DemoRunSummary hideBeforeStart />
   </main>;

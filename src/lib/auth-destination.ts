@@ -3,6 +3,7 @@ import { isGameId } from "./game-registration";
 export function authDestination(value: unknown): string {
   if (value === "/games" || value === "/account" || value === "/team" || value === "/operations" || value === "/demo" || value === "/rating") return value;
   if (value === "/operations/builder" || value === "/operations/admin") return value;
+  if (value === "/how-to-play") return value;
   if (typeof value === "string" && /^\/operations\/admin\?city=[a-z0-9-]{1,63}(?:&view=(?:assign|history))?$/.test(value)) return value;
   if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
   const draft = typeof value === "string" ? /^\/operations\/builder\/([^/]+)$/.exec(value) : null;
@@ -15,6 +16,7 @@ export function authDestination(value: unknown): string {
 }
 
 export const authDestinationCookie = "madzone-return";
+export const securityEmailIntentCookie = "madzone-security-email";
 
 export function secondFactorUrl(destination: unknown): string {
   return `/account/security?${new URLSearchParams({ next: authDestination(destination) })}`;

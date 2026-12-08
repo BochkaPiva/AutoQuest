@@ -1,9 +1,9 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { EntryDocuments } from "@/components/entry-documents";
-import { authDestination, profileSetupUrl, signInUrl } from "@/lib/auth-destination";
-import { playerIsReady } from "@/lib/player-identity";
-import { playerSession } from "@/lib/supabase/profile-session";
+import { authDestination, signInUrl } from "@/lib/auth-destination";
+import { destinationAfterSignIn, playerSession } from "@/lib/supabase/profile-session";
 import { telegramBotUrl } from "@/lib/telegram";
 import { LandingQuestion } from "./landing-faq";
 import { LandingHero, LandingStory } from "./landing-motion";
@@ -34,9 +34,8 @@ function LandingLogo() {
 export default async function Home({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const [query, session] = await Promise.all([searchParams, playerSession()]);
   const next = authDestination(query.next);
-  const target = session
-    ? playerIsReady(session.profile) ? next : profileSetupUrl(next)
-    : signInUrl(next);
+  if (session) redirect(await destinationAfterSignIn(session.supabase, next));
+  const target = signInUrl(next);
 
   return (
     <main className="landing" id="main">
@@ -49,7 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
             <a href="#game">Как играть</a>
             <a href="#faq">Новичкам</a>
           </nav>
-          <a className="landing-login" href={target}>{session ? "Продолжить" : "Войти"}<ArrowRight aria-hidden="true" /></a>
+          <a className="landing-login" href={target}>Войти<ArrowRight aria-hidden="true" /></a>
         </div>
       </header>
       <LandingHero desktop={photo.wide} mobile={photo.portrait}>

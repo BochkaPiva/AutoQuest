@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
 import { isEntryPath } from "@/lib/auth-destination";
@@ -12,6 +12,11 @@ const items = [
   { href: "/account", icon: "profile", label: "Профиль" },
 ] as const;
 
+function PendingIndicator() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="bottom-nav-pending" aria-hidden="true" /> : null;
+}
+
 export function BottomNavigation() {
   const pathname = usePathname();
   if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)
@@ -21,9 +26,10 @@ export function BottomNavigation() {
   return <nav className="bottom-nav" aria-label="Разделы MADZONE">
     {items.map((item) => {
       const current = item.href === pathname || pathname.startsWith(item.href + "/")
+        || (item.href === "/games" && pathname === "/how-to-play")
         || (item.href === "/account" && (pathname === "/operations" || pathname.startsWith("/operations/")));
       return <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined} data-section={item.icon}>
-        <Icon name={item.icon} /><span>{item.label}</span>
+        <Icon name={item.icon} /><span>{item.label}</span><PendingIndicator />
       </Link>;
     })}
   </nav>;

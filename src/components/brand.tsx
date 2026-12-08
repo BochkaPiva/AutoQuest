@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export function Brand() {
   return (
-    <Link href="/" className="brand" aria-label="MADZONE, главная">
+    <Link href="/games" className="brand" aria-label="MADZONE, афиша игр">
       <Image src="/brand/lockup.webp" alt="" width={166} height={20} priority />
     </Link>
   );

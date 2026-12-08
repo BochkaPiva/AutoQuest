@@ -19,7 +19,7 @@ export default async function GamesPage() {
   return <main className="frame inner games-frame" id="main">
     <header className="section-heading">
       <h1>Игры</h1>
-      <Link href="/#game" className="section-guide">Как играть</Link>
+      <Link href="/how-to-play" className="section-guide">Как играть</Link>
     </header>
     {(reply.error || citiesReply.error) && <form className="games-load-error" action="/games">
       <p className="form-note error" role="alert">{reply.error ? "Не удалось загрузить афишу." : "Не удалось загрузить список городов."}</p>

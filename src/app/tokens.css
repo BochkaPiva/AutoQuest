@@ -21,6 +21,7 @@
   --color-info: light-dark(#1d5cae, #649bff);
   --font-interface: "Golos Text Variable", system-ui, sans-serif;
   --font-display: "Onest Variable", var(--font-interface);
+  --font-section: "Geologica Variable", var(--font-display);
   --font-timer: "Oxanium Variable", var(--font-interface);
   --space-1: 4px;
   --space-2: 8px;

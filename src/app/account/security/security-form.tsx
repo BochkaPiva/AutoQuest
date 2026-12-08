@@ -1,8 +1,26 @@
 "use client";
 
-import { Copy, QrCode, ShieldCheck } from "lucide-react";
+import { Copy, Mail, QrCode, ShieldCheck } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
-import { setupTotp, verifyTotp, type SecurityState } from "./actions";
+import { addSecurityEmail, setupTotp, verifyTotp, type SecurityState } from "./actions";
+
+export function SecurityEmailForm({ next }: { next: string }) {
+  const [state, submit, pending] = useActionState(addSecurityEmail.bind(null, next), {});
+  return <form className="security-form" action={submit} aria-busy={pending}>
+    <header className="security-intro"><ShieldCheck size={28} aria-hidden="true" />
+      <h1>Подтвердите почту</h1>
+      <p>Почта нужна для настройки аутентификатора в аккаунте Telegram.</p>
+    </header>
+    <label htmlFor="security-email">Электронная почта
+      <input id="security-email" className="field" name="email" type="email" autoComplete="email" required maxLength={254} />
+    </label>
+    {state.sent && <p className="form-note" role="status">Письмо отправлено. Откройте ссылку из письма в этом же браузере.</p>}
+    {state.error && <p className="form-note error" role="alert">{state.error}</p>}
+    <button className="button primary" disabled={pending}><Mail aria-hidden="true" />
+      {pending ? "Отправляем…" : state.sent ? "Отправить ещё раз" : "Отправить письмо"}
+    </button>
+  </form>;
+}
 
 export function SecurityForm({ factors, next }: { factors: { id: string; label: string }[]; next: string }) {
   const [state, submit, pending] = useActionState(async (previous: SecurityState, form: FormData) => {

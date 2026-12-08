@@ -90,7 +90,7 @@ function CrewEmpty({ workspace, canJoin }: { workspace: Workspace; canJoin: bool
   return (
     <>
       <div className="crew-empty-top">
-        <Link href="/" aria-label="MADZONE, главная"><Image src="/brand/monogram.webp" alt="" width={58} height={34} /></Link>
+        <Link href="/games" aria-label="MADZONE, афиша игр"><Image src="/brand/monogram.webp" alt="" width={58} height={34} /></Link>
         <span className="mobile-theme"><ThemeControl /></span>
       </div>
       <section className="crew-empty" aria-labelledby="crew-empty-title">

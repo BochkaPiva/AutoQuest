@@ -1,36 +1,51 @@
-.rating > :global(.section-heading) { margin-bottom: var(--space-4); }
-.board {
-  display: grid;
-  gap: var(--space-4);
-  border-top: 1px solid var(--line);
-  padding-block: var(--space-5);
+.rating > :global(.section-heading) { border-bottom: 1px solid var(--line); margin-bottom: 0; padding-bottom: 16px; }
+.rating > :global(.section-heading) h1 { font: 680 clamp(1.8rem, 6vw, 2.75rem)/1.12 var(--font-section); letter-spacing: -.045em; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; padding-block: 18px 24px; }
+.heading, .standings, .guide { min-width: 0; }
+.heading h2 { font: 640 clamp(1.26rem, 4vw, 1.65rem)/1.22 var(--font-section); letter-spacing: -.035em; }
+.season {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
+  min-height: 48px; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
-.heading h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); line-height: 1.25; }
-.heading p { color: var(--subtle); margin-top: 5px; font-size: .9rem; }
-.standings { border-bottom: 1px solid var(--line); }
+.season p { text-align: center; font-variant-numeric: tabular-nums; font-weight: 650; }
+.season a, .inactiveSeason { display: grid; place-items: center; min-height: 44px; border-radius: 10px; }
+.season a:hover { background: var(--color-surface-hover); color: var(--accent); }
+.inactiveSeason { opacity: .3; }
+.cities { display: flex; gap: 18px; margin-top: 7px; overflow-x: auto; scrollbar-width: thin; }
+.cities a { display: inline-flex; align-items: center; min-height: 44px; color: var(--subtle); border-bottom: 2px solid transparent; white-space: nowrap; }
+.cities a:focus-visible { outline-offset: -2px; }
+.cities a[aria-current="page"] { color: var(--ink); border-color: var(--accent); font-weight: 640; }
+.citySkeleton { align-items: center; min-height: 44px; }
+.season :global(.skeleton-bone) { justify-self: center; }
 .standings table { width: 100%; border-collapse: collapse; }
-.standings th { padding: 12px 10px; text-align: left; color: var(--subtle); font-size: .85rem; font-weight: 600; }
+.standings th { padding: 8px 7px 11px; text-align: left; color: var(--subtle); font-size: .79rem; font-weight: 600; }
 .standings th:first-child { width: 22%; }
 .standings th:last-child { width: 19%; text-align: right; }
 .standings td { border-top: 1px solid var(--line); padding: 0; }
-.season { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
-.season p { margin: 0; font-variant-numeric: tabular-nums; }
-.season a { display: grid; place-items: center; width: 44px; height: 44px; }
-.season a:hover { color: var(--accent); }
-.cities { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 10px; }
-.cities a { display: inline-flex; align-items: center; min-height: 44px; color: var(--subtle); border-bottom: 2px solid transparent; }
-.cities a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
-.standings .ranked :is(th,td) { border-top: 1px solid var(--line); padding: 14px 10px; font-size: 1rem; text-align: left; }
+.standings .ranked :is(th,td) { border-block: 1px solid var(--line); padding: 12px 7px; font-size: .94rem; text-align: left; }
 .standings .ranked th { color: var(--ink); overflow-wrap: anywhere; }
 .standings .ranked td { font-variant-numeric: tabular-nums; }
 .standings .ranked td:last-child { color: var(--accent); font-weight: 680; text-align: right; }
 .standings .ranked[data-leading="true"] { background: var(--surface); }
-.empty { display: grid; justify-items: start; gap: var(--space-3); padding: clamp(20px, 3vw, 42px) 10px; }
-.empty > svg { width: 28px; height: 28px; color: var(--accent); }
-.empty p { max-width: 39ch; color: var(--subtle); }
-.empty :global(.button) { margin-top: var(--space-1); }
+.empty { display: grid; justify-items: center; text-align: center; gap: 13px; padding: 22px 10px 6px; }
+.empty strong { max-width: 29ch; font: 650 clamp(1rem, 4vw, 1.32rem)/1.28 var(--font-display); }
+.trophy { display: grid; place-items: center; width: 100px; height: 55px; color: var(--accent); position: relative; isolation: isolate; }
+.trophy::before {
+  content: ""; position: absolute; inset: 3px -6px; z-index: -1;
+  background: var(--accent); opacity: .1; mask: url("/brand/monogram.webp") center / contain no-repeat;
+}
+.trophy svg { width: 39px; height: 39px; stroke-width: 1.6; }
+.empty :global(.button) { margin-top: 3px; }
+.empty :global(.button) svg { color: var(--accent); }
+.guide {
+  display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface);
+}
+.guide h2 { font: 650 1.11rem/1.26 var(--font-display); }
+.guide p { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; color: var(--subtle); font-size: .88rem; }
+.guide p svg { justify-self: center; }
 .rating > :global(.demo-run) { max-width: 500px; }
 @media (min-width: 851px) {
-  .board { grid-template-columns: minmax(0, .7fr) minmax(0, 1.7fr); gap: var(--space-10); }
-  .standings th { padding-top: 4px; padding-bottom: 16px; }
+  .board { grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr); column-gap: clamp(24px, 5vw, 68px); }
+  .heading, .standings { grid-column: 1; }
+  .guide { grid-column: 2; grid-row: 2; padding: 18px; }
 }

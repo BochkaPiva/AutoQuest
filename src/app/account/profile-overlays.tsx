@@ -1,15 +1,15 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Copy, Ellipsis, X } from "lucide-react";
+import { Check, CircleAlert, Copy, Ellipsis, X } from "lucide-react";
 
 export function CopyHandle({ handle }: { handle: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
   return <div className="profile-copy">
-    <button className="profile-icon" type="button" aria-label="Скопировать никнейм" onClick={async () => {
+    <button className="profile-icon" type="button" aria-label="Скопировать никнейм" title="Скопировать никнейм" data-status={status} onClick={async () => {
       try { await navigator.clipboard.writeText(handle); setStatus("copied"); }
       catch { setStatus("error"); }
-    }}>{status === "copied" ? <Check /> : <Copy />}</button>
+    }}>{status === "copied" ? <Check /> : status === "error" ? <CircleAlert /> : <Copy />}</button>
     <span role="status" className="visually-hidden">{status === "copied" ? "Никнейм скопирован" : status === "error" ? "Не удалось скопировать никнейм" : ""}</span>
   </div>;
 }
@@ -39,8 +39,4 @@ export function OpenProfileSheet({ label, labelHidden = false, trigger, triggerC
       </div>
     </dialog>
   </>;
-}
-
-export function ProfileStatsArrow() {
-  return <ChevronRight className="profile-stat-arrow" aria-hidden="true" />;
 }

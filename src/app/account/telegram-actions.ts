@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { authCookieOptions, siteOrigin } from "@/lib/config";
-import { authDestinationCookie } from "@/lib/auth-destination";
+import { authDestinationCookie, securityEmailIntentCookie } from "@/lib/auth-destination";
 import { pairingHash, telegramBotReady } from "@/lib/telegram-server";
 import { playerIsReady } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
@@ -53,6 +53,7 @@ export async function addTelegramLogin() {
   if (error || !data.url) redirect(failure);
   const jar = await cookies();
   jar.set(authDestinationCookie, "", { ...authCookieOptions, path: "/auth/callback", maxAge: 0 });
+  jar.set(securityEmailIntentCookie, "", { ...authCookieOptions, path: "/auth/callback", maxAge: 0 });
   jar.set(telegramLinkIntentCookie, session.userId, {
     ...authCookieOptions, path: "/auth/callback", maxAge: 600,
   });

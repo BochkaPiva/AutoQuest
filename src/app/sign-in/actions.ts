@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { isCanonicalAuthRequest, serverSupabase } from "@/lib/supabase/server";
 import { authCookieOptions, siteOrigin } from "@/lib/config";
-import { authDestination, authDestinationCookie, signInUrl } from "@/lib/auth-destination";
+import { authDestination, authDestinationCookie, securityEmailIntentCookie, signInUrl } from "@/lib/auth-destination";
 import { telegramLinkIntentCookie } from "@/lib/telegram-connection";
 import { clearEmailAttempt, readEmailAttempt, writeEmailAttempt } from "@/lib/supabase/email-attempt";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
+import { createTelegramLogin, telegramCallback, telegramLoginCookie, telegramOidcConfig } from "@/lib/telegram-login";
 import type { LoginState } from "./login-form";
 
 export async function emailLogin(previous: LoginState, form: FormData): Promise<LoginState> {
@@ -68,6 +69,13 @@ export async function telegramLogin(form: FormData) {
 
   const supabase = await serverSupabase();
   if (!supabase) redirect(failure);
+  const direct = telegramOidcConfig();
+  if (direct) {
+    const { url, cookie } = createTelegramLogin(direct.clientId, origin, next);
+    const jar = await cookies();
+    jar.set(telegramLoginCookie, cookie, { ...authCookieOptions, path: telegramCallback, maxAge: 600 });
+    redirect(url.href);
+  }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "custom:telegram",
     options: {
@@ -77,6 +85,7 @@ export async function telegramLogin(form: FormData) {
   });
   if (error || !data.url) redirect(failure);
   const jar = await cookies();
+  jar.set(securityEmailIntentCookie, "", { ...authCookieOptions, path: "/auth/callback", maxAge: 0 });
   jar.set(telegramLinkIntentCookie, "", { ...authCookieOptions, path: "/auth/callback", maxAge: 0 });
   jar.set(authDestinationCookie, next, {
     ...authCookieOptions, path: "/auth/callback", maxAge: 600,

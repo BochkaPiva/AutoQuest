@@ -1,16 +1,49 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authDestination } from "@/lib/auth-destination";
+import { cookies } from "next/headers";
+import { authDestination, authDestinationCookie, securityEmailIntentCookie } from "@/lib/auth-destination";
+import { authCookieOptions, siteOrigin } from "@/lib/config";
 import { isGameId } from "@/lib/game-registration";
+import { playerIsReady } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
+import { isCanonicalAuthRequest } from "@/lib/supabase/server";
+import { telegramLinkIntentCookie } from "@/lib/telegram-connection";
 
 export type SecurityState = { error?: string; enrollment?: { id: string; qr: string; secret: string } };
+export type SecurityEmailState = { error?: string; sent?: boolean };
+
+export async function addSecurityEmail(next: string, _: SecurityEmailState, form: FormData): Promise<SecurityEmailState> {
+  const session = await playerSession();
+  const origin = siteOrigin();
+  if (!session || session.error || !playerIsReady(session.profile)) return { error: "Войдите снова." };
+  if (!origin || !await isCanonicalAuthRequest(origin)) return { error: "Откройте настройки безопасности на главном домене." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Проверьте адрес почты." };
+  const user = await session.supabase.auth.getUser();
+  if (user.error) return { error: "Не удалось проверить аккаунт. Попробуйте ещё раз." };
+  if (user.data.user?.email) return { error: "Почта уже подтверждена. Обновите страницу." };
+  const { error } = await session.supabase.auth.updateUser(
+    { email }, { emailRedirectTo: new URL("/auth/callback", origin).href },
+  );
+  if (error) return { error: error.status === 429
+    ? "Подождите минуту и запросите письмо снова."
+    : "Не удалось отправить письмо. Проверьте адрес или используйте другую почту." };
+  const jar = await cookies();
+  const options = { ...authCookieOptions, path: "/auth/callback", maxAge: 1800 };
+  jar.set(telegramLinkIntentCookie, "", { ...options, maxAge: 0 });
+  jar.set(securityEmailIntentCookie, session.userId, options);
+  jar.set(authDestinationCookie, authDestination(next), options);
+  return { sent: true };
+}
 
 export async function setupTotp(): Promise<SecurityState> {
   const session = await playerSession();
   if (!session) return { error: "Войдите снова." };
   const { supabase } = session;
+  const user = await supabase.auth.getUser();
+  if (user.error) return { error: "Не удалось проверить аккаунт. Попробуйте ещё раз." };
+  if (!user.data.user?.email) return { error: "Сначала подтвердите почту в настройках безопасности." };
   const factors = await supabase.auth.mfa.listFactors();
   if (factors.error) return { error: "Не удалось получить список устройств. Попробуйте ещё раз." };
   for (const factor of factors.data.all) {
@@ -35,6 +68,8 @@ export async function verifyTotp(next: string, form: FormData): Promise<{ error:
     return { error: "Введите шесть цифр из приложения." };
   }
   const { error } = await session.supabase.auth.mfa.challengeAndVerify({ factorId: id, code: code.trim() });
-  if (error) return { error: "Код не подошёл. Проверьте аутентификатор и попробуйте следующий код." };
+  if (error) return { error: error.status === 429 ? "Слишком много попыток. Попробуйте чуть позже."
+    : !error.status || error.status >= 500 ? "Не удалось проверить код. Попробуйте ещё раз."
+    : "Код не подошёл. Проверьте аутентификатор и попробуйте следующий код." };
   redirect(authDestination(next));
 }

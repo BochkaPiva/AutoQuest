@@ -1,0 +1,30 @@
+.loading-skeleton { --shimmer-base: var(--panel); --shimmer-light: light-dark(#fff, #34383f); }
+.skeleton-bone {
+  min-width: 0; height: 13px; display: block; position: relative; overflow: hidden;
+  border-radius: 6px; background: var(--shimmer-base, var(--panel));
+}
+.skeleton-bone::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, var(--shimmer-light, var(--color-surface-hover)) 50%, transparent 80%);
+  transform: translateX(-100%); animation: skeleton-sweep 1.65s 100ms ease-in-out infinite;
+}
+.skeleton-title { height: 25px; }
+.skeleton-button { height: 44px; border-radius: 9px; }
+.skeleton-row { display: flex; align-items: center; gap: 12px; }
+.skeleton-stack { display: grid; gap: 10px; }
+.skeleton-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.skeleton-list { display: grid; gap: 0; margin-top: 16px; }
+.skeleton-list > .skeleton-row { min-height: 57px; padding: 8px; border-bottom: 1px solid var(--line); }
+.skeleton-list .skeleton-row > :last-child { flex: 1; }
+.skeleton-avatar { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+.skeleton-game { min-height: clamp(360px, 42vw, 504px); padding: clamp(18px, 3vw, 40px); display: grid; gap: 18px; align-content: end; }
+.skeleton-game .skeleton-title { height: 32px; }
+.skeleton-profile-photo { display: grid; align-content: end; padding: 16px var(--dossier-pad); }
+.skeleton-profile-photo .skeleton-stack { width: min(60%, 220px); }
+.skeleton-profile-photo .skeleton-avatar { width: clamp(80px, 26vw, 128px); height: auto; aspect-ratio: 1; border-radius: 18px; }
+.skeleton-profile-summary { padding: 14px var(--dossier-pad); }
+.skeleton-profile-summary .skeleton-panel { padding: 14px; }
+.skeleton-team-hero { position: relative; padding: 18px; }
+.skeleton-team-hero .skeleton-title { position: absolute; bottom: 40px; left: 18px; }
+@keyframes skeleton-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bone::after { animation: none; } }

@@ -9,7 +9,8 @@ import { botPairCookie, type TelegramStatus } from "@/lib/telegram-connection";
 import { telegramPairUrl } from "@/lib/telegram";
 import { telegramBotReady } from "@/lib/telegram-server";
 import type { PlayerCardData } from "@/lib/player-card";
-import { ProfileBanner, ProfileSections, ProfileSettingsLink, ProfileStats, ProfileTop } from "./profile-view";
+import { PlayerExperience } from "@/components/player-experience";
+import { ProfileActions, ProfileBanner, ProfileSections, ProfileSettingsLink, ProfileStats, ProfileTop } from "./profile-view";
 
 export const metadata: Metadata = { title: "Профиль" };
 export const dynamic = "force-dynamic";
@@ -25,11 +26,15 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const data = card?.data as PlayerCardData | null;
   const telegramStatus = telegram.error ? null : telegram.data as TelegramStatus | null;
   const pairToken = jar.get(botPairCookie)?.value;
-  return <main id="main" className="dossier">
+  return <main id="main" className="dossier dossier-own">
     <ProfileTop action={<ProfileSettingsLink />} />
     {data && !card?.error ? <>
       <ProfileBanner data={data} manage />
       {query.saved === "1" && <p className="dossier-saved" role="status">Профиль сохранён</p>}
+      <div className="dossier-controls">
+        <ProfileActions />
+        <PlayerExperience experience={data.experience} />
+      </div>
       <div className="dossier-body">
         <ProfileStats data={data} />
         <ProfileSections data={data} />
