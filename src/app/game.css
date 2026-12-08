@@ -402,6 +402,7 @@
 .code-entry-field { position: relative; min-width: 0; }
 .game-panel .code-field {
   display: block;
+  caret-color: transparent;
   min-height: 50px;
   border-color: light-dark(#9199a4, #676b73);
   border-radius: var(--radius-md);

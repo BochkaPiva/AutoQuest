@@ -17,7 +17,7 @@ async function roomSession(context: RoomContext) {
   if (!supabase) return { failure: reply({ error: "unavailable" }, 503) };
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub || data.claims.is_anonymous === true) return { failure: reply({ error: "sign_in" }, 401) };
-  return { game, supabase };
+  return { game, supabase, player: data.claims.sub };
 }
 
 export async function GET(_request: Request, context: RoomContext) {
@@ -41,6 +41,9 @@ export async function POST(request: NextRequest, context: RoomContext) {
   if (session.failure) return session.failure;
 
   const body = await request.json().catch(() => null);
+  if (body?.expectedPlayer !== undefined && body.expectedPlayer !== session.player) {
+    return reply({ error: "sign_in" }, 401);
+  }
   const stage = body?.stage;
   if (!Number.isInteger(stage) || stage < 1 || stage > 99) return reply({ result: "format", room: null });
   if (body?.action === "hint") {

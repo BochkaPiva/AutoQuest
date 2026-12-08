@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowUpRight, Flag, KeyRound, LogOut, Map, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Flag, KeyRound, Map, ShieldCheck } from "lucide-react";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { ThemeControl } from "@/components/theme-control";
 import { ProfileTop } from "../profile-view";
-import { signOut } from "../actions";
+import { SignOutButton } from "./sign-out-button";
 
 export const metadata = { title: "Настройки аккаунта" };
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Link href="/operations" className="dossier-tile"><strong>Пульт организатора</strong><Flag aria-hidden="true" /></Link>}
       {Boolean(workspace?.cities.length) &&
         <Link href="/operations/builder" className="dossier-tile"><strong>Конструктор игр</strong><Map aria-hidden="true" /></Link>}
-      <form action={signOut}><button className="button secondary"><LogOut aria-hidden="true" />Выйти из аккаунта</button></form>
+      <SignOutButton />
     </div>
   </main>;
 }

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Игровая комната MADZONE</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: light-dark(#f4f5f7, #101113); color: light-dark(#17191c, #f3f4f6); }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="system"] { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(440px, 100%); margin: 10vh auto; padding: 20px; }
+  h1 { font-size: 30px; letter-spacing: -.04em; margin: 0; }
+  p { color: light-dark(#535962, #a7acb4); line-height: 1.5; }
+  label { display: block; margin: 24px 0 8px; }
+  button, input { width: 100%; min-height: 50px; border-radius: 8px; font: inherit; }
+  input { border: 1px solid #777c83; padding: 12px; background: light-dark(#fff, #1b1d21); text-transform: uppercase; caret-color: transparent; }
+  button { margin-top: 10px; background: #d7ff41; color: #101113; border: 0; font-weight: 700; }
+  :focus-visible { outline: 2px solid #d7ff41; outline-offset: 3px; }
+  #retry { color: light-dark(#17191c, #f3f4f6); background: light-dark(#e1e4e9, #24272c); }
+</style>
+<main>
+  <h1>Нет связи</h1>
+  <p id="status" role="status">Вернись в игровую комнату, когда появится интернет.</p>
+  <form id="code-form" hidden>
+    <label for="code">Код этапа <span id="stage"></span></label>
+    <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <button type="submit">Сохранить код</button>
+  </form>
+  <button type="button" id="retry">Проверить связь</button>
+</main>
+<script type="module" src="/offline-game-room.js"></script>
+</html>

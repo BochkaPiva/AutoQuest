@@ -1,0 +1,27 @@
+export { readQueuedRoomCodes, removeQueuedRoomCode, saveQueuedRoomCode, type QueuedRoomCode } from "../../public/room-code-outbox.js";
+
+import { GAME_CODE_LENGTH, GAME_CODE_PATTERN } from "@/lib/game-code";
+import type { LiveRoom } from "@/lib/live-game-room";
+
+const snapshotKey = "madzone:offline-room:";
+
+export function writeOfflineRoom(game: string, player: string, room: LiveRoom | null) {
+  try {
+    if (room?.phase === "active" && room.stage && !room.stage.riddle && room.deadline) {
+      sessionStorage.setItem(`${snapshotKey}${game}`, JSON.stringify({ player, stage: room.stage.position,
+        length: GAME_CODE_LENGTH, pattern: GAME_CODE_PATTERN,
+        expiresAt: Date.now() + Date.parse(room.deadline) - room.serverNow }));
+    } else {
+      sessionStorage.removeItem(`${snapshotKey}${game}`);
+    }
+  } catch { /* The open room can still use the code queue. */ }
+}
+
+export function clearOfflineRoomSessions() {
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith(snapshotKey)) sessionStorage.removeItem(key);
+    }
+  } catch { /* Session storage may be disabled. */ }
+}

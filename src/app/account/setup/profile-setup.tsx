@@ -8,6 +8,7 @@ import { EntryBack } from "@/components/entry-shell";
 import { normalizeHandle, type PlayerCity, type PlayerProfile } from "@/lib/player-identity";
 import type { EntryDocument } from "@/lib/supabase/entry-documents";
 import { saveProfile, signOut, type ProfileFeedback } from "../actions";
+import { clearOfflineRoomSessions } from "@/lib/room-offline";
 import { CityPicker } from "./city-picker";
 
 type Step = 1 | 2 | 3;
@@ -194,6 +195,7 @@ export function ProfileSetup({ next, welcome, profile, draftKey, documents }: {
           return;
         }
         try { sessionStorage.removeItem(draftKey); } catch {}
+        clearOfflineRoomSessions();
       }}><button type="submit" className="entry-text">Сменить аккаунт</button></form>}
     </div>
     <div className="entry-progress" role="progressbar" aria-label="Создание профиля" aria-valuemin={1}
