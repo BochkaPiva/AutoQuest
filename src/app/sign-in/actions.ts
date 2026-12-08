@@ -12,6 +12,7 @@ import { createTelegramLogin, telegramCallback, telegramLoginCookie, telegramOid
 import type { LoginState } from "./login-form";
 
 export async function emailLogin(previous: LoginState, form: FormData): Promise<LoginState> {
+  if (process.env.LEGACY_EMAIL_SIGN_IN_ENABLED !== "true") return { ...previous, error: "Вход по почте отключён." };
   const intent = form.get("intent");
   if (intent === "reset") {
     await clearEmailAttempt();
@@ -47,7 +48,7 @@ export async function emailLogin(previous: LoginState, form: FormData): Promise<
   if (attempt?.email === email && Date.now() < attempt.resendAt) {
     return { step: "otp", email, resendAt: attempt.resendAt };
   }
-  const { error } = await supabase.auth.signInWithOtp({ email });
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
   if (error) {
     return {
       step: previous.step,

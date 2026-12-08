@@ -1,9 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { serverSupabase } from "@/lib/supabase/server";
 import { authDestination, signInUrl } from "@/lib/auth-destination";
 import { normalizeHandle } from "@/lib/player-identity";
+import { tryTelegramCityWelcome } from "@/lib/telegram-city";
 
 export type ProfileFeedback = {
   issue?: { field: "nickname" | "city" | "name" | "documents" | "form"; message: string };
@@ -36,6 +38,8 @@ export async function saveProfile(next: string, _previous: ProfileFeedback, form
     issue: { field: "documents", message: "Документы обновились. Обнови страницу и проверь их перед сохранением." },
   };
   if (error) return { issue: { field: "form", message: "Профиль не сохранился. Попробуйте ещё раз." } };
+  const playerId = session.data.claims.sub;
+  after(async () => { await tryTelegramCityWelcome(playerId); });
   redirect(authDestination(next));
 }
 

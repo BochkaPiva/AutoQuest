@@ -17,7 +17,7 @@ export default defineConfig({
   webServer: {
     command: "npm start -- --hostname 127.0.0.1 --port 3462",
     url: `${baseURL}/api/health`,
-    env: { TELEGRAM_LOGIN_ENABLED: "false" },
+    env: { TELEGRAM_LOGIN_ENABLED: "false", LEGACY_EMAIL_SIGN_IN_ENABLED: "true" },
     stdout: "pipe",
   },
 });

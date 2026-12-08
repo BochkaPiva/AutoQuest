@@ -28,6 +28,7 @@ jobs:
           {
             printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
             printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
+            printf 'SUPABASE_SECRET_KEY=%s\n' "$SECRET_KEY"
             printf 'TEST_MAILPIT_URL=%s\n' "$MAILPIT_URL"
           } >> "$GITHUB_ENV"
       - run: npm run db:types -- --check
@@ -35,6 +36,8 @@ jobs:
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/field-incidents.sql
       - name: Prepare onboarding documents
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/onboarding-fixture.sql
+      - name: Verify city invitations and recovery recipients
+        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/telegram-onboarding.sql
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

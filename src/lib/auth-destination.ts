@@ -5,7 +5,7 @@ export function authDestination(value: unknown): string {
   if (value === "/operations/builder" || value === "/operations/admin") return value;
   if (value === "/how-to-play") return value;
   if (typeof value === "string" && /^\/operations\/admin\?city=[a-z0-9-]{1,63}(?:&view=(?:assign|history))?$/.test(value)) return value;
-  if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
+  if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security|password)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
   const draft = typeof value === "string" ? /^\/operations\/builder\/([^/]+)$/.exec(value) : null;
   if (draft && isGameId(draft[1])) return draft[0];
   const operator = typeof value === "string" ? /^\/operations\/([^/]+)(?:\/results)?$/.exec(value) : null;
@@ -35,5 +35,5 @@ export function emailSignInUrl(destination: unknown): string {
 }
 
 export function isEntryPath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/sign-in" || pathname === "/account/setup" || pathname.startsWith("/legal/");
+  return pathname === "/" || pathname === "/sign-in" || pathname === "/auth/recover" || pathname === "/account/setup" || pathname.startsWith("/legal/");
 }

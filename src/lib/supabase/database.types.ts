@@ -27,6 +27,9 @@ export type Database = {
             "add_managed_city":
 { Args: { "name": string,"slug": string,"time_zone": string }; Returns: string
                            },
+"allow_auth_request":
+{ Args: { "p_key": string,"p_scope": string }; Returns: boolean
+                           },
 "answer_game_guest":
 { Args: { "accept": boolean,"game": string,"team": string }; Returns: undefined
                            },
@@ -67,6 +70,9 @@ export type Database = {
                            },
 "entry_documents":
 { Args: { "p_kind"?: string }; Returns: Json
+                           },
+"finish_telegram_city_welcome":
+{ Args: { "p_city": string,"p_player": string }; Returns: undefined
                            },
 "finish_telegram_notice_job":
 { Args: { "job": number,"lease": string,"outcome": string,"retry_delay"?: number }; Returns: boolean
@@ -146,6 +152,12 @@ export type Database = {
 "operator_games":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"password_login_target":
+{ Args: { "p_nickname": string }; Returns: string
+                           },
+"password_signup_available":
+{ Args: { "p_nickname": string }; Returns: boolean
+                           },
 "player_avatar":
 { Args: { "p_handle": string,"p_version": string }; Returns: string
                            },
@@ -163,6 +175,9 @@ export type Database = {
                            },
 "reopen_game_results":
 { Args: { "game": string,"reason": string,"request_id": string,"version": number }; Returns: string
+                           },
+"reserve_telegram_city_welcome":
+{ Args: { "p_cities": (string)[],"p_player": string }; Returns: Json
                            },
 "resolve_game_incident":
 { Args: { "action": string,"code"?: string,"game": string,"player"?: string,"reason"?: string,"request_id": string,"seconds"?: number,"stage"?: number,"team"?: string,"version": number }; Returns: string
@@ -193,6 +208,9 @@ export type Database = {
                            },
 "telegram_bot_event":
 { Args: { "p_action": string,"p_at"?: string,"p_chat"?: number,"p_hash"?: string,"p_label"?: string,"p_player"?: string }; Returns: Json
+                           },
+"telegram_recovery_target":
+{ Args: { "p_nickname": string }; Returns: Json
                            },
 "telegram_team_allowed":
 { Args: Record<PropertyKey, never>; Returns: boolean

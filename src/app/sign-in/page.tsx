@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, KeyRound, Mail } from "lucide-react";
 import { EntryBack } from "@/components/entry-shell";
 import { EntryLayout } from "@/components/entry-layout";
 import { EntryDocuments } from "@/components/entry-documents";
@@ -12,6 +12,7 @@ import { readEmailAttempt } from "@/lib/supabase/email-attempt";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
 import { telegramLogin } from "./actions";
 import { EmailForm, TelegramSubmit } from "./login-form";
+import { PasswordForm } from "./password-form";
 
 export const metadata = { title: "Вход" };
 
@@ -20,10 +21,14 @@ export default async function SignIn({ searchParams }: {
 }) {
   const { status, next, method } = await searchParams;
   const destination = authDestination(next);
-  const emailEnabled = Boolean(supabaseConfig());
-  const telegramEnabled = emailEnabled && Boolean(siteOrigin()) && process.env.TELEGRAM_LOGIN_ENABLED === "true";
+  const authReady = Boolean(supabaseConfig());
+  const emailEnabled = authReady && process.env.LEGACY_EMAIL_SIGN_IN_ENABLED === "true";
+  const passwordEnabled = authReady && Boolean(process.env.SUPABASE_SECRET_KEY);
+  const telegramEnabled = authReady && Boolean(siteOrigin()) && process.env.TELEGRAM_LOGIN_ENABLED === "true";
   const showEmail = method === "email" && emailEnabled;
-  if (emailEnabled) {
+  const passwordMethod = passwordEnabled && (method === "login" || method === "signup" || method === "recover") ? method : null;
+  const hasForm = Boolean(showEmail || passwordMethod);
+  if (authReady) {
     const supabase = await serverSupabase();
     const session = await supabase?.auth.getClaims();
     if (supabase && session?.data?.claims.sub && session.data.claims.is_anonymous !== true) {
@@ -33,13 +38,14 @@ export default async function SignIn({ searchParams }: {
   const attempt = showEmail ? await readEmailAttempt() : null;
   const landing = destination === "/games" ? "/" : `/?${new URLSearchParams({ next: destination })}`;
   return (
-    <EntryLayout screen={showEmail ? "email" : "method"}>
-        {!showEmail && <Image className="entry-streak" src="/images/welcome-entry-streak.webp" alt="" width={164} height={111} loading="eager" />}
+    <EntryLayout screen={hasForm ? "email" : "method"}>
+        {!hasForm && <Image className="entry-streak" src="/images/welcome-entry-streak.webp" alt="" width={164} height={111} loading="eager" />}
         <div className="entry-top">
-          <EntryBack href={showEmail ? signInUrl(destination) : landing} label={showEmail ? "К выбору входа" : "На главную"} />
+          <EntryBack href={hasForm ? signInUrl(destination) : landing} label={hasForm ? "К выбору входа" : "На главную"} />
         </div>
         {showEmail ? <EmailForm next={destination} initial={attempt
           ? { step: "otp", email: attempt.email, resendAt: attempt.resendAt } : { step: "email", email: "" }} />
+          : passwordMethod ? <PasswordForm key={passwordMethod} next={destination} method={passwordMethod} />
           : <div className="entry-method-content">
             <Image src="/brand/monogram.webp" alt="" width={111} height={57} priority />
             <h1>Вход в MADZONE</h1>
@@ -47,13 +53,17 @@ export default async function SignIn({ searchParams }: {
               {telegramEnabled && <form action={telegramLogin}>
                 <input type="hidden" name="next" value={destination} /><TelegramSubmit />
               </form>}
-              {emailEnabled ? <Link className="entry-action entry-secondary" href={emailSignInUrl(destination)}>
+              {passwordEnabled && <Link className="entry-action entry-secondary" href={`${signInUrl(destination)}&method=login`}>
+                <KeyRound aria-hidden="true" /><span>Войти по нику</span><ArrowRight aria-hidden="true" />
+              </Link>}
+              {emailEnabled && <Link className="entry-action entry-secondary" href={emailSignInUrl(destination)}>
                 <Mail aria-hidden="true" /><span>{telegramEnabled ? "Войти по почте" : "По e-mail"}</span><ArrowRight aria-hidden="true" />
-              </Link> : <p className="entry-error" role="status">Вход пока недоступен.</p>}
+              </Link>}
+              {!telegramEnabled && !passwordEnabled && !emailEnabled && <p className="entry-error" role="status">Вход пока недоступен.</p>}
               {status && <p className="entry-error" role="alert">
                 {status === "cancelled" ? "Вход через Telegram отменён."
                   : status === "telegram_mismatch" ? "Этот Telegram отличается от подключённого в профиле. Войди по почте."
-                  : "Не удалось войти через Telegram. Повтори попытку или выбери почту."}
+                  : "Не удалось войти через Telegram. Попробуй ещё раз."}
               </p>}
             </div>
           </div>}

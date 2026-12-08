@@ -28,7 +28,7 @@ npm start
 
 GitHub Actions поднимает локальный Supabase из миграций, сверяет типы, прогоняет SQL-сценарий игры и запускает браузерные тесты на сборке Next.js. Письма тестовых игроков попадают в локальный Mailpit.
 
-Для локального прогона укажите адрес и publishable key локального Supabase в переменных процесса. В `TEST_MAILPIT_URL` укажите адрес Mailpit из вывода `npx supabase@3.5.0 status`. Загрузите `supabase/tests/onboarding-fixture.sql` в отдельную тестовую базу и выполните `npm run build`, `npx playwright install chromium` и `npm run test:e2e`. После изменения публичной схемы обновите локальную базу из миграций и выполните `npm run db:types`.
+Для локального прогона укажите адрес, publishable key и `SUPABASE_SECRET_KEY` локального Supabase в переменных процесса. В `TEST_MAILPIT_URL` укажите адрес Mailpit из вывода `npx supabase@3.5.0 status`. Загрузите `supabase/tests/onboarding-fixture.sql` в отдельную тестовую базу и выполните `npm run build`, `npx playwright install chromium` и `npm run test:e2e`. После изменения публичной схемы обновите локальную базу из миграций и выполните `npm run db:types`.
 
 ## Подключение Supabase
 
@@ -36,7 +36,7 @@ GitHub Actions поднимает локальный Supabase из миграц�
 2. Заполните `NEXT_PUBLIC_SUPABASE_URL` и `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` из раздела **Connect → App Frameworks** или **Settings → API Keys**. Серверное приложение использует Supabase Auth и Data API через HTTPS. Для этого подключение к Postgres по строке DSN не требуется.
 3. Примените миграции из `supabase/migrations` в порядке имён файлов. В Supabase CLI 3 подключите тестовый проект через `supabase link --project-ref <project-ref>`. Сначала проверьте список миграций командой `supabase db push --remote --dry-run`, затем примените через `supabase db push --remote`. Session pooler на порту 5432 подходит для прямого доступа к Postgres по IPv4. Схема `madzone` остаётся вне списка Exposed schemas в Data API. [Справка Supabase CLI](https://supabase.com/docs/reference/cli/introduction#supabase-db-push)
 4. Укажите адрес приложения в **Authentication → URL Configuration** и добавьте его `/auth/callback` в список разрешённых адресов перенаправления. Укажите тот же origin как `AUTOQUEST_URL`.
-5. Для почтового входа включите Email и загрузите [шаблон с кодом](supabase/templates/magic-link.html) в **Confirm sign up** и **Magic Link**. Первый шаблон нужен новому игроку, второй — возвращающемуся. Для игроков за пределами команды Supabase настройте собственный SMTP. [Проверка почтового входа](docs/auth-and-privacy.md#выпуск-входа-на-madzonegameru)
+5. Для входа по нику задайте серверный `SUPABASE_SECRET_KEY`. Supabase Auth использует штатный пароль и технический адрес, письма для входа не отправляются. Временный маршрут старого почтового входа управляется `LEGACY_EMAIL_SIGN_IN_ENABLED`. [Регистрация и восстановление](docs/auth-and-privacy.md#пароль-восстановление-и-totp)
 6. Для Telegram настройте OpenID Connect Login у [@MadzoneShumBot](https://t.me/MadzoneShumBot) и провайдера `custom:telegram` в Supabase. Включайте `TELEGRAM_LOGIN_ENABLED` на Vercel с новым Production-деплоем после того, как Supabase принимает запрос авторизации. [Параметры и порядок проверки](docs/auth-and-privacy.md#выпуск-входа-на-madzonegameru)
 
 ### Первый капитан

@@ -2,13 +2,15 @@
 
 import sharp from "sharp";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { normalizeHandle } from "@/lib/player-identity";
 import { requirePlayer } from "@/lib/supabase/profile-session";
+import { tryTelegramCityWelcome } from "@/lib/telegram-city";
 
 export type EditFeedback = { error?: string; field?: "nickname" | "city" | "name" | "avatar" };
 
 export async function savePlayerCard(_: EditFeedback, form: FormData): Promise<EditFeedback> {
-  const { supabase } = await requirePlayer("/account/edit");
+  const { supabase, userId, profile } = await requirePlayer("/account/edit");
   const nickname = normalizeHandle(form.get("nickname"));
   const city = form.get("city");
   const rawName = form.get("display-name");
@@ -39,5 +41,6 @@ export async function savePlayerCard(_: EditFeedback, form: FormData): Promise<E
   if (error?.code === "23505") return { field: "nickname", error: "Этот ник уже занят." };
   if (error?.code === "23503") return { field: "city", error: "Этот город больше недоступен." };
   if (error) return { error: "Изменения не сохранились. Попробуй ещё раз." };
+  if (profile?.home_city !== city) after(async () => { await tryTelegramCityWelcome(userId); });
   redirect("/account?saved=1");
 }

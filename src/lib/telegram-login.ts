@@ -5,6 +5,7 @@ import { jsonObject } from "@/lib/supabase/json";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
 import type { serverSupabase } from "@/lib/supabase/server";
 import { tryTelegramWelcome } from "@/lib/telegram-server";
+import { tryTelegramCityWelcome } from "@/lib/telegram-city";
 
 type Client = NonNullable<Awaited<ReturnType<typeof serverSupabase>>>;
 export const telegramCallback = "/auth/telegram";
@@ -77,6 +78,9 @@ export async function finishTelegramLogin(supabase: Client, playerId: string, de
     await supabase.auth.signOut({ scope: "local" });
     return null;
   }
-  after(async () => { await tryTelegramWelcome(playerId); });
+  after(async () => {
+    await tryTelegramWelcome(playerId);
+    await tryTelegramCityWelcome(playerId);
+  });
   return destinationAfterSignIn(supabase, destination);
 }

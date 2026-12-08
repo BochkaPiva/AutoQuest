@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 
 test("игрок входит по коду, создаёт профиль и открывает рейтинг", async ({ page, request }) => {
@@ -8,6 +9,9 @@ test("игрок входит по коду, создаёт профиль и о
   }
   const alias = `qa_${randomUUID().slice(0, 8)}`;
   const email = `${alias}@example.com`;
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
+  const created = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (created.error) throw created.error;
   await page.goto("/");
   await page.getByRole("link", { name: "Войти", exact: true }).click();
   await page.getByRole("link", { name: "По e-mail" }).click();

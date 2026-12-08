@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const token = telegramPairToken(message.text);
   if (!token) {
     const result = await sendShum(chat,
-      "ШУМ на связи. Собираешься на маршрут? Открой MADZONE. Подключить личные сообщения можно в профиле.",
+      "Привет, я ШУМ. Открой MADZONE, выбери город и подключи Telegram в профиле. Я пришлю приглашение в городскую беседу.",
       { title: "Открыть MADZONE", path: "/" });
     if (result !== "sent") return reply(result === "blocked" ? 200 : 502);
     const saved = await telegramBotEvent({ p_action: "reachable", p_chat: chat, p_at: new Date().toISOString() });
