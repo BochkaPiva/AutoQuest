@@ -62,7 +62,7 @@ export default async function SignIn({ searchParams }: {
               {!telegramEnabled && !passwordEnabled && !emailEnabled && <p className="entry-error" role="status">Вход пока недоступен.</p>}
               {status && <p className="entry-error" role="alert">
                 {status === "cancelled" ? "Вход через Telegram отменён."
-                  : status === "telegram_mismatch" ? "Этот Telegram отличается от подключённого в профиле. Войди по почте."
+                  : status === "telegram_mismatch" ? "Выбери Telegram, подключённый к профилю, или войди по нику."
                   : "Не удалось войти через Telegram. Попробуй ещё раз."}
               </p>}
             </div>
