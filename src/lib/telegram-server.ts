@@ -54,7 +54,7 @@ export async function deliverShum(chat: string, text: string, link: ShumLink, ph
     if (photo) {
       payload = new FormData();
       payload.set("chat_id", String(chatId));
-      payload.set("photo", photo, "shum-telegram-welcome.jpg");
+      payload.set("photo", photo, "shum.jpg");
       payload.set("caption", text);
       payload.set("reply_markup", JSON.stringify(replyMarkup));
     } else {
@@ -85,8 +85,10 @@ export async function sendShum(chat: string, text: string, link: ShumLink): Prom
   return botResult(await deliverShum(chat, text, link));
 }
 
-export async function deliverShumIntroduction(chat: string, text: string, link: ShumLink): Promise<BotDelivery> {
-  const image = await readFile(join(process.cwd(), "public/images/shum-telegram-welcome.jpg")).catch(() => null);
+export async function deliverShumPicture(chat: string, text: string, link: ShumLink, scene: "first-contact" | "club"): Promise<BotDelivery> {
+  const image = await (scene === "club"
+    ? readFile(join(process.cwd(), "public/images/shum-telegram-club.jpg"))
+    : readFile(join(process.cwd(), "public/images/shum-telegram-welcome.jpg"))).catch(() => null);
   if (!image) return deliverShum(chat, text, link);
   const photo = new Blob([new Uint8Array(image)], { type: "image/jpeg" });
   const delivery = await deliverShum(chat, text, link, photo);

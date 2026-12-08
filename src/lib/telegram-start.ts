@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { jsonObject } from "@/lib/supabase/json";
 import { tryTelegramCityWelcome } from "@/lib/telegram-city";
-import { deliverShum, deliverShumIntroduction, telegramBotEvent } from "@/lib/telegram-server";
+import { deliverShum, deliverShumPicture, telegramBotEvent } from "@/lib/telegram-server";
 
 export async function respondToTelegramStart(chat: string, update: number, date: string): Promise<number> {
   const admin = adminSupabase();
@@ -33,9 +33,9 @@ export async function respondToTelegramStart(chat: string, update: number, date:
 
 function sendStartReply(chat: string, context: Record<string, unknown>) {
   if (context.state === "new") {
-    return deliverShumIntroduction(chat,
-      "Сигнал поймал. Я ШУМ, диспетчер MADZONE. У нас экипажи решают загадки, находят точки и собирают коды по городу. Хочешь на маршрут?",
-      { title: "Познакомиться с MADZONE", path: "/" });
+    return deliverShumPicture(chat,
+      "Сигнал поймал.\n\nЯ ШУМ, диспетчер MADZONE. Собирай экипаж, решай загадки и ищи коды в своём городе.",
+      { title: "Познакомиться с MADZONE", path: "/" }, "first-contact");
   }
   if (context.state === "setup") {
     return deliverShum(chat, "Ты на связи. Заполни игровой ник и город, чтобы я мог направить тебя к своим.",

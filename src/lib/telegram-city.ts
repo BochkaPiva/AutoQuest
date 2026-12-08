@@ -1,7 +1,7 @@
 import "server-only";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { jsonObject } from "@/lib/supabase/json";
-import { deliverShum, telegramBotReady } from "@/lib/telegram-server";
+import { deliverShum, deliverShumPicture, telegramBotReady } from "@/lib/telegram-server";
 
 function cityInvites() {
   const links = new Map<string, string>();
@@ -35,13 +35,13 @@ export async function tryTelegramCityWelcome(playerId: string) {
     || typeof target.name !== "string" || typeof target.nickname !== "string") return;
   const club = target.club === true;
   const link = target.invite === true ? invites.get(target.city) : undefined;
-  const greeting = club ? `@${target.nickname}, добро пожаловать в MADZONE. Твой город — ${target.name}.`
+  const greeting = club ? `@${target.nickname}, добро пожаловать в MADZONE.\n\nТвой город — ${target.name}.`
     : `@${target.nickname}, на связи ${target.name}.`;
-  const delivery = link
-    ? await deliverShum(target.chat, `${greeting} В беседе собирают экипажи и обсуждают ближайшие игры. Увидимся на маршруте.`,
-      { title: "В беседу города", path: link })
-    : await deliverShum(target.chat, `${greeting} Местная беседа ещё готовится. А пока — к афише.`,
-      { title: "К афише", path: "/games" });
+  const text = link ? `${greeting} В беседе собирают экипажи и обсуждают ближайшие игры.\n\nУвидимся на маршруте.`
+    : `${greeting} Местная беседа ещё готовится. А пока — к афише.`;
+  const button = link ? { title: "В беседу города", path: link } : { title: "К афише", path: "/games" };
+  const delivery = club ? await deliverShumPicture(target.chat, text, button, "club")
+    : await deliverShum(target.chat, text, button);
   if (delivery.status === "sent" || delivery.status === "uncertain") {
     // Telegram may have accepted a message before the connection dropped.
     await admin.rpc("finish_telegram_onboarding", { p_player: playerId, p_club: club, ...(link ? { p_city: target.city } : {}) });
