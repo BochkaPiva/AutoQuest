@@ -88,6 +88,8 @@
 .ops-pills { display: flex; flex-wrap: wrap; gap: 5px; }
 .ops-pills button { flex: 0 1 auto; min-height: 40px; padding: 0 10px; border-radius: 11px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font: inherit; font-size: .77rem; font-weight: 690; white-space: nowrap; }
 .ops-pills button[aria-pressed="true"] { background: var(--action); color: var(--action-text); border-color: var(--action); font-weight: 820; }
+.ops-message-kind { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .85rem; }
+.ops-message-kind input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .ops-message-field { position: relative; display: block; }
 .ops-message-field textarea { display: block; width: 100%; padding: 12px 12px 32px; resize: vertical; background: var(--surface); color: var(--ink); border: 1px solid var(--color-border-strong); border-radius: 14px; font: inherit; font-size: .95rem; }
 .ops-message-field > span:last-child { position: absolute; bottom: 8px; right: 12px; color: var(--subtle); font-size: .75rem; pointer-events: none; }

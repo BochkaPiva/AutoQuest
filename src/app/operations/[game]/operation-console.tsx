@@ -15,7 +15,7 @@ const phases: Record<GameOperationWorkspace["phase"], string> = {
   unavailable: "Маршрут недоступен", waiting: "Ожидает старта", active: "Игра активна",
   paused: "На паузе", expired: "Время вышло", stopped: "Игра завершена",
 };
-const audiences = { all: "Объявление", team: "Команде", stage: "По этапу" } as const;
+const audiences = { all: "Всем", team: "Команде", stage: "По этапу" } as const;
 type Audience = keyof typeof audiences;
 
 function duration(seconds: number, hours = false) {
@@ -104,17 +104,22 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState<Audience>(initial);
   const [recipient, setRecipient] = useState(initialRecipient);
+  const [sendAsHint, setSendAsHint] = useState(hint);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
-    const result = await operateGame(game, previous, form);
-    if (result.sent) setMessage("");
-    return result;
+    try {
+      const result = await operateGame(game, previous, form);
+      if (result.sent) setMessage("");
+      return result;
+    } catch {
+      return { error: "Нет подтверждения отправки. Текст сохранён. Когда связь вернётся, проверьте журнал перед повтором." };
+    }
   }, {});
   const teams = workspace.teams.map(team => ({ value: team.id, label: team.name }));
   const stages = workspace.stages.map(stage => ({ value: String(stage.position), label: `${stage.position}. ${stage.title}` }));
   const options = audience === "stage" ? stages : teams;
   const canSend = workspace.phase === "active" || workspace.phase === "paused";
   const target = options.find(option => option.value === recipient);
-  const isHint = audience === "stage" || (audience === "team" && hint);
+  const isHint = audience === "stage" || sendAsHint;
   return <section className="ops-compose" aria-labelledby="ops-compose-title">
     <h2 id="ops-compose-title">{isHint ? "Подсказка участникам" : "Сообщение участникам"}</h2>
     {!canSend ? <p className="ops-empty">Сообщения доступны после старта игры.</p> :
@@ -128,6 +133,11 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
             {audiences[option]}
           </button>)}
         </div>
+        {audience !== "stage" && <label className="ops-message-kind">
+          <input type="checkbox" checked={sendAsHint} disabled={pending}
+            onChange={event => setSendAsHint(event.target.checked)} />
+          Отправить как подсказку
+        </label>}
         <label className="ops-message-field">
           <span className="visually-hidden">Текст сообщения</span>
           <textarea name="message" rows={5} maxLength={500} required readOnly={pending}
@@ -135,15 +145,15 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
           <span aria-hidden="true">{message.length} / 500</span>
         </label>
         <div className="ops-message-audience">
-          <span>Получатели</span>
+          <span id="ops-recipient-label">Получатели</span>
           {audience === "all" ? <div className="ops-select"><Icon name="team" />Все экипажи ({teams.length})</div>
-            : <label className="ops-select"><Icon name={audience === "team" ? "team" : "pin"} />
-              <span className="visually-hidden">Получатели</span>
-              <select name="recipient" value={recipient} required onChange={event => setRecipient(event.target.value)} disabled={pending}>
+            : <div className="ops-select"><Icon name={audience === "team" ? "team" : "pin"} />
+              <select name="recipient" aria-labelledby="ops-recipient-label" value={recipient} required
+                onChange={event => setRecipient(event.target.value)} disabled={pending}>
                 <option value="">{audience === "team" ? "Выберите команду" : "Выберите этап"}</option>
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select><Icon name="chevron" />
-            </label>}
+            </div>}
         </div>
         {message.trim() && <div className="ops-message-preview">
           <span>Предпросмотр в комнате{target ? ` · ${target.label}` : ""}</span>
@@ -154,7 +164,7 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
         {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
         <button type="submit" className="button primary" name="action" value="announce"
           disabled={pending || !message.trim() || (audience !== "all" && !target)}>
-          <Icon name="telegram" />{pending ? "Отправляем…" : "Отправить"}
+          <Icon name={isHint ? "light" : "message"} />{pending ? "Отправляем…" : "Отправить"}
         </button>
       </form>}
   </section>;
@@ -163,9 +173,13 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint }: {
 function GameControl({ game, workspace }: { game: string; workspace: GameOperationWorkspace }) {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
-    const result = await operateGame(game, previous, form);
-    if (!result.error && form.get("action") === "finish") setConfirmFinish(false);
-    return result;
+    try {
+      const result = await operateGame(game, previous, form);
+      if (!result.error && form.get("action") === "finish") setConfirmFinish(false);
+      return result;
+    } catch {
+      return { error: "Нет подтверждения действия. Когда связь вернётся, проверьте состояние игры перед повтором." };
+    }
   }, {});
   const { phase, version, teams, stageCount, remainingSeconds, registrationOpen } = workspace;
   const inGame = phase === "active" || phase === "paused";

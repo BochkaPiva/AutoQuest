@@ -51,7 +51,7 @@ export async function operateGame(game: string, _previous: Feedback, form: FormD
   if (!supabase || !session?.data?.claims.sub) return { error: "Войдите снова, чтобы продолжить." };
   const { data, error } = action === "announce" && audience !== null
     ? await supabase.rpc("send_game_notice", {
-      game, version, message, kind: audience === "stage" || (audience === "team" && form.get("kind") === "hint") ? "hint" : "message",
+      game, version, message, kind: audience === "stage" || form.get("kind") === "hint" ? "hint" : "message",
       team, stage: stage === null ? null : Number(stage),
     })
     : await supabase.rpc("operate_game", { game, action, version, message });

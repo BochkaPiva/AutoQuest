@@ -33,8 +33,9 @@ const events: Record<GameAuditKind, { label: string; icon: Parameters<typeof Ico
 
 function JournalEvent({ entry, clock, team }: { entry: GameAuditEntry; clock: Intl.DateTimeFormat; team?: TeamTone }) {
   const event = events[entry.kind];
-  const messageLabel = entry.team ? "Сообщение команде" : entry.stage !== null ? "Подсказка по этапу"
-    : entry.noticeKind === "hint" ? "Общая подсказка" : event.label;
+  const isHint = entry.noticeKind === "hint";
+  const messageLabel = entry.team ? (isHint ? "Подсказка команде" : "Сообщение команде")
+    : entry.stage !== null ? "Подсказка по этапу" : isHint ? "Общая подсказка" : event.label;
   const actor = entry.actor ? playerHandle(entry.actor) : null;
   const stage = entry.stage !== null ? `Этап ${entry.stage}` : "";
   const location = entry.location ? [stage, entry.location].filter(Boolean).join(" · ") : stage;
