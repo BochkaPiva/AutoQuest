@@ -12,6 +12,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
+    "test:e2e": "playwright test",
+    "db:types": "node scripts/supabase-types.mjs",
     "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs"
   },
   "dependencies": {
@@ -30,6 +32,7 @@
     "tus-js-client": "4.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

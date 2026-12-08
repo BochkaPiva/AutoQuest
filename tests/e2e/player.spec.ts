@@ -1,0 +1,56 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+
+test("игрок входит по коду, создаёт профиль и открывает рейтинг", async ({ page, request }) => {
+  const mailpit = process.env.TEST_MAILPIT_URL;
+  if (!mailpit || !["localhost", "127.0.0.1"].includes(new URL(mailpit).hostname)) {
+    throw new Error("Set TEST_MAILPIT_URL to the Mailpit URL from local Supabase.");
+  }
+  const alias = `qa_${randomUUID().slice(0, 8)}`;
+  const email = `${alias}@example.com`;
+  await page.goto("/");
+  await page.getByRole("link", { name: "Войти", exact: true }).click();
+  await page.getByRole("link", { name: "По e-mail" }).click();
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.getByRole("button", { name: "Получить код" }).click();
+  await expect(page.getByRole("heading", { name: "Проверь почту" })).toBeVisible();
+
+  let code: string | undefined;
+  await expect.poll(async () => {
+    const inbox = await request.get(`${mailpit}/api/v1/search`, { params: { query: `to:${email}` } });
+    const message = (await inbox.json()).messages?.[0];
+    if (!message) return false;
+    const detail = await request.get(`${mailpit}/api/v1/message/${message.ID}`);
+    const { HTML } = await detail.json();
+    code = HTML?.match(/<strong>(\d{6,10})<\/strong>/)?.[1];
+    return Boolean(code);
+  }).toBe(true);
+  await page.getByLabel("Код из письма").fill(code!);
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
+
+  await page.getByLabel("Никнейм").fill(alias);
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("button", { name: "Выбрать город" }).click();
+  await page.getByRole("button", { name: "Омск", exact: true }).click();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByLabel("Принимаю правила сообщества").check();
+  await page.getByLabel("Даю согласие на обработку персональных данных").check();
+  await page.getByRole("button", { name: "Создать профиль" }).click();
+  await expect(page).toHaveURL(/\/games$/);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/games$/);
+
+  await page.getByLabel("Тема оформления").tap();
+  await page.getByRole("button", { name: "Светлая" }).tap();
+  await page.getByRole("link", { name: "Рейтинг" }).click();
+  await expect(page.getByRole("heading", { name: "Командный зачёт" })).toBeVisible();
+  await page.getByLabel(/^Выбрать сезон/).click();
+  await expect(page.getByRole("list", { name: "Сезоны" })).toBeVisible();
+  await page.getByRole("list", { name: "Сезоны" }).getByRole("link").first().click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  await page.goto("/operations/admin");
+  await expect(page.getByText("У аккаунта нет действующего городского назначения.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Добавить город" })).toHaveCount(0);
+});

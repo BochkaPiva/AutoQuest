@@ -60,9 +60,9 @@ export async function operateGame(game: string, _previous: Feedback, form: FormD
   const session = await supabase?.auth.getClaims();
   if (!supabase || !session?.data?.claims.sub) return { error: "Войдите снова, чтобы продолжить." };
   const notice = { game, version, message, kind: audience === "stage" || form.get("kind") === "hint" ? "hint" : "message",
-    team, stage: stage === null ? null : Number(stage) };
+    team: typeof team === "string" ? team : null, stage: stage === null ? null : Number(stage) };
   const { data, error } = action === "announce" && audience !== null
-    ? requestId
+    ? typeof requestId === "string" && requestId
       ? await supabase.rpc("dispatch_game_notice", { ...notice, request_id: requestId, telegram: wantsTelegram })
       : await supabase.rpc("send_game_notice", notice)
     : await supabase.rpc("operate_game", { game, action, version, message });

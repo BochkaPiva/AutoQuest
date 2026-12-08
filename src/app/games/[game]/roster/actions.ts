@@ -34,7 +34,7 @@ export async function saveRoster(game: string, _state: RosterFeedback, form: For
   const intent = form.get("intent");
   if (intent !== "save" && intent !== "lock") return { error: "Выберите действие." };
   if (members.length + guests.length > 20 || !members.every(isGameId)
-    || guests.includes(null)) return { error: "Проверьте состав и @ники гостей." };
+    || !guests.every((guest) => guest !== null)) return { error: "Проверьте состав и @ники гостей." };
 
   const supabase = await serverSupabase();
   const session = await supabase?.auth.getClaims();

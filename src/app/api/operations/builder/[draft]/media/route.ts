@@ -4,6 +4,7 @@ import { isGameId } from "@/lib/game-registration";
 import { gameMediaLimit, isGameMediaMime, isGameMediaSlot, type GameMedia } from "@/lib/game-media";
 import { mediaStorage, privateMediaHeaders, serveGameMedia, type StoredGameMedia } from "@/lib/game-media-server";
 import { serverSupabase } from "@/lib/supabase/server";
+import { jsonObject } from "@/lib/supabase/json";
 
 type Context = { params: Promise<{ draft: string }> };
 type Storage = NonNullable<ReturnType<typeof mediaStorage>>;
@@ -57,7 +58,7 @@ export async function POST(request: Request, { params }: Context) {
       if (message === "builder_locked") return reply({ error: "locked" }, 409);
       return reply({ error: "unavailable" }, 503);
     }
-    if (reservation.data?.ready) return reply({ media: reservation.data as GameMedia });
+    if (jsonObject(reservation.data)?.ready === true) return reply({ media: reservation.data as GameMedia });
     const path = `${draft.toLowerCase()}/${medium}`;
     if (data.resume === true) {
       const object = await storage.fetchObject(path, "HEAD", null).catch(() => null);

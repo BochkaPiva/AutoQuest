@@ -4,6 +4,8 @@
 /coverage/
 /.vercel/
 /.playwright-mcp/
+/playwright-report/
+/test-results/
 /supabase/.temp/
 /supabase/.branches/
 *.tsbuildinfo

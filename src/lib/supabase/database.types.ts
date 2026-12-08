@@ -1,0 +1,321 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+
+  "public": {
+          Tables: {
+            "profiles": {
+                  Row: {
+                    "display_name": string | null,"home_city": string | null,"id": string,"legacy_nickname": string | null,"nickname": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "display_name"?: string | null,"home_city"?: string | null,"id": string,"legacy_nickname"?: string | null,"nickname"?: string | null
+                  }
+                  Update: {
+                    "display_name"?: string | null,"home_city"?: string | null,"id"?: string,"legacy_nickname"?: string | null,"nickname"?: string | null
+                  }
+                  Relationships: [
+
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "add_managed_city":
+{ Args: { "name": string,"slug": string,"time_zone": string }; Returns: string
+                           },
+"answer_game_guest":
+{ Args: { "accept": boolean,"game": string,"team": string }; Returns: undefined
+                           },
+"answer_team_invite":
+{ Args: { "accept_invite": boolean,"invite_id": string }; Returns: undefined
+                           },
+"change_city_access":
+{ Args: { "action": string,"city"?: string,"game"?: string,"invite"?: string,"nickname"?: string }; Returns: string
+                           },
+"city_admin_workspace":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"city_role_history":
+{ Args: { "city": string }; Returns: Json
+                           },
+"claim_telegram_notice_jobs":
+{ Args: { "batch_size"?: number }; Returns: {
+              "chat": string,"game": string,"job": string,"kind": string,"lease": string,"message": string
+            }[]
+                           },
+"complete_player_profile":
+{ Args: { "p_acceptances": Json,"p_city": string,"p_name": string,"p_nickname": string }; Returns: undefined
+                           },
+"confirm_game_results":
+{ Args: { "expected_version": number,"game": string }; Returns: string
+                           },
+"create_team":
+{ Args: { "team_name": string }; Returns: undefined
+                           },
+"dispatch_game_notice":
+{ Args: { "game": string,"kind": string,"message": string,"request_id": string,"stage"?: number,"team"?: string,"telegram"?: boolean,"version": number }; Returns: string
+                           },
+"edit_game_roster":
+{ Args: { "game": string,"guests": (string)[],"members": (string)[] }; Returns: undefined
+                           },
+"edit_player_card":
+{ Args: { "p_avatar": string,"p_avatar_mode": string,"p_city": string,"p_handle": string,"p_name": string,"p_show_name": boolean }; Returns: undefined
+                           },
+"entry_documents":
+{ Args: { "p_kind"?: string }; Returns: Json
+                           },
+"finish_telegram_notice_job":
+{ Args: { "job": number,"lease": string,"outcome": string,"retry_delay"?: number }; Returns: boolean
+                           },
+"game_announcement_details":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_audit_page":
+{ Args: { "before_at"?: string,"before_id"?: number,"category"?: string,"game": string,"team"?: string }; Returns: Json
+                           },
+"game_builder_check":
+{ Args: { "draft": string,"expected_version": number,"payload": Json }; Returns: boolean
+                           },
+"game_builder_create":
+{ Args: { "city": string }; Returns: string
+                           },
+"game_builder_publish":
+{ Args: { "draft": string,"expected_version": number }; Returns: string
+                           },
+"game_builder_save":
+{ Args: { "draft": string,"expected_version": number,"payload": Json }; Returns: number
+                           },
+"game_builder_workspace":
+{ Args: { "draft"?: string }; Returns: Json
+                           },
+"game_catalog":
+{ Args: { "city"?: string,"game"?: string,"since"?: string }; Returns: Json
+                           },
+"game_cities":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"game_media_author":
+{ Args: { "draft": string,"medium": string,"writing"?: boolean }; Returns: Json
+                           },
+"game_media_reserve":
+{ Args: { "bytes": number,"draft": string,"medium": string,"mime": string,"slot": string,"stage": string }; Returns: Json
+                           },
+"game_media_room":
+{ Args: { "game": string,"purpose": string,"stage": number }; Returns: Json
+                           },
+"game_media_stream":
+{ Args: { "game": string,"medium": string,"purpose": string,"stage": number }; Returns: Json
+                           },
+"game_media_verify":
+{ Args: { "medium": string }; Returns: boolean
+                           },
+"game_operation_workspace":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_result_contribution":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_results_workspace":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_room":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_roster_workspace":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_telegram_delivery":
+{ Args: { "game": string }; Returns: Json
+                           },
+"invite_to_team":
+{ Args: { "player_nickname": string }; Returns: undefined
+                           },
+"lock_game_roster":
+{ Args: { "game": string }; Returns: undefined
+                           },
+"open_game_room_hint":
+{ Args: { "game": string,"stage": number }; Returns: boolean
+                           },
+"operate_game":
+{ Args: { "action": string,"game": string,"message"?: string,"version": number }; Returns: string
+                           },
+"operator_games":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"player_avatar":
+{ Args: { "p_handle": string,"p_version": string }; Returns: string
+                           },
+"player_card":
+{ Args: { "p_handle"?: string }; Returns: Json
+                           },
+"player_handle_available":
+{ Args: { "p_handle": string }; Returns: boolean
+                           },
+"player_stats":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"player_telegram":
+{ Args: { "p_action"?: string,"p_hash"?: string }; Returns: Json
+                           },
+"reopen_game_results":
+{ Args: { "game": string,"reason": string,"request_id": string,"version": number }; Returns: string
+                           },
+"resolve_game_incident":
+{ Args: { "action": string,"code"?: string,"game": string,"player"?: string,"reason"?: string,"request_id": string,"seconds"?: number,"stage"?: number,"team"?: string,"version": number }; Returns: string
+                           },
+"save_player_profile":
+{ Args: { "p_city": string,"p_edit_name"?: boolean,"p_name"?: string,"p_nickname": string }; Returns: undefined
+                           },
+"season_team_ranking":
+{ Args: { "city"?: string,"season_start"?: string }; Returns: Json
+                           },
+"send_game_notice":
+{ Args: { "game": string,"kind": string,"message": string,"stage"?: number,"team"?: string,"version": number }; Returns: string
+                           },
+"submit_game_room_code":
+{ Args: { "code": string,"game": string,"stage": number }; Returns: Json
+                           },
+"submit_game_room_riddle":
+{ Args: { "answer": string,"game": string,"stage": number }; Returns: Json
+                           },
+"submit_game_roster":
+{ Args: { "game": string,"guests": (string)[],"members": (string)[] }; Returns: undefined
+                           },
+"team_screen_details":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"team_workspace":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"telegram_bot_event":
+{ Args: { "p_action": string,"p_at"?: string,"p_chat"?: number,"p_hash"?: string,"p_label"?: string,"p_player"?: string }; Returns: Json
+                           },
+"telegram_team_allowed":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+
+          }
+        }
+} as const

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { serverSupabase } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database";
 import { normalizeHandle } from "@/lib/player-identity";
 
 export type TeamActionState = { error?: string; notice?: string };
@@ -20,9 +21,9 @@ const errors: Record<string, string> = {
   telegram_required: "Подключи ШУМа в профиле, чтобы вступить в постоянный экипаж.",
 };
 
-async function mutate(
-  action: "create_team" | "invite_to_team" | "answer_team_invite",
-  params: Record<string, string | boolean>,
+async function mutate<Action extends "create_team" | "invite_to_team" | "answer_team_invite">(
+  action: Action,
+  params: Database["public"]["Functions"][Action]["Args"],
 ): Promise<TeamActionState> {
   const supabase = await serverSupabase();
   const session = await supabase?.auth.getClaims();

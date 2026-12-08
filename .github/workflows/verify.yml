@@ -1,0 +1,47 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'codex/**']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: Start local Supabase
+        run: |
+          npx --yes supabase@3.5.0 start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,supavisor
+          supabase_env="$(npx --yes supabase@3.5.0 status -o env)"
+          eval "$supabase_env"
+          {
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
+            printf 'TEST_MAILPIT_URL=%s\n' "$MAILPIT_URL"
+          } >> "$GITHUB_ENV"
+      - run: npm run db:types -- --check
+      - name: Verify the SQL game flow
+        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/field-incidents.sql
+      - name: Prepare onboarding documents
+        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/onboarding-fixture.sql
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

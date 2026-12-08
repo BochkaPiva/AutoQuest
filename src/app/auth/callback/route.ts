@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { serverSupabase } from "@/lib/supabase/server";
+import { jsonObject } from "@/lib/supabase/json";
 import { siteOrigin } from "@/lib/config";
 import { authDestination, authDestinationCookie, secondFactorUrl, securityEmailIntentCookie } from "@/lib/auth-destination";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
   if (linkingPlayer) {
     if (data.user?.id !== linkingPlayer) return finish(account("login_failed"));
     const status = await supabase.rpc("player_telegram");
-    if (!status.error && status.data?.loginMatches) return finish(account("login_linked"));
+    if (!status.error && jsonObject(status.data)?.loginMatches === true) return finish(account("login_linked"));
     const identities = await supabase.auth.getUserIdentities();
     const telegram = identities.data?.identities.find((identity) => identity.provider === "custom:telegram");
     if (telegram) {

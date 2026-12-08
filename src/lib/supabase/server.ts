@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { authCookieOptions, supabaseConfig } from "@/lib/config";
+import type { Database } from "./database";
 
 export async function isCanonicalAuthRequest(origin: string) {
   const request = await headers();
@@ -15,7 +16,7 @@ export async function serverSupabase() {
   if (!config) return null;
 
   const cookieStore = await cookies();
-  return createServerClient(config.url, config.key, {
+  return createServerClient<Database>(config.url, config.key, {
     cookieOptions: authCookieOptions,
     cookies: {
       getAll: () => cookieStore.getAll(),

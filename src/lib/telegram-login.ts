@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { after } from "next/server";
+import { jsonObject } from "@/lib/supabase/json";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
 import type { serverSupabase } from "@/lib/supabase/server";
 import { tryTelegramWelcome } from "@/lib/telegram-server";
@@ -72,7 +73,7 @@ export async function exchangeTelegramCode(config: { clientId: string; clientSec
 
 export async function finishTelegramLogin(supabase: Client, playerId: string, destination: string) {
   const status = await supabase.rpc("player_telegram");
-  if (status.data?.loginConflict) {
+  if (jsonObject(status.data)?.loginConflict === true) {
     await supabase.auth.signOut({ scope: "local" });
     return null;
   }
