@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { siteOrigin, supabaseConfig } from "@/lib/config";
 
@@ -40,22 +42,29 @@ export async function telegramBotEvent(args: BotEvent): Promise<{ result: string
   return response.error ? null : response.data;
 }
 
-export async function deliverShum(chat: string, text: string, link: ShumLink, photoPath?: string): Promise<BotDelivery> {
+export async function deliverShum(chat: string, text: string, link: ShumLink, photo?: Blob): Promise<BotDelivery> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const origin = siteOrigin();
   const chatId = Number(chat);
   if (!token || !origin?.startsWith("https://") || !Number.isSafeInteger(chatId) || chatId <= 0) return { status: "failed" };
   try {
-    const method = photoPath ? "sendPhoto" : "sendMessage";
-    const content = photoPath ? { photo: new URL(photoPath, origin).href, caption: text } : { text };
+    const replyMarkup = { inline_keyboard: [[{ text: link.title, url: new URL(link.path, origin).href }]] };
+    const method = photo ? "sendPhoto" : "sendMessage";
+    let payload: FormData | string;
+    if (photo) {
+      payload = new FormData();
+      payload.set("chat_id", String(chatId));
+      payload.set("photo", photo, "shum-telegram-welcome.jpg");
+      payload.set("caption", text);
+      payload.set("reply_markup", JSON.stringify(replyMarkup));
+    } else {
+      payload = JSON.stringify({ chat_id: chatId, text, reply_markup: replyMarkup });
+    }
     const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId, ...content,
-        reply_markup: { inline_keyboard: [[{ text: link.title, url: new URL(link.path, origin).href }]] },
-      }),
-      signal: AbortSignal.timeout(photoPath ? 8000 : 4500),
+      headers: photo ? undefined : { "content-type": "application/json" },
+      body: payload,
+      signal: AbortSignal.timeout(photo ? 8000 : 4500),
     });
     const body = await response.json().catch(() => null);
     if (response.ok && body?.ok === true) return { status: "sent" };
@@ -78,8 +87,11 @@ export async function sendShum(chat: string, text: string, link: ShumLink): Prom
 
 export async function sendShumWelcome(chat: string, text: string): Promise<BotResult> {
   const link = { title: "Открыть MADZONE", path: "/" };
-  const photo = await deliverShum(chat, text, link, "/images/shum-telegram-welcome.jpg");
-  return photo.status === "failed" ? sendShum(chat, text, link) : botResult(photo);
+  const image = await readFile(join(process.cwd(), "public/images/shum-telegram-welcome.jpg")).catch(() => null);
+  if (!image) return sendShum(chat, text, link);
+  const photo = new Blob([new Uint8Array(image)], { type: "image/jpeg" });
+  const delivery = await deliverShum(chat, text, link, photo);
+  return delivery.status === "failed" ? sendShum(chat, text, link) : botResult(delivery);
 }
 
 export async function tryTelegramWelcome(playerId: string) {
