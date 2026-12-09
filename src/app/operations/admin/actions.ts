@@ -7,7 +7,7 @@ import { isGameId } from "@/lib/game-registration";
 import { normalizeHandle } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
 
-type Feedback = { error?: string; notice?: string; mfa?: boolean };
+type Feedback = { error?: string; notice?: string; mfa?: boolean; conflict?: boolean };
 const messages: Record<string, string> = {
   forbidden: "Для этого действия нужен доступ к городу.",
   invalid_player: "Проверьте ник игрока.",
@@ -15,6 +15,8 @@ const messages: Record<string, string> = {
   last_operator: "Сначала назначьте другого диспетчера, чтобы игра осталась под контролем.",
   unchanged: "Назначение уже в этом состоянии или относится к другому городу.",
   city_occupied: "Сначала сними действующего коменданта или отзови ожидающее приглашение.",
+  assignment_changed: "Назначение изменилось. Проверь, у кого сейчас есть права.",
+  confirmation_required: "Открой карточку коменданта и подтверди отзыв с причиной.",
   unlimited_author: "У игрока уже есть бессрочный допуск. Чтобы заменить его разовыми, сначала отзови текущий.",
 };
 
@@ -23,17 +25,27 @@ export async function changeCityAccess(_previous: Feedback, form: FormData): Pro
   const city = form.get("city");
   const game = form.get("game");
   const invite = form.get("invite");
+  const commander = form.get("commander");
+  const assignedAt = form.get("assignedAt");
+  const request = form.get("request");
+  const reason = typeof form.get("reason") === "string" ? String(form.get("reason")).trim().replace(/\s+/g, " ") : "";
   const rawNickname = form.get("nickname");
   const nickname = typeof rawNickname === "string" ? normalizeHandle(rawNickname.replace(/^@/, "")) : null;
   if (typeof action !== "string" || !Object.hasOwn(cityActions, action)
     || (city !== null && (typeof city !== "string" || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(city)))
     || (game !== null && !isGameId(game)) || (invite !== null && !isGameId(invite))
     || (rawNickname !== null && !nickname)) return { error: "Проверьте данные назначения." };
+  if (action === "revoke_admin" && (typeof city !== "string" || !isGameId(commander) || !isGameId(request)
+    || typeof assignedAt !== "string" || assignedAt.length > 40 || !Number.isFinite(Date.parse(assignedAt)) || reason.length < 3 || reason.length > 300))
+    return { error: "Укажи причину отзыва и проверь назначение." };
   const session = await playerSession();
   if (!session) return { error: "Войдите снова." };
-  const { data, error } = await session.supabase.rpc("change_city_access", { action, city, game, invite, nickname });
+  const { data, error } = action === "revoke_admin" && typeof city === "string" && isGameId(commander) && isGameId(request) && typeof assignedAt === "string"
+    ? await session.supabase.rpc("revoke_city_commander", { city, commander, assigned_at: assignedAt, reason, request_id: request })
+    : await session.supabase.rpc("change_city_access", { action, city, game, invite, nickname });
   if (error) return { error: "Не удалось выполнить действие. Проверьте текущее назначение перед повтором." };
   if (data === "mfa") return { error: "Снова подтвердите второй фактор.", mfa: true };
+  if (data === "assignment_changed") return { error: messages.assignment_changed, conflict: true };
   refresh();
   if (data === "ok") return { notice: "Назначение обновлено." };
   return { error: typeof data === "string" && Object.hasOwn(messages, data) ? messages[data] : "Действие недоступно." };

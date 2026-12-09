@@ -60,7 +60,7 @@ export function ControlShell({ section, nickname, requests, reviews, detail, chi
         <strong>{controlPages[section].title}</strong>
       </nav>
       <div className="control-session"><span><ShieldCheck />Защищённая сессия</span><Link href="/account"><LogOut />В платформу</Link></div>
-      <div className="control-mobile-head">{detail ? <><Link href={detail.back} aria-label="Назад" className="control-icon"><ArrowLeft /></Link>
+      <div className="control-mobile-head">{detail ? <><Link href={detail.back} scroll={false} aria-label="Назад" className="control-icon"><ArrowLeft /></Link>
         <strong>{detail.title}</strong></> : brand()}
         <Link href={controlUrl("menu")} className="control-icon" aria-label="Меню Командования"><MoreHorizontal /></Link>
       </div>

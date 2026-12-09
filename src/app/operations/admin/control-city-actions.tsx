@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { secondFactorUrl } from "@/lib/auth-destination";
 import { normalizeHandle } from "@/lib/player-identity";
@@ -19,12 +20,15 @@ const operations = {
   revoke_operator: { title: "Отозвать доступ к пульту", confirm: "Отозвать доступ" },
 };
 
-export function CityDecision({ action, label, slug, name, request, destination, player, game, games = [] }: {
+export function CityDecision({ action, label, slug, name, request, destination, player, game, games = [], assignment }: {
   action: keyof typeof operations; label: string; slug: string; name: string; request: string; destination: string;
   player?: string; game?: string; games?: { id: string; title: string }[];
+  assignment?: { id: string; date: string };
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   const [nickname, setNickname] = useState("");
+  const [reason, setReason] = useState("");
   const [lookup, setLookup] = useState<Awaited<ReturnType<typeof findPlayerByHandle>>>();
   const search = !player && ["invite", "grant_author", "grant_operator"].includes(action);
   const candidate = search ? normalizeHandle(nickname) : null;
@@ -34,7 +38,10 @@ export function CityDecision({ action, label, slug, name, request, destination, 
   const [state, submit, pending] = useActionState(async (previous: Awaited<ReturnType<typeof changeCityAccess>>, data: FormData) => {
     try {
       const result = await changeCityAccess(previous, data);
-      if (result.notice) form.current?.closest("dialog")?.close();
+      if (result.notice) {
+        setReason("");
+        form.current?.closest("dialog")?.close();
+      }
       return result;
     } catch { return { error: "Ответ не получен. Проверь текущее назначение перед повтором." }; }
   }, {});
@@ -68,6 +75,13 @@ export function CityDecision({ action, label, slug, name, request, destination, 
     <form ref={form} action={submit} className="control-form" aria-busy={pending} onReset={event => event.preventDefault()}>
       <p>{name}{player && ` · @${player}`}</p>
       <input type="hidden" name="action" value={action} /><input type="hidden" name="city" value={slug} />
+      {action === "revoke_admin" && assignment && <>
+        <input type="hidden" name="commander" value={assignment.id} />
+        <input type="hidden" name="assignedAt" value={assignment.date} />
+        <input type="hidden" name="request" value={request} />
+        <label>Причина (обязательно)<textarea rows={3} name="reason" value={reason} onChange={event => setReason(event.target.value)}
+          required minLength={3} maxLength={300} /></label>
+      </>}
       {action === "grant_author" && <input type="hidden" name="invite" value={request} />}
       {player && action !== "revoke_admin" && <input type="hidden" name="nickname" value={player} />}
       {search && <><label>Игровой ник<input name="nickname" value={nickname} autoCapitalize="none" autoComplete="off" required
@@ -79,9 +93,13 @@ export function CityDecision({ action, label, slug, name, request, destination, 
       <div className="control-note"><small>{context}</small></div>
       {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
       <div className="control-dialog-actions"><button type="button" className="control-button" disabled={pending} onClick={() => form.current?.closest("dialog")?.close()}>Отмена</button>
-        <button type="submit" className={`control-button ${danger ? "is-danger" : "is-primary"}`} disabled={pending || search && (!candidate || lookup?.nickname !== candidate)}>
+        {state.conflict ? <button type="button" className="control-button is-primary" onClick={() => {
+          form.current?.closest("dialog")?.close();
+          router.refresh();
+        }}>Обновить карточку</button> : <button type="submit" className={`control-button ${danger ? "is-danger" : "is-primary"}`} disabled={pending || search && (!candidate || lookup?.nickname !== candidate)
+          || action === "revoke_admin" && (!assignment || reason.trim().length < 3)}>
           {pending ? "Сохраняем…" : info.confirm}
-        </button></div>
+        </button>}</div>
     </form>
   </ControlDialog>{state.notice && <span className="sr-only" role="status">{state.notice}</span>}</>;
 }

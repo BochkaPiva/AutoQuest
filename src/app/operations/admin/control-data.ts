@@ -7,6 +7,7 @@ export type ControlRow = {
   avatarVersion?: string | null; hasPicture?: boolean; motto?: string | null; members?: number;
   entries?: number; gameId?: string | null; draftId?: string | null; startsAt?: string | null;
   kind?: string | null; createdAt?: string | null; reviewedAt?: string | null; reason?: string | null; reviewVersion?: number;
+  actionTitle?: string; gameName?: string | null;
 };
 export type Catalog = { rows: ControlRow[]; total: number; pending: number; reviewed: number };
 export type Decision = { action?: string; date: string | null; actor: string | null; reason: string | null };
@@ -31,7 +32,7 @@ export const auditLabels: Record<string, string> = {
   grant_captain: "Выдан допуск капитана", revoke_captain: "Допуск капитана отозван",
   restrict_player: "Доступ ограничен", restore_player: "Доступ восстановлен", archive_game: "Игра в архиве", archive_draft: "Черновик в архиве",
   team_submitted: "Заявка экипажа подана", approved: "Заявка экипажа одобрена", rejected: "Заявка экипажа отклонена",
-  game_approved: "Игра опубликована", game_changes_requested: "Маршрут возвращён автору",
+  game_submitted: "Маршрут отправлен на проверку", game_approved: "Игра опубликована", game_changes_requested: "Маршрут возвращён автору",
 };
 
 export function auditLabel(status: string | null | undefined) {
@@ -40,6 +41,16 @@ export function auditLabel(status: string | null | undefined) {
 
 export const together = (...values: (string | null | undefined)[]) => values.filter(Boolean).join(" · ");
 export const handle = (nickname?: string | null) => nickname ? `@${nickname}` : undefined;
+
+export const journalZone = "Asia/Omsk";
+
+const journalDateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeZone: journalZone });
+export function journalDate(value?: string | null) {
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.valueOf()) ? journalDateFormat.format(date).replace(/\sг\.$/, "") : "Дата неизвестна";
+}
+
+export const eventTitle = (row: ControlRow) => row.actionTitle ?? auditLabel(row.status);
 
 export function when(value?: string | null, zone = "Asia/Omsk", part: "full" | "date" | "time" = "full") {
   if (!value) return "—";

@@ -32,7 +32,8 @@ export function ControlCityDetail({ city, summary, history, view, destination }:
     {active && <section><h3>Комендант</h3>{city.admin ? <>
       <DetailLine icon={UserRound} title={`@${city.admin}`} sub={together(summary.commander?.name, summary.commander?.date && when(summary.commander.date, summary.zone, "date"))}
         href={summary.commander?.id ? controlUrl("players", { item: summary.commander.id }) : undefined} />
-      <CityDecision {...common} request={randomUUID()} action="revoke_admin" player={city.admin} label="Отозвать права" />
+      {summary.commander?.nickname === city.admin && <CityDecision key={`${summary.commander.id}/${summary.commander.date}`}
+        {...common} request={randomUUID()} action="revoke_admin" player={city.admin} assignment={summary.commander} label="Отозвать права" />}
     </> : <><Notice title="Нет назначения">Владелец может принять управление свободным городом.</Notice>
       {!city.pending && <div className="control-actions"><CityDecision {...common} request={randomUUID()} action="appoint_self" label="Назначить себя" />
         <CityDecision {...common} request={randomUUID()} action="invite" label="Назначить игрока" /></div>}

@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Flag, Inbox, MapPin, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { PlayerMark } from "@/components/player-mark";
 import { avatarUrl } from "@/lib/player-card";
 import { teamPictureUrl } from "@/lib/team-moderation";
 import { controlUrl, type ControlSection } from "./control-shell";
-import { auditLabel, handle, statusLabels, together, when, type Catalog, type ControlCity, type ControlRow, type Overview } from "./control-data";
+import { eventTitle, handle, journalDate, journalZone, statusLabels, together, when, type Catalog, type ControlCity, type ControlRow, type Overview } from "./control-data";
 
 export function StatusLabel({ state, label }: { state?: string | null; label?: string }) {
   if (!state && !label) return null;
@@ -109,7 +109,8 @@ function catalogCells(row: ControlRow, section: CatalogSection): ReactNode[] {
     <StatusLabel key="status" state={row.status} label={row.status === "pending" ? "На рассмотрении" : undefined} />];
   if (section === "games") return [when(row.startsAt, row.zone), <StatusLabel state={row.status} key="status" />, row.entries ?? 0];
   if (section === "game_review") return [<StatusLabel key="rev" state={row.status} label={row.status === "pending" ? `v${row.reviewVersion}` : undefined} />];
-  return [auditLabel(row.status), together(handle(row.nickname), row.name, row.city), row.reason ?? "—"];
+  return [eventTitle(row), together(handle(row.nickname), row.name, row.gameName, row.city),
+    row.reason ?? (row.reviewVersion ? `Версия ${row.reviewVersion}` : "—")];
 }
 
 export function CatalogList({ section, data, selected, fields, page, size }: {
@@ -124,10 +125,15 @@ export function CatalogList({ section, data, selected, fields, page, size }: {
       const meta = section === "players" ? row.name : section === "games" ? together(row.city, gameType(row)) : together(row.city, handle(row.nickname));
       const mobileMeta = section === "players" ? together(row.name, row.city) : section === "games" ? together(row.city, when(row.startsAt, row.zone)) : meta;
       const href = controlUrl(section, { ...fields, page: page > 1 ? String(page) : undefined, item: row.id });
-      return <tr key={row.id} role="row" data-selected={selected === row.id}>
+      const day = section === "history" ? journalDate(row.createdAt) : undefined;
+      const startsDay = day && (index === 0 || day !== journalDate(data.rows[index - 1].createdAt));
+      return <Fragment key={row.id}>
+        {startsDay && <tr className="control-journal-day" role="row"><th colSpan={columns[section].length + 1} role="cell">{day}</th></tr>}
+        <tr role="row" data-selected={selected === row.id}>
         <th scope="row" role="rowheader"><Link href={href} scroll={false} prefetch={section === "game_review" ? false : undefined}
           aria-current={selected === row.id ? "true" : undefined} className="control-row-link">
-          {section === "history" ? <time aria-label={auditLabel(row.status)}>{when(row.createdAt, "Asia/Omsk", "time")}</time> : <>
+          {section === "history" ? <time dateTime={row.createdAt ?? undefined} aria-label={`${eventTitle(row)} · ${when(row.createdAt, journalZone, "time")}`}>
+            {when(row.createdAt, journalZone, "time")}</time> : <>
             {section === "game_review" ? <span className="control-inline-mark">{String(index + 1 + (page - 1) * size).padStart(2, "0")}</span>
               : section !== "games" && <EntityMark row={row} section={section} />}
             <span><strong>{main}</strong>{(section === "players" || section === "games" || section === "game_review") && <small className="control-desktop">{meta}</small>}
@@ -137,7 +143,7 @@ export function CatalogList({ section, data, selected, fields, page, size }: {
         </Link></th>
         {catalogCells(row, section).map((cell, index) => <td role="cell" key={index} data-cell={index}>{cell}</td>)}
         <td className="control-table-chevron"><ChevronRight aria-hidden="true" /></td>
-      </tr>;
+      </tr></Fragment>;
     })}</tbody>
   </table>
     <nav className="control-pagination" aria-label="Страницы каталога"><span>{(page - 1) * size + 1}–{Math.min(data.total, page * size)} из {data.total}</span>

@@ -68,6 +68,9 @@ export type Database = {
 "command_item":
 { Args: { "item": string,"section": string }; Returns: Json
                            },
+"command_journal":
+{ Args: { "city"?: string,"item"?: string,"kind"?: string,"page_offset"?: number,"page_size"?: number,"search"?: string,"since"?: string,"until_date"?: string }; Returns: Json
+                           },
 "command_launches":
 { Args: { "city"?: string }; Returns: Json
                            },
@@ -235,6 +238,9 @@ export type Database = {
                            },
 "review_game_draft":
 { Args: { "approve": boolean,"draft": string,"note"?: string,"review_version": number }; Returns: string
+                           },
+"revoke_city_commander":
+{ Args: { "assigned_at": string,"city": string,"commander": string,"reason": string,"request_id": string }; Returns: string
                            },
 "save_player_profile":
 { Args: { "p_city": string,"p_edit_name"?: boolean,"p_name"?: string,"p_nickname": string }; Returns: undefined

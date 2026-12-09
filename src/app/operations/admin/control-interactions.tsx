@@ -8,24 +8,33 @@ import { Check, Copy, ListFilter, Search, X } from "lucide-react";
 
 export { StageSegments } from "@/components/game-parts";
 
+function scrollKey(search: string) {
+  const query = new URLSearchParams(search);
+  for (const [name, value] of [...query]) {
+    if (!value.trim() || name === "page" && value === "1") query.delete(name);
+    else query.set(name, value.trim());
+  }
+  query.sort();
+  return `madzone/control-scroll?${query}`;
+}
+
 export function ControlViewport({ detail }: { detail: boolean }) {
-  const search = useSearchParams().toString();
+  const key = scrollKey(useSearchParams().toString());
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 899px)").matches;
     if (!mobile) return;
-    const key = `madzone/control-scroll?${search}`;
     const frame = requestAnimationFrame(() => {
       try { window.scrollTo(0, detail ? 0 : Number(sessionStorage.getItem(key)) || 0); }
       catch { if (detail) window.scrollTo(0, 0); }
     });
     function remember() {
-      if (new URLSearchParams(location.search).toString() !== search) return;
+      if (scrollKey(location.search) !== key) return;
       try { sessionStorage.setItem(key, String(window.scrollY)); }
       catch { /* Scroll restoration is optional if browser storage is unavailable. */ }
     }
     if (!detail) window.addEventListener("scroll", remember, { passive: true });
     return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", remember); };
-  }, [detail, search]);
+  }, [detail, key]);
   return null;
 }
 
@@ -51,7 +60,7 @@ export function ControlFilters({ placeholder, children, section, search = "" }: 
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => form.current?.requestSubmit(), delay);
   }
-  return <Form ref={form} action={pathname} className="control-filters" scroll={false}
+  return <Form ref={form} action={pathname} className="control-filters" scroll={false} replace
     onSubmit={() => window.clearTimeout(timer.current)} onChange={event => {
       if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement && event.target.type === "date") schedule(0);
     }}>
@@ -76,13 +85,13 @@ export function CopyHandle({ value }: { value: string }) {
   }}>{message === "Ник скопирован" ? <Check /> : <Copy />}</button><span role="status">{message}</span></span>;
 }
 
-export function ControlDialog({ title, trigger, children, danger = false, primary = false }: {
-  title: string; trigger: ReactNode; children: ReactNode; danger?: boolean; primary?: boolean;
+export function ControlDialog({ title, trigger, children, danger = false, primary = false, onClose }: {
+  title: string; trigger: ReactNode; children: ReactNode; danger?: boolean; primary?: boolean; onClose?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   function close() { ref.current?.close(); }
   return <><button type="button" className={`control-button ${danger ? "is-danger" : primary ? "is-primary" : ""}`} onClick={() => ref.current?.showModal()}>{trigger}</button>
-    <dialog ref={ref} className="control-dialog" aria-label={title}
+    <dialog ref={ref} className="control-dialog" aria-label={title} onClose={onClose}
       onCancel={event => { if (ref.current?.querySelector('[aria-busy="true"]')) event.preventDefault(); }}>
       <div className="control-dialog-head"><h2>{title}</h2><button className="control-icon" type="button" aria-label="Закрыть"
         onClick={() => { if (!ref.current?.querySelector('[aria-busy="true"]')) close(); }}><X /></button></div>
@@ -111,10 +120,11 @@ export function JournalEvent({ back, title, children }: { back: string; title: s
   </dialog></>;
 }
 
-export function JournalFilterSheet({ search, reset, children }: { search: string; reset: string; children: ReactNode }) {
+export function JournalFilterSheet({ search, reset, count, children }: { search: string; reset: string; count: number; children: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const pathname = usePathname();
-  return <div className="control-mobile control-journal-sheet"><ControlDialog title="Фильтры журнала" trigger={<><ListFilter />Фильтры</>}>
+  return <div className="control-mobile control-journal-sheet"><ControlDialog title="Фильтры журнала"
+    onClose={() => form.current?.reset()} trigger={<><ListFilter />Фильтры{count > 0 && ` · ${count}`}</>}>
     <Form ref={form} action={pathname} className="control-form" onSubmit={() => form.current?.closest("dialog")?.close()}>
       <input type="hidden" name="section" value="history" /><input type="hidden" name="q" value={search} />
       {children}

@@ -11,7 +11,7 @@ import { CrewDetail, EventDetail, GameDetail, PlayerDetail, RequestDetail } from
 import { ControlFilters, JournalEvent, JournalFilterSheet } from "./control-interactions";
 import { ReviewDetail } from "./control-review";
 import { ControlMenu, ControlShell, PageHeading, controlPages, controlUrl, type ControlSection } from "./control-shell";
-import { auditLabel, type Catalog, type ControlDetail, type ControlRow, type Overview } from "./control-data";
+import { eventTitle, journalDate, type Catalog, type ControlDetail, type ControlRow, type Overview } from "./control-data";
 
 export type AdminQuery = Partial<Record<"city" | "view" | "section" | "q" | "page" | "item" | "state" | "kind" | "tab" | "from" | "until" | "step", string>>;
 const size = 8;
@@ -119,16 +119,19 @@ export async function PlatformControl({ workspace, owner, query }: {
   const fields = { city, q, tab, state: tabs ? undefined : state, kind, from, until };
   const back = controlUrl(section, { ...fields, page: page > 1 ? String(page) : undefined });
   const wanted = typeof query.item === "string" && (isGameId(query.item) || section === "history" && /^(city-\d+|request-[0-9a-f-]{36})$/.test(query.item)) ? query.item : undefined;
-  const result = await supabase.rpc("command_catalog", filter);
+  const result = section === "history" ? await supabase.rpc("command_journal", {
+    city, search: filter.search, kind, since: from, until_date: until, page_offset: filter.page_offset, page_size: size,
+  }) : await supabase.rpc("command_catalog", filter);
   const data = result.data as Catalog | null;
   const first = section === "requests" || section === "teams" || section === "games" || section === "game_review";
   const itemResult = wanted && !data?.rows.some(row => row.id === wanted)
-    ? await supabase.rpc("command_catalog", { section, item: wanted, page_size: 1 }) : null;
+    ? section === "history" ? await supabase.rpc("command_journal", { item: wanted, page_size: 1 })
+      : await supabase.rpc("command_catalog", { section, item: wanted, page_size: 1 }) : null;
   const row = wanted ? data?.rows.find(candidate => candidate.id === wanted) ?? (itemResult?.data as Catalog | null)?.rows[0] : first ? data?.rows[0] : undefined;
   const view = section === "game_review" ? allowed(reviewViews, query.view) : undefined;
   const viewTitle = view ? reviewViews[view as keyof typeof reviewViews] : detailTitles[section];
   const detailBack = view && section === "game_review" && wanted ? controlUrl(section, { ...fields, item: wanted,
-    view: (view === "codes" || view === "media") ? "stage" : undefined, step: query.step }) : back;
+    page: page > 1 ? String(page) : undefined, view: (view === "codes" || view === "media") ? "stage" : undefined, step: query.step }) : back;
   const destination = controlUrl(section, { ...fields, page: page > 1 ? String(page) : undefined, item: wanted, view, step: query.step });
   const detailId = section === "games" ? row?.gameId : row?.id;
   const [details, route] = await Promise.all([
@@ -158,12 +161,14 @@ export async function PlatformControl({ workspace, owner, query }: {
           {section === "history" && <><Select name="kind" label="Все действия" value={kind} choices={journalKinds} />
             <input type="date" name="from" aria-label="С даты" defaultValue={from} /><input type="date" name="until" aria-label="По дату" defaultValue={until} min={from} /></>}
         </ControlFilters>
-        {section === "history" && <JournalFilterSheet search={q} reset={controlUrl("history", { q })}>
+        {section === "history" && <><JournalFilterSheet key={`${city}/${kind}/${from}/${until}`} search={q}
+          count={[city, kind, from || until].filter(Boolean).length} reset={controlUrl("history", { q })}>
           <label>Город<Select name="city" label="Все города" value={city} choices={cityChoices} /></label>
           <label>Тип события<Select name="kind" label="Все действия" value={kind} choices={journalKinds} /></label>
           <div className="control-period"><label>С даты<input type="date" name="from" defaultValue={from} /></label>
             <label>По дату<input type="date" name="until" defaultValue={until} min={from} /></label></div>
-        </JournalFilterSheet>}</div>
+        </JournalFilterSheet><p className="control-journal-period">{from && until ? `${journalDate(from)} – ${journalDate(until)}`
+          : from ? `С ${journalDate(from)}` : until ? `По ${journalDate(until)}` : "Весь период"} · Омское время</p></>}</div>
       <div className="control-split" data-inspector={Boolean(row) || Boolean(wanted)} data-wide={view === "preview"} data-journal={section === "history"}>
         <div className="control-list-panel"><CatalogList section={section} selected={row?.id} data={data} fields={fields} page={page} size={size} /></div>
         {row ? <aside className="control-inspector" aria-label={viewTitle}>
@@ -173,7 +178,7 @@ export async function PlatformControl({ workspace, owner, query }: {
             {section === "teams" && <CrewDetail row={row} detail={detail} />}
             {section === "games" && <GameDetail row={row} detail={detail} ownNickname={nickname} destination={destination} />}
             {section === "game_review" && <ReviewDetail row={row} draft={draft} detail={detail} fields={{ ...fields, page: page > 1 ? String(page) : undefined }} view={view} step={query.step} destination={destination} />}
-            {section === "history" && <JournalEvent back={back} title={auditLabel(row.status)}><EventDetail row={row} /></JournalEvent>}
+            {section === "history" && <JournalEvent back={back} title={eventTitle(row)}><EventDetail row={row} /></JournalEvent>}
           </>}
         </aside> : wanted && <aside className="control-inspector"><EmptyState>Запись недоступна.</EmptyState><Link href={back}>К списку</Link></aside>}
       </div>

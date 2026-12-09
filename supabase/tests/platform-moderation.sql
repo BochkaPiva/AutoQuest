@@ -38,6 +38,8 @@ declare
   game uuid;
   crew uuid;
   join_request uuid;
+  assigned_at timestamptz;
+  revoke_request uuid := gen_random_uuid();
   v integer;
   payload jsonb;
 begin
@@ -50,6 +52,10 @@ begin
   begin
     perform public.command_catalog('players');
     raise exception 'command catalog exposed';
+  exception when insufficient_privilege then assert sqlerrm = 'platform_forbidden'; end;
+  begin
+    perform public.command_journal();
+    raise exception 'command journal exposed';
   exception when insufficient_privilege then assert sqlerrm = 'platform_forbidden'; end;
   assert public.submit_team_creation(app,'Тестовый экипаж','Тестовый девиз') = app;
   assert public.submit_team_creation(app,'Тестовый экипаж','Тестовый девиз') = app;
@@ -79,6 +85,7 @@ begin
   assert public.change_city_access('grant_author','desk-test','desk_player',null,grant_id) = 'ok';
   assert public.command_city_summary('desk-test')->'authors'->0->>'remaining' = '1';
   assert public.command_catalog('history', 'desk-test', kind => 'access')->'rows'->0->>'status' is not null;
+  assert public.command_journal('desk-test', 'допуск организатора', 'access')->>'total' = '1';
 
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.team_profile()->>'motto' = 'Тестовый девиз';
@@ -125,6 +132,7 @@ begin
   assert public.game_builder_check(draft,v,null);
   assert (public.game_builder_workspace(draft)->'draft'->>'status') = 'draft';
   game := public.game_builder_publish(draft,v);
+  assert public.game_builder_publish(draft,v) = game;
   assert not (select published from madzone.games g where g.id = game);
   assert public.game_builder_workspace(draft)->'draft'->>'status' = 'pending';
 
@@ -132,6 +140,8 @@ begin
   assert public.game_review_queue('desk-test',null)->0->>'id' = draft::text;
   assert public.command_catalog('game_review','desk-test','desk_player','pending')->'rows'->0->>'id' = draft::text;
   assert public.command_catalog('games','desk-test',state => 'pending')->'rows'->0->>'id' = draft::text;
+  assert public.command_journal('desk-test','Маршрут отправлен на проверку','game')->>'total' = '1';
+  assert public.command_journal('desk-test','Маршрут отправлен на проверку','game')->'rows'->0->>'reviewVersion' = (v + 1)::text;
   assert public.command_launches('desk-test') = '[]'::jsonb;
   assert public.game_builder_workspace(draft)->'draft'->>'reviewer' = 'true';
   v := v + 1;
@@ -151,6 +161,7 @@ begin
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert (select published from madzone.games g where g.id = game);
+  assert public.command_journal('desk-test','Игра опубликована','game')->'rows'->0->>'reviewVersion' = v::text;
   assert public.command_launches('desk-test')->0->>'id' = game::text;
   perform set_config('request.jwt.claims',player_claims,true);
   assert (public.game_operation_workspace(game)->>'snapshotAt')::bigint > 0;
@@ -167,6 +178,21 @@ begin
   exception when insufficient_privilege then assert sqlerrm = 'player_restricted'; end;
   perform set_config('request.jwt.claims',owner_claims,true);
   assert public.change_platform_moderation(gen_random_uuid(),player,'restore_player','Тест восстановления') = 'ok';
+  update public.profiles set home_city = 'desk-test' where id = player;
+  assert public.command_journal('omsk','desk_player','access')->>'total' = '2';
+  select a.granted_at into assigned_at from madzone.city_admins a where a.city_slug = 'desk-test';
+  assert public.change_city_access('revoke_admin','desk-test') = 'confirmation_required';
+  assert public.revoke_city_commander('desk-test', player, assigned_at, 'Старая карточка', revoke_request) = 'assignment_changed';
+  assert public.revoke_city_commander('desk-test', auth.uid(), assigned_at - interval '1 second', 'Старая карточка', revoke_request) = 'assignment_changed';
+  assert public.revoke_city_commander('desk-test', auth.uid(), assigned_at, '  Завершена   передача  ', revoke_request) = 'ok';
+  assert public.revoke_city_commander('desk-test', auth.uid(), assigned_at, 'Завершена передача', revoke_request) = 'ok';
+  assert public.command_journal('desk-test','права коменданта отозваны','access')->>'total' = '1';
+  assert public.command_journal('desk-test','права коменданта отозваны','access')->'rows'->0->>'reason' = 'Завершена передача';
+  insert into madzone.admin_role_log (city_slug, action, reason, created_at) values
+    ('desk-test','revoke_admin','Граница суток','2026-01-03 17:59:59+00'),
+    ('desk-test','revoke_admin','Граница суток','2026-01-03 18:00:00+00');
+  assert public.command_journal('desk-test','Граница суток','access','2026-01-03','2026-01-03')->>'total' = '1';
+  assert public.command_journal('desk-test','Граница суток','access','2026-01-04','2026-01-04')->>'total' = '1';
 end;
 $$;
 rollback;

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { EntityMark, gameType, StatusLabel } from "./command-desk";
 import { CopyHandle } from "./control-interactions";
 import { controlUrl } from "./control-shell";
-import { auditLabel, handle, together, when, type ControlDetail, type ControlRow, type Decision } from "./control-data";
+import { eventTitle, handle, journalDate, journalZone, together, when, type ControlDetail, type ControlRow, type Decision } from "./control-data";
 import { ModerationForm } from "./moderation-form";
 
 export function DetailLine({ icon: Icon, title, sub, children, href }: {
@@ -120,9 +120,12 @@ export function GameDetail({ row, detail, ownNickname, destination }: { row: Con
 }
 
 export function EventDetail({ row }: { row: ControlRow }) {
-  return <><header className="control-entity-head"><div><h2>{auditLabel(row.status)}</h2><p>{when(row.createdAt, "Asia/Omsk")} · Омское время</p></div></header>
+  return <><header className="control-entity-head"><div><h2>{eventTitle(row)}</h2>
+    <p>{journalDate(row.createdAt)} · {when(row.createdAt, journalZone, "time")} · Омское время</p></div></header>
     <section><DetailLine icon={UserRound} title="Инициатор">{handle(row.nickname) ?? "—"}</DetailLine>
       <DetailLine icon={NotebookText} title="Объект">{row.name ?? "—"}</DetailLine>
+      {row.gameName && row.gameName !== row.name && <DetailLine icon={Flag} title="Игра">{row.gameName}</DetailLine>}
+      {row.reviewVersion && <DetailLine icon={Flag} title="Версия маршрута">{row.reviewVersion}</DetailLine>}
       {row.city && <DetailLine icon={MapPin} title="Город">{row.city}</DetailLine>}</section>
     {row.reason && <Notice title="Причина">{row.reason}</Notice>}
   </>;
