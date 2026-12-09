@@ -22,6 +22,19 @@ jobs:
       - run: npm run lint
       - name: Start local Supabase
         run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { createServer } from "node:net";
+
+          const configFile = "supabase/config.jsonc";
+          const config = JSON.parse(readFileSync(configFile, "utf8"));
+          const listener = createServer().listen(0, "0.0.0.0");
+          listener.once("listening", () => {
+            config.db.port = listener.address().port;
+            writeFileSync(configFile, JSON.stringify(config, null, 2) + "\n");
+            listener.close();
+          });
+          NODE
           npx --yes supabase@3.5.0 start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,supavisor
           supabase_env="$(npx --yes supabase@3.5.0 status -o env)"
           eval "$supabase_env"
