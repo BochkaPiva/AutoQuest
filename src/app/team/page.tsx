@@ -75,7 +75,7 @@ function CrewSheet({ team, details, profile }: { team: Crew; details: CrewDetail
             ))}
           </ul>
           {canManage && <details className="crew-invite-form">
-            <summary><Icon name="plus" />Пригласить игрока</summary>
+            <summary><span><Icon name="plus" />Пригласить игрока</span></summary>
             <InvitePlayerForm />
           </details>}
           {canManage && profile && <details className="crew-invite-form">

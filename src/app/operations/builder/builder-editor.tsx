@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SelectField } from "@/components/select-field";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Eye, File, GripVertical,
   LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Settings, Trash2, UserRound } from "lucide-react";
@@ -495,11 +496,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
             aria-label="Открыть тестовый прогон"><Eye /></button>}
         </div>
         <p className="builder-eyebrow">{panel === "preview" ? "Тестовый режим" : "Адаптивный вид игрока"}</p>
-        {panel === "preview" && payload.stages.length > 1 && <label className="builder-field builder-preview-select">
-          Этап<select value={previewStage?.id ?? ""} onChange={event => navigate("preview", event.target.value)}>
-            {payload.stages.map((value, index) => <option key={value.id} value={value.id}>{index + 1}. {value.title || "Без названия"}</option>)}
-          </select>
-        </label>}
+        {panel === "preview" && payload.stages.length > 1 && <SelectField className="builder-field builder-preview-select"
+          label="Этап" value={previewStage?.id ?? ""} onValueChange={value => navigate("preview", value)}
+          options={payload.stages.map((stage, index) => ({ value: stage.id, label: `${index + 1}. ${stage.title || "Без названия"}` }))} />}
         {stageUploadFailed ? <p className="builder-warning"><AlertTriangle size={18} />Вложение ещё не загружено. Повтори загрузку в редакторе.</p>
           : <DraftPreview key={previewKey} draft={scenario.id} stage={previewStage} duration={Math.max(0, payload.durationMinutes * 60)}
               position={previewStage ? payload.stages.indexOf(previewStage) + 1 : 0} total={payload.stages.length} />}

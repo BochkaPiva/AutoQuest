@@ -45,13 +45,21 @@ export function ControlFilters({ placeholder, children, section, search = "" }: 
   const current = useSearchParams();
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<number>(0);
+  const restoring = useRef(false);
   useEffect(() => {
     function restore() {
       const location = new URLSearchParams(window.location.search);
+      window.clearTimeout(timer.current);
+      restoring.current = true;
       for (const control of Array.from(form.current?.elements ?? [])) {
-        if ((control instanceof HTMLInputElement && ["search", "date"].includes(control.type)) || control instanceof HTMLSelectElement)
+        if (control instanceof HTMLSelectElement) {
           control.value = location.get(control.name) ?? "";
+          control.dispatchEvent(new Event("change", { bubbles: true }));
+        } else if (control instanceof HTMLInputElement && ["search", "date"].includes(control.type)) {
+          control.value = location.get(control.name) ?? "";
+        }
       }
+      restoring.current = false;
     }
     window.addEventListener("popstate", restore);
     return () => { window.clearTimeout(timer.current); window.removeEventListener("popstate", restore); };
@@ -62,7 +70,7 @@ export function ControlFilters({ placeholder, children, section, search = "" }: 
   }
   return <Form ref={form} action={pathname} className="control-filters" scroll={false} replace
     onSubmit={() => window.clearTimeout(timer.current)} onChange={event => {
-      if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement && event.target.type === "date") schedule(0);
+      if (!restoring.current && (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement && event.target.type === "date")) schedule(0);
     }}>
     <input type="hidden" name="section" value={section} />
     {current.get("tab") && <input type="hidden" name="tab" value={current.get("tab") ?? ""} />}

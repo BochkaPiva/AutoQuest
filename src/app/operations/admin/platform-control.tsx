@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SelectField } from "@/components/select-field";
 import { secondFactorUrl } from "@/lib/auth-destination";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
@@ -36,10 +37,11 @@ function dateValue(value?: string) {
   if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value && !value.startsWith("0000")) return value;
 }
 
-function Select({ name, label, value, choices }: { name: string; label: string; value?: string; choices: Record<string, string> }) {
-  return <select name={name} defaultValue={value ?? ""} aria-label={label}>
-    <option value="">{label}</option>{Object.entries(choices).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-  </select>;
+function Select({ name, label, fieldLabel, value, choices }: {
+  name: string; label: string; fieldLabel?: string; value?: string; choices: Record<string, string>;
+}) {
+  return <SelectField key={value} name={name} defaultValue={value ?? ""} label={fieldLabel} ariaLabel={fieldLabel ?? label}
+    options={[{ value: "", label }, ...Object.entries(choices).map(([value, label]) => ({ value, label }))]} />;
 }
 
 function Failure({ retry, authentication = false }: { retry: string; authentication?: boolean }) {
@@ -163,8 +165,8 @@ export async function PlatformControl({ workspace, owner, query }: {
         </ControlFilters>
         {section === "history" && <><JournalFilterSheet key={`${city}/${kind}/${from}/${until}`} search={q}
           count={[city, kind, from || until].filter(Boolean).length} reset={controlUrl("history", { q })}>
-          <label>Город<Select name="city" label="Все города" value={city} choices={cityChoices} /></label>
-          <label>Тип события<Select name="kind" label="Все действия" value={kind} choices={journalKinds} /></label>
+          <Select name="city" fieldLabel="Город" label="Все города" value={city} choices={cityChoices} />
+          <Select name="kind" fieldLabel="Тип события" label="Все действия" value={kind} choices={journalKinds} />
           <div className="control-period"><label>С даты<input type="date" name="from" defaultValue={from} /></label>
             <label>По дату<input type="date" name="until" defaultValue={until} min={from} /></label></div>
         </JournalFilterSheet><p className="control-journal-period">{from && until ? `${journalDate(from)} – ${journalDate(until)}`

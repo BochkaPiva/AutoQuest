@@ -96,11 +96,8 @@
 .ops-message-audience, .ops-journal-filters { display: grid; gap: 7px; }
 .ops-message-audience > span { font-size: .81rem; font-weight: 780; }
 .ops-select { display: flex; align-items: center; position: relative; gap: 8px; padding: 0 11px; min-width: 0; min-height: 44px; background: var(--surface); border-radius: 10px; border: 1px solid var(--line); color: var(--ink); font-size: .83rem; }
-.ops-select:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ops-select select { width: 100%; min-width: 0; min-height: 42px; appearance: none; border: 0; padding-inline-end: 14px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.ops-select select:focus-visible { outline: none; }
 .ops-select svg { flex: 0 0 17px; color: var(--subtle); pointer-events: none; }
-.ops-select svg:last-child:not(:first-child) { position: absolute; right: 9px; height: 16px; width: 16px; }
+.ops-team-filter { font-size: .83rem; }
 .ops-message-preview { padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; color: var(--subtle); font-size: .78rem; overflow-wrap: anywhere; }
 .ops-message-preview > div { display: flex; gap: 9px; align-items: flex-start; margin-top: 7px; }
 .ops-message-preview img { flex: 0 0 34px; }
@@ -142,7 +139,7 @@
   .ops-detail, .ops-compose, .ops-journal { gap: 16px; }
   .ops-team-facts, .ops-roster, .ops-message { max-width: 620px; }
   .ops-journal-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  .ops-journal-filters .ops-select { min-width: 155px; }
+  .ops-journal-filters .ops-team-filter { min-width: 155px; }
 }
 .ops-incidents h2 { font-size: clamp(1.3rem, 3.8vw, 1.65rem); }
 .ops-incident-link { justify-self: start; min-height: 44px; }

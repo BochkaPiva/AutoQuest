@@ -1,10 +1,88 @@
-.guide { max-width: 760px; display: grid; gap: 18px; }
-.guide .steps { padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--line); }
-.guide h1 { font-family: var(--font-section); }
-.guide :is(li, .safety) { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; padding: 16px 0; }
-.guide li { border-bottom: 1px solid var(--line); }
-.guide :is(li, .safety) > svg { color: var(--accent); margin-top: 3px; }
-.guide h2 { font-size: 1.08rem; margin-bottom: 4px; }
-.guide p { color: var(--subtle); font-size: .92rem; }
-.guide .safety { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding-inline: 16px; }
+.guide { max-width: 1032px; display: grid; gap: 20px; }
 .guide > a { justify-self: start; }
+.guide h1 { font: 680 clamp(1.9rem, 5vw, 3.2rem)/1.08 var(--font-section); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.guide h2 { font: 660 1.22rem/1.3 var(--font-display); margin-bottom: 8px; }
+.guide p { max-width: 66ch; color: var(--subtle); line-height: 1.65; }
+.guide p + p { margin-top: 10px; }
+
+.hero {
+  display: grid;
+  align-items: end;
+  min-height: 290px;
+  padding: clamp(20px, 5vw, 46px);
+  color: #f4f5f7;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(90deg, #0c0d0ff2 4%, #0c0d0fa6 52%, #0c0d0f24), #15171b url("/images/night-route.webp") 60% center / cover;
+}
+.hero p { color: #d3d5d9; max-width: 43ch; margin: 12px 0 20px; }
+.hero a:focus-visible { outline-color: var(--action); }
+
+.contents { display: grid; }
+.contents a {
+  display: grid;
+  grid-template-columns: 31px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 6px;
+}
+.contents a + a { border-top: 1px solid var(--line); }
+.contents a:hover strong, .chapterFooter a:hover strong { color: var(--accent); }
+.contents a > svg:first-child { color: var(--accent); }
+.contents a > svg:last-child, .chapterFooter a > svg { color: var(--subtle); width: 18px; }
+.contents strong, .contents small, .chapterFooter :is(strong, small) { display: block; }
+.contents strong { font: 650 1.08rem/1.4 var(--font-display); }
+.contents small, .chapterFooter small { color: var(--subtle); font-size: .82rem; margin-top: 2px; }
+
+.chapterLayout { display: grid; gap: 24px; align-items: start; }
+.chapter { min-width: 0; display: grid; gap: clamp(22px, 4vw, 34px); }
+.chapter > header { display: flex; align-items: center; gap: 13px; }
+.chapter > header > svg { flex: 0 0 23px; color: var(--accent); }
+.chapterNav { display: grid; padding: 5px 0; background: var(--surface); border-radius: var(--radius-lg); }
+.chapterNav a {
+  display: flex; min-height: 44px; align-items: center; padding: 9px 14px; color: var(--subtle);
+  border-inline-start: 2px solid transparent; font-size: .84rem;
+}
+.chapterNav a:hover, .chapterNav a[aria-current] { color: var(--accent); }
+.chapterNav a[aria-current] { border-inline-start-color: var(--accent); background: var(--panel); font-weight: 650; }
+.chapterFooter a {
+  min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 16px; background: var(--surface); border-radius: var(--radius-md);
+}
+
+.marking {
+  display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0 0;
+  background: var(--surface); border-radius: var(--radius-lg);
+}
+.marking > div { display: grid; grid-template-rows: 52px auto 1fr; align-items: center; gap: 5px; padding: 14px; text-align: center; }
+.marking > div + div { border-inline-start: 1px solid var(--line); }
+.marking :is(small, figcaption) { font-size: .78rem; color: var(--subtle); }
+.marking figcaption { grid-column: 1 / -1; padding: 9px 12px; border-top: 1px solid var(--line); text-align: center; }
+.prefix, .codeSample { justify-self: center; color: var(--accent); font: 700 1.2rem/1 var(--font-timer); }
+.prefix { border: 2px solid currentColor; border-radius: 50%; padding: 9px; transform: rotate(-8deg); }
+.codeSample { letter-spacing: .13em; }
+
+.codeTable {
+  width: 100%; border-collapse: separate; border-spacing: 0; text-align: start;
+  margin-top: 12px; background: var(--surface); border-radius: var(--radius-lg);
+}
+.codeTable :is(th, td) { padding: 10px clamp(9px, 2.4vw, 18px); text-align: start; vertical-align: top; }
+.codeTable :is(th, td) + td, .codeTable thead th + th { border-inline-start: 1px solid var(--line); }
+.codeTable tbody tr > * { border-top: 1px solid var(--line); }
+.codeTable th[scope="col"] { color: var(--subtle); font-size: .78rem; font-weight: 540; }
+.codeTable code { font: 700 1rem/1.4 var(--font-timer); color: var(--accent); }
+.codeTable code[data-risk] { color: var(--color-warning); }
+.codeTable td strong { font-size: .93rem; }
+.codeTable td p { margin-top: 3px; font-size: .86rem; line-height: 1.5; }
+
+@media (min-width: 800px) {
+  .chapterLayout { grid-template-columns: minmax(0, 1fr) 205px; gap: clamp(25px, 5vw, 64px); }
+  .chapterNav { position: sticky; top: calc(var(--header-height) + 12px); }
+}
+@media (max-width: 540px) {
+  .guide { gap: 14px; }
+  .hero { min-height: 238px; background-position: 55% center; }
+  .hero p { font-size: .9rem; }
+  .chapter > header { gap: 8px; }
+  .chapter > header > svg { flex-basis: 21px; }
+  .marking > div { padding-inline: 8px; }
+}

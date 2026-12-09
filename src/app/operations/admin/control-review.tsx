@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Clock3, Eye, Flag, MapPin, NotebookText, UserRound } from "lucide-react";
 import { GameMediaPlayer } from "@/components/game-media-player";
+import { SelectField } from "@/components/select-field";
 import { draftMediaUrl } from "@/lib/game-media";
 import type { BuilderDraft, BuilderStage } from "@/lib/game-builder";
 import { DraftPreview } from "../builder/draft-preview";
@@ -94,9 +95,10 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
     {draft && draft.version === row.reviewVersion && row.status === "pending" && <div className="control-actions control-dock">
       <ModerationForm request={randomUUID()} target={row.id} action="revise_game" label="Вернуть" title="Вернуть маршрут"
         confirm="Вернуть автору" reviewVersion={row.reviewVersion} reason destination={destination} context={`${row.name} · версия ${row.reviewVersion}`}>
-        <label>Этап<select name="reviewStage" defaultValue={view === "stage" ? String(index + 1) : ""}>
-          <option value="">Весь маршрут</option>{stages.map((stage, position) => <option key={stage.id} value={position + 1}>{stageNumber(position)} · {stage.title}</option>)}
-        </select></label>
+        <SelectField label="Этап" name="reviewStage" defaultValue={view === "stage" ? String(index + 1) : ""}
+          options={[{ value: "", label: "Весь маршрут" }, ...stages.map((stage, position) => ({
+            value: String(position + 1), label: `${stageNumber(position)} · ${stage.title}`,
+          }))]} />
       </ModerationForm>
       <ModerationForm request={randomUUID()} target={row.id} action="approve_game" label="Одобрить и опубликовать" confirm="Опубликовать"
         reviewVersion={row.reviewVersion} destination={destination} context={`${row.name} · версия ${row.reviewVersion}`}>

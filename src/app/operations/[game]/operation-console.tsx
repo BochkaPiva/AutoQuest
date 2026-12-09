@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectField } from "@/components/select-field";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -184,13 +186,9 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint, can
         <div className="ops-message-audience">
           <span id="ops-recipient-label">Получатели</span>
           {audience === "all" ? <div className="ops-select"><Icon name="team" />Все экипажи ({teams.length})</div>
-            : <div className="ops-select"><Icon name={audience === "team" ? "team" : "pin"} />
-              <select name="recipient" aria-labelledby="ops-recipient-label" value={recipient} required
-                onChange={event => setRecipient(event.target.value)} disabled={pending}>
-                <option value="">{audience === "team" ? "Выберите команду" : "Выберите этап"}</option>
-                {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select><Icon name="chevron" />
-            </div>}
+            : <SelectField name="recipient" labelledBy="ops-recipient-label" value={recipient} required
+              onValueChange={setRecipient} disabled={pending} icon={<Icon name={audience === "team" ? "team" : "pin"} />}
+              options={[{ value: "", label: audience === "team" ? "Выберите команду" : "Выберите этап" }, ...options]} />}
         </div>
         {message.trim() && <div className="ops-message-preview">
           <h3>Предпросмотр</h3>

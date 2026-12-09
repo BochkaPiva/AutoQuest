@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectField } from "@/components/select-field";
+
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { auditCategories, type AuditCategory, type GameAuditEntry, type GameAuditKind, type GameAuditPage, type OperatorTeam } from "@/lib/game-operations";
@@ -194,12 +196,9 @@ export function OperationJournal({ game, timeZone, teams, tones }: {
         {auditCategories.map(value => <button key={value} type="button" aria-pressed={category === value}
           onClick={() => setCategory(value)}>{categories[value]}</button>)}
       </div>
-      <label className="ops-select"><Icon name="team" /><span className="visually-hidden">Фильтр по команде</span>
-        <select value={teamId} onChange={event => setTeamId(event.target.value)}>
-          <option value="">Все команды</option>
-          {teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
-        </select><Icon name="chevron" />
-      </label>
+      <SelectField className="ops-team-filter" ariaLabel="Фильтр по команде" icon={<Icon name="team" />}
+        value={teamId} onValueChange={setTeamId}
+        options={[{ value: "", label: "Все команды" }, ...teams.map(team => ({ value: team.id, label: team.name }))]} />
     </div>
     <JournalFeed key={`${game}-${category}-${teamId}`} game={game} timeZone={timeZone} category={category}
       teamId={teamId} tones={tones} />

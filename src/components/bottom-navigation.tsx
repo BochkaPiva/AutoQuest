@@ -48,7 +48,7 @@ export function BottomNavigation() {
 
   const selected = playerSections.findIndex((item) =>
     item.href === pathname || pathname.startsWith(item.href + "/")
-        || (item.href === "/games" && pathname === "/how-to-play")
+        || (item.href === "/games" && (pathname === "/how-to-play" || pathname.startsWith("/how-to-play/")))
         || (item.href === "/account" && (pathname.startsWith("/players/") || pathname === "/operations" || pathname.startsWith("/operations/"))));
   const designV2 = profileV2 || pathname === "/games" || pathname === "/team" || pathname === "/rating";
   return <nav className={`bottom-nav${designV2 ? " bottom-nav-v2" : ""}${profileV2 ? " player-sidebar" : ""}`}

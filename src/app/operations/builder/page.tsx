@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SelectField } from "@/components/select-field";
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import { builderCityTitle, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -36,12 +37,10 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
           </section>
           <form action={createBuilderDraft} className="builder-create">
             <h2>Новая игра</h2>
-            <label htmlFor="builder-city">Город</label>
-            <select id="builder-city" name="city" defaultValue={canCreate[0]?.slug ?? cities[0].slug} disabled={!canCreate.length}>
-              {cities.map(city => <option key={city.slug} value={city.slug} disabled={city.remaining === 0}>
-                {city.name}{city.remaining == null ? "" : ` · доступно игр: ${city.remaining}`}
-              </option>)}
-            </select>
+            <SelectField label="Город" id="builder-city" name="city" defaultValue={canCreate[0]?.slug ?? cities[0].slug} disabled={!canCreate.length}
+              options={cities.map(city => ({ value: city.slug, disabled: city.remaining === 0,
+                label: `${city.name}${city.remaining == null ? "" : ` · доступно игр: ${city.remaining}`}`,
+              }))} />
             {query.status && <p className="builder-feedback" role="alert">
               {query.status === "access" ? "Доступ к городу отозван." : query.status === "limit"
                 ? "Допуски к новым играм уже использованы." : "Не удалось создать черновик. Повтори попытку."}</p>}

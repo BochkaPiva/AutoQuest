@@ -39,16 +39,7 @@
   color: var(--subtle);
   font-size: .83rem;
 }
-.game-city-filter select {
-  min-height: 44px;
-  max-width: 100%;
-  padding: 6px 12px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--color-surface);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
+.game-city-filter > div { min-width: 132px; }
 .game-filters {
   display: flex;
   flex-wrap: wrap;

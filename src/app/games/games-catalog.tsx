@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectField } from "@/components/select-field";
+
 import { useState } from "react";
 import { GameCard } from "@/components/game-card";
 import { useDemoSession } from "@/lib/demo-session";
@@ -36,10 +38,8 @@ export function GamesCatalog({ announcements, cities, defaultCity, unavailable }
       </div>
       {cities.length > 1 && <div className="game-city-filter">
         <label htmlFor="game-city">Город</label>
-        <select id="game-city" value={city} onChange={(event) => setCity(event.target.value)}>
-          <option value="">Все города</option>
-          {cities.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
-        </select>
+        <SelectField id="game-city" ariaLabel="Город" value={city} onValueChange={setCity}
+          options={[{ value: "", label: "Все города" }, ...cities.map(({ slug, name }) => ({ value: slug, label: name }))]} />
       </div>}
     </div>
     <div className="game-catalog-results" id="game-catalog-results">

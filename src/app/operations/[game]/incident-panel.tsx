@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectField } from "@/components/select-field";
+
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
@@ -55,21 +57,19 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
         <input type="hidden" name="version" value={expectedVersion} />
         {team && <input type="hidden" name="team" value={team.id} />}
         {withStage && (team ? <input type="hidden" name="stage" value={stage} /> :
-          <label>Этап<select name="stage" className="field" disabled={pending} value={stage} required
-            onChange={event => setStage(event.target.value)}>
-            <option value="">Выберите этап</option>
-            {workspace.stages.filter(item => !workspace.removedStages?.includes(item.position)).map(item =>
-              <option value={item.position} key={item.position}>{item.position}. {item.title}</option>)}
-          </select></label>)}
+          <SelectField label="Этап" name="stage" disabled={pending} value={stage} required onValueChange={setStage}
+            options={[{ value: "", label: "Выберите этап" },
+              ...workspace.stages.filter(item => !workspace.removedStages?.includes(item.position))
+                .map(item => ({ value: String(item.position), label: `${item.position}. ${item.title}` })),
+            ]} />)}
         <div className="ops-incident-scope"><small>Охват</small><strong>{team ? 1 : workspace.teams.length}</strong><span> экипажей из {workspace.teams.length}</span></div>
         <p className="ops-incident-effect">{!team && incident === "skip" ? "Этап исчезнет из маршрута и для команд, которые до него ещё не дошли."
           : !team && incident === "unlock" ? "Если команда ещё не на этом этапе, точка откроется при переходе к нему." : action.detail}</p>
         {incident === "credit" && <>
-          <label>Игрок<select name="player" className="field" disabled={pending} value={player} required
-            onChange={event => setPlayer(event.target.value)}>
-            <option value="">Выберите игрока</option>
-            {team?.roster.map(member => <option value={member.id} key={member.id}>{playerHandle(member.nickname)}</option>)}
-          </select></label>
+          <SelectField label="Игрок" name="player" disabled={pending} value={player} required onValueChange={setPlayer}
+            options={[{ value: "", label: "Выберите игрока" },
+              ...(team?.roster ?? []).map(member => ({ value: member.id, label: playerHandle(member.nickname) })),
+            ]} />
           <label>Код<input name="code" className="field" maxLength={5} pattern="[A-Za-z0-9]{5}" spellCheck={false}
             autoCapitalize="characters" autoComplete="off" value={code} readOnly={pending} required
             onChange={event => setCode(event.target.value.toUpperCase())} /></label>

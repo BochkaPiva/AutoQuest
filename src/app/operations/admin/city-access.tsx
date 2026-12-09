@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SelectField } from "@/components/select-field";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ChevronRight, LayoutGrid, MapPin, Plus, Route, ShieldCheck } from "lucide-react";
 import { secondFactorUrl } from "@/lib/auth-destination";
@@ -139,20 +140,16 @@ export function CityAccess({ city, owner, view, history, request }: {
       <h3>Назначить игрока</h3>
       <input type="hidden" name="city" value={city.slug} />
       {action === "grant_author" && <input type="hidden" name="invite" value={request} />}
-      <label>Роль и действие<select className="field" name="action" value={action} onChange={event => setAction(event.target.value as CityAction)} required>
-        <option value="">Выберите действие</option>
-        {options.map(option => <option value={option} key={option}>{cityActions[option]}</option>)}
-      </select></label>
+      <SelectField label="Роль и действие" name="action" value={action} onValueChange={value => setAction(value as CityAction)} required
+        options={[{ value: "", label: "Выберите действие" }, ...options.map(value => ({ value, label: cityActions[value] }))]} />
       {action && action !== "cancel_invite" && action !== "revoke_admin" && action !== "appoint_self" &&
         <label>Игровой ник<input className="field" name="nickname" autoComplete="off" autoCapitalize="none" spellCheck={false}
           value={nickname} onChange={event => { setLookup(undefined); setNickname(event.target.value); }} required /></label>}
       {candidate && <div className="city-candidate" role="status">{lookup?.nickname ? <>
         <PlayerMark nickname={lookup.nickname} /><span><strong>{playerHandle(lookup.nickname)}</strong><small>{lookup.city}</small></span>
       </> : lookup?.error || "Ищем игрока…"}</div>}
-      {operator && <label>Игра<select className="field" name="game" required>
-        <option value="">Выберите игру</option>
-        {city.games.map(game => <option key={game.id} value={game.id}>{game.title}</option>)}
-      </select></label>}
+      {operator && <SelectField label="Игра" name="game" required
+        options={[{ value: "", label: "Выберите игру" }, ...city.games.map(game => ({ value: game.id, label: game.title }))]} />}
       {action === "invite" && <p className="city-factor"><ShieldCheck size={18} />Назначение вступит в силу после принятия и подтверждения 2FA.</p>}
       <Feedback state={state} />
       {action && <button className="button primary" disabled={pending || action === "invite" && lookup?.nickname !== candidate}>{pending ? "Подтверждаем…" :

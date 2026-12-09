@@ -29,12 +29,12 @@ export function ControlCityDetail({ city, summary, history, view, destination }:
     </header>
     {!all && <nav className="control-tabs" aria-label="Назначения города">{[["active", "Действующие"], ["pending", `Ожидают · ${city.pending ? 1 : 0}`], ["history", "Журнал"]].map(([tab, title]) =>
       <Link key={tab} href={controlUrl("cities", { city: city.slug, view: tab })} aria-current={tab === view ? "page" : undefined}>{title}</Link>)}</nav>}
-    {active && <section><h3>Комендант</h3>{city.admin ? <>
+    {active && <section><h3>Комендант</h3>{city.admin ? <div className="control-role-row control-commander-row">
       <DetailLine icon={UserRound} title={`@${city.admin}`} sub={together(summary.commander?.name, summary.commander?.date && when(summary.commander.date, summary.zone, "date"))}
         href={summary.commander?.id ? controlUrl("players", { item: summary.commander.id }) : undefined} />
       {summary.commander?.nickname === city.admin && <CityDecision key={`${summary.commander.id}/${summary.commander.date}`}
         {...common} request={randomUUID()} action="revoke_admin" player={city.admin} assignment={summary.commander} label="Отозвать права" />}
-    </> : <><Notice title="Нет назначения">Владелец может принять управление свободным городом.</Notice>
+    </div> : <><Notice title="Нет назначения">Владелец может принять управление свободным городом.</Notice>
       {!city.pending && <div className="control-actions"><CityDecision {...common} request={randomUUID()} action="appoint_self" label="Назначить себя" />
         <CityDecision {...common} request={randomUUID()} action="invite" label="Назначить игрока" /></div>}
     </>}</section>}

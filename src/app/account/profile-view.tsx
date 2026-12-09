@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, MapPin, Pencil, Trophy, UsersRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, MapPin, Pencil, Trophy, UsersRound } from "lucide-react";
 import { PlayerAvatar } from "@/components/player-card";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
 import { historyDate, historyOutcomes, profileBanner, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
@@ -23,7 +23,8 @@ export function ProfileBanner({ data, manage = false, preview = false, children 
 }) {
   const handle = playerHandle(data.nickname);
   return <section className={`dossier-hero${manage ? " dossier-hero-own" : ""}`} aria-label="Игровая карточка">
-    <Image className="dossier-cover" src={profileBanner} alt="" fill sizes="(max-width: 700px) 100vw, 680px" priority />
+    <Image className="dossier-cover" src={profileBanner} alt="" fill
+      sizes={preview ? "680px" : "(min-width: 1370px) 1060px, (min-width: 900px) calc(100vw - 294px), calc(100vw - 40px)"} priority />
     <div className="dossier-identity">
       <OpenProfileSheet label="Аватар игрока" triggerClass="dossier-portrait-button"
         trigger={<PlayerAvatar player={data} size={128} className="dossier-portrait" />}>
@@ -86,10 +87,12 @@ export function ProfileHistory({ data }: { data: PlayerCardData }) {
     ? data.history.length > 1 && <OpenProfileSheet label="История игр" triggerClass="player-text-action"
       trigger={<>Все<ChevronRight aria-hidden="true" /></>}><HistoryRows history={data.history} own={data.own} /></OpenProfileSheet>
     : <Link className="player-text-action" href="/games">К афише<ChevronRight aria-hidden="true" /></Link>;
-  return <PlayerSection title="История игр" action={action} className={latest ? "" : "player-history-empty"}>
+  return <PlayerSection title="История игр" action={action} className={latest ? "player-profile-history" : "player-profile-history player-history-empty"}>
     {latest ? <PlayerRow href={data.own ? `/games/${latest.id}/room` : undefined} icon={Trophy} title={latest.title}
       detail={`${historyOutcomes[latest.outcome]} · ${historyDate(latest)}`} />
-      : <div className="player-panel"><strong>Твоя история ещё впереди</strong><p>Здесь появятся сыгранные маршруты и результаты.</p></div>}
+      : <div className="player-panel"><CalendarDays aria-hidden="true" /><div>
+        <strong>Твоя история ещё впереди</strong><p>Здесь появятся сыгранные маршруты и результаты.</p>
+      </div></div>}
   </PlayerSection>;
 }
 
@@ -97,7 +100,7 @@ export function ProfileCrew({ data }: { data: PlayerCardData }) {
   const count = data.team?.members.length ?? 0;
   const detail = !data.team ? "Найди свой экипаж" : count === 1 ? "1 участник"
     : count === 2 ? "2 участника" : "Участники экипажа";
-  return <PlayerSection title="Экипаж" action={data.own && <Link className="player-text-action" href="/team">
+  return <PlayerSection className="player-profile-crew" title="Экипаж" action={data.own && <Link className="player-text-action" href="/team">
     Открыть<ChevronRight aria-hidden="true" />
   </Link>}>
     <PlayerRow href={data.own ? "/team" : undefined} title={data.team?.name ?? "Без команды"}
@@ -106,7 +109,7 @@ export function ProfileCrew({ data }: { data: PlayerCardData }) {
 }
 
 export function ProfileAchievements() {
-  return <PlayerSection title="Достижения">
+  return <PlayerSection className="player-profile-achievements" title="Достижения">
     <PlayerRow icon={Trophy} title="Начни коллекцию" detail="Награды за участие и победы" />
   </PlayerSection>;
 }

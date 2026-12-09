@@ -197,6 +197,9 @@ body:has(.control):has(> .bottom-nav) > .app-content { overflow: visible; }
 .control-role-row { display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); }
 .control-role-row .control-detail-line { flex: 1; border: 0; min-width: 0; }
 .control-role-row .control-button { border: 0; padding: 0 5px; }
+.control-commander-row { flex-wrap: wrap; gap: 6px 12px; padding-block: 4px 8px; }
+.control-commander-row .control-detail-line { flex-basis: 145px; }
+.control-commander-row > .control-button { min-height: 44px; margin-inline-start: auto; padding-inline: 10px; }
 .control-note { --note-edge: var(--subtle); padding: 10px 13px; margin-block: 7px; border-inline-start: 2px solid var(--note-edge); border-radius: 0 6px 6px 0; background: var(--surface); font-size: 12px; }
 .control-note[data-tone="danger"] { --note-edge: var(--control-error); background: color-mix(in srgb,var(--control-error) 12%,var(--page)); }
 .control-note[data-tone="success"] { --note-edge: var(--control-success); background: color-mix(in srgb,var(--control-success) 12%,var(--page)); }

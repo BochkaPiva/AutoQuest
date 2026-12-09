@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectField } from "@/components/select-field";
+
 import { Copy, QrCode, ShieldCheck } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import { setupTotp, verifyTotp, type SecurityState } from "./actions";
@@ -49,11 +51,9 @@ export function SecurityForm({ factors, next }: { factors: { id: string; label: 
         {copyStatus && <p className="form-note" role="status">{copyStatus}</p>}
       </div>
       <input type="hidden" name="factor" value={enrollment.id} />
-    </> : factors.length > 1 ? <label>Аутентификатор
-      <select className="field" name="factor" required>
-        {factors.map(factor => <option value={factor.id} key={factor.id}>{factor.label}</option>)}
-      </select>
-    </label> : factors.length === 1 ? <input type="hidden" name="factor" value={factors[0].id} /> : null}
+    </> : factors.length > 1 ? <SelectField label="Аутентификатор" name="factor" required
+      options={factors.map(factor => ({ value: factor.id, label: factor.label }))} />
+      : factors.length === 1 ? <input type="hidden" name="factor" value={factors[0].id} /> : null}
     {(enrollment || factors.length > 0) && <div className="security-verify">
       <label htmlFor="totp-code">Код из приложения</label>
       <div className="security-code" data-error={Boolean(visibleError)}>

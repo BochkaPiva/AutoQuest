@@ -12,6 +12,8 @@ test("игрок входит по коду, создаёт профиль и о
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
   const created = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (created.error) throw created.error;
+  await page.goto("/how-to-play/codes");
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/how-to-play/codes");
   await page.goto("/");
   await page.getByRole("link", { name: "Войти", exact: true }).click();
   await page.getByRole("link", { name: "По e-mail" }).click();
@@ -53,6 +55,22 @@ test("игрок входит по коду, создаёт профиль и о
   await page.getByRole("list", { name: "Сезоны" }).getByRole("link").first().click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  await page.goto("/games");
+  const city = page.getByRole("combobox", { name: "Город" });
+  await city.tap();
+  await page.getByRole("option", { name: "Новосибирск" }).tap();
+  await expect(city).toHaveText("Новосибирск");
+  await city.tap();
+  await page.getByRole("option", { name: "Все города" }).tap();
+  await expect(city).toHaveText("Все города");
+
+  await page.goto("/how-to-play");
+  await page.getByRole("link", { name: /Локации и коды/ }).click();
+  await expect(page.getByRole("heading", { name: "Локации и коды" })).toBeVisible();
+  await expect(page.getByRole("table").getByRole("rowheader")).toHaveText(["A", "B", "G", "E", "N", "ABG"]);
+  await page.getByRole("link", { name: /Следующая глава/ }).click();
+  await expect(page.getByRole("heading", { name: "Типы заданий" })).toBeVisible();
 
   await page.goto("/operations/admin");
   await expect(page.getByText("У аккаунта нет действующего городского назначения.")).toBeVisible();

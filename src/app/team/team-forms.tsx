@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectField } from "@/components/select-field";
+
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/icons";
 import { answerInvite, answerTeamApplication, applyToTeam, createTeam, invitePlayer, manageTeam, type TeamActionState } from "./actions";
@@ -75,18 +77,19 @@ export function TeamRoleForm({ id, request, members }: {
   const selected = members.find(member => member.id === player) ?? members[0];
   return <form className="auth-form team-form" action={action} aria-busy={pending}>
     <input type="hidden" name="request" value={request} />
-    <label className="form-label">Игрок<select className="field" name="player" value={selected.id} onChange={event => {
-      setPlayer(event.target.value);
-      setOperation(members.find(member => member.id === event.target.value)?.deputy ? "demote" : "promote");
-    }}>
-      {members.map(member => <option key={member.id} value={member.id}>{member.nickname ? `@${member.nickname}` : "Игрок"}
-        {member.deputy ? " · Заместитель" : ""}</option>)}
-    </select></label>
-    <label className="form-label">Действие<select className="field" name="operation"
-      value={operation === "transfer" ? operation : selected.deputy ? "demote" : "promote"} onChange={event => setOperation(event.target.value)}>
-      {selected.deputy ? <option value="demote">Снять с должности</option> : <option value="promote">Назначить заместителем</option>}
-      <option value="transfer">Передать капитанство</option>
-    </select></label>
+    <SelectField label="Игрок" className="form-label" name="player" value={selected.id} onValueChange={next => {
+      setPlayer(next);
+      setOperation(members.find(member => member.id === next)?.deputy ? "demote" : "promote");
+    }} options={members.map(member => ({
+      value: member.id,
+      label: `${member.nickname ? `@${member.nickname}` : "Игрок"}${member.deputy ? " · Заместитель" : ""}`,
+    }))} />
+    <SelectField label="Действие" className="form-label" name="operation"
+      value={operation === "transfer" ? operation : selected.deputy ? "demote" : "promote"} onValueChange={setOperation}
+      options={[
+        selected.deputy ? { value: "demote", label: "Снять с должности" } : { value: "promote", label: "Назначить заместителем" },
+        { value: "transfer", label: "Передать капитанство" },
+      ]} />
     {operation === "transfer" && <label><input type="checkbox" name="confirm-transfer" required /> Подтверждаю передачу капитанства</label>}
     <button className="button primary" disabled={pending}>{pending ? "Сохраняем…" :
       operation === "transfer" ? "Передать капитанство" : "Обновить роль"}</button>

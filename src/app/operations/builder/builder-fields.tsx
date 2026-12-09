@@ -1,5 +1,6 @@
 import { AlertCircle, Download, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { SelectField } from "@/components/select-field";
 import { cleanBuilderCode, codeClasses, type BuilderCode, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import type { GameMediaSlot } from "@/lib/game-media";
 import { BuilderMedia } from "./builder-media";
@@ -176,11 +177,9 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
             <input value={code.value} maxLength={5} inputMode="text" autoCapitalize="characters" spellCheck={false}
               onChange={event => changeCode(index, { value: cleanBuilderCode(event.target.value) })} />
           </label>
-          <div className="builder-field">
-            <select aria-label={`Класс кода ${index + 1}`} value={code.difficulty} onChange={event => changeCode(index, { difficulty: event.target.value as BuilderCode["difficulty"] })}>
-              {codeClasses.map(difficulty => <option key={difficulty}>{difficulty}</option>)}
-            </select>
-          </div>
+          <SelectField className="builder-field" ariaLabel={`Класс кода ${index + 1}`} value={code.difficulty}
+            onValueChange={value => changeCode(index, { difficulty: value as BuilderCode["difficulty"] })}
+            options={codeClasses.map(value => ({ value, label: value }))} />
           <label className="builder-check">
             <input type="checkbox" checked={code.camouflaged} aria-label={`Маскировка N, код ${index + 1}`}
               onChange={event => changeCode(index, { camouflaged: event.target.checked })} />N

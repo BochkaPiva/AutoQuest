@@ -34,12 +34,10 @@ export default async function PlayerPage({ params }: { params: Promise<{ handle:
         </ProfileBanner>
         <ProfileProgress experience={player.experience} />
         <ProfileStats data={player} />
-        <ProfileHistory data={player} />
       </div>
-      <div className="player-profile-aside">
-        <ProfileCrew data={player} />
-        <ProfileAchievements />
-      </div>
+      <ProfileCrew data={player} />
+      <ProfileAchievements />
+      <ProfileHistory data={player} />
     </div>
   </main>;
 }

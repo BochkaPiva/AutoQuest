@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SelectField } from "@/components/select-field";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { secondFactorUrl } from "@/lib/auth-destination";
@@ -87,9 +88,8 @@ export function CityDecision({ action, label, slug, name, request, destination, 
       {search && <><label>Игровой ник<input name="nickname" value={nickname} autoCapitalize="none" autoComplete="off" required
         onChange={event => { setLookup(undefined); setNickname(event.target.value); }} /></label>
         {candidate && <p role="status">{lookup?.nickname ? `@${lookup.nickname} · ${lookup.city ?? "Город не указан"}` : lookup?.error ?? "Ищем игрока…"}</p>}</>}
-      {isOperator && (game ? <input type="hidden" name="game" value={game} /> : <label>Игра<select name="game" required defaultValue="">
-        <option value="" disabled>Выбрать игру</option>{games.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-      </select></label>)}
+      {isOperator && (game ? <input type="hidden" name="game" value={game} /> : <SelectField label="Игра" name="game" required
+        options={[{ value: "", label: "Выбрать игру" }, ...games.map(item => ({ value: item.id, label: item.title }))]} />)}
       <div className="control-note"><small>{context}</small></div>
       {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
       <div className="control-dialog-actions"><button type="button" className="control-button" disabled={pending} onClick={() => form.current?.closest("dialog")?.close()}>Отмена</button>
