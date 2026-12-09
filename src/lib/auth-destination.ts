@@ -5,6 +5,11 @@ export function authDestination(value: unknown): string {
   if (value === "/operations/builder" || value === "/operations/admin") return value;
   if (value === "/how-to-play") return value;
   if (typeof value === "string" && /^\/operations\/admin\?city=[a-z0-9-]{1,63}(?:&view=(?:assign|history))?$/.test(value)) return value;
+  if (typeof value === "string" && value.startsWith("/operations/admin?section=")) {
+    const query = new URLSearchParams(value.slice("/operations/admin?".length));
+    if (/^(overview|cities|players|requests|teams|games|game_review|history)$/.test(query.get("section") ?? "") &&
+      [...query.keys()].every(key => ["section", "city", "q", "page"].includes(key))) return `/operations/admin?${query}`;
+  }
   if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security|password|telegram)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
   const draft = typeof value === "string" ? /^\/operations\/builder\/([^/]+)$/.exec(value) : null;
   if (draft && isGameId(draft[1])) return draft[0];

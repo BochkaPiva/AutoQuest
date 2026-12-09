@@ -32,16 +32,21 @@ export type BuilderPayload = {
   stages: BuilderStage[];
 };
 
-export type BuilderCity = { slug: string; name: string; timeZone: string };
+export type BuilderCity = { slug: string; name: string; timeZone: string; remaining?: number | null };
 export type BuilderSummary = {
   id: string;
   title: string;
   city: string;
-  status: "draft" | "published";
+  status: "draft" | "published" | "pending" | "changes_requested" | "archived";
+  reviewNote?: string | null;
   version: number;
   gameId: string | null;
   updatedAt: string;
 };
+export const builderStatus = {
+  draft: "Черновик", published: "Опубликована", pending: "На модерации",
+  changes_requested: "На доработке", archived: "В архиве",
+} as const;
 export type BuilderDraft = BuilderSummary & { payload: BuilderPayload };
 export type BuilderWorkspace = { cities: BuilderCity[]; drafts: BuilderSummary[]; draft: BuilderDraft | null };
 export type BuilderIssue = { field: string; message: string; step?: string };
@@ -59,14 +64,15 @@ export function newBuilderStage(): BuilderStage {
 }
 
 export function generateBuilderCode(taken: Set<string>) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const alphabet = "ACDEFHJKMNPQRTUVWXY3479";
+  const limit = 2 ** 32 - (2 ** 32 % alphabet.length);
   const random = new Uint32Array(1);
   let code = "";
   do {
     code = "";
     while (code.length < 5) {
       crypto.getRandomValues(random);
-      if (random[0] < 4_294_967_292) code += alphabet[random[0] % alphabet.length];
+      if (random[0] < limit) code += alphabet[random[0] % alphabet.length];
     }
   } while (taken.has(code));
   return code;

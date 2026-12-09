@@ -12,6 +12,16 @@ test("комната сохраняет коды без сети и подтве
   // The test server runs on HTTP loopback. WebKit requires HTTPS for the production Secure cookie.
   await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
 
+  await page.goto("/account");
+  const nav = page.getByRole("navigation", { name: "Разделы MADZONE" });
+  await expect(nav.getByRole("link", { name: "Профиль" })).toHaveAttribute("aria-current", "page");
+  const labels = await nav.locator("a > span:first-of-type").evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+  expect(new Set(labels).size).toBe(1);
+  const top = (await nav.boundingBox())!.y;
+  await page.locator(".app-content").evaluate(elem => { elem.scrollTop = elem.scrollHeight; });
+  await expect.poll(async () => (await nav.boundingBox())!.y).toBe(top);
+  await expect.poll(() => page.locator(".app-content").evaluate(elem => elem.scrollTop)).toBeGreaterThan(0);
+
   await page.goto("/demo");
   const demo = page.getByLabel("Код", { exact: true });
   await demo.focus();
@@ -30,12 +40,20 @@ test("комната сохраняет коды без сети и подтве
   await expect(page.getByRole("heading", { name: "Нет связи" })).toBeVisible();
   await page.getByLabel("Код этапа 1").fill("OF002");
   await page.getByRole("button", { name: "Сохранить код" }).click();
-  await expect(page.getByText("Код сохранён. В очереди: 2.")).toBeVisible();
+  await expect(page.getByText("Ждут проверки: 2. Проверим, когда вернётся связь.")).toBeVisible();
+  await page.getByLabel("Код этапа 1").fill("OF00B");
+  await page.getByRole("button", { name: "Сохранить код" }).click();
 
   await context.setOffline(false);
   await expect(page.getByRole("heading", { name: "Проверка сигнала" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Коды этапа")).toContainText("2/3");
   await expect(page.getByText(/В очереди:/)).toHaveCount(0);
+  await expect(page.getByText(/OF001 · Код зачтён/)).toBeVisible();
+  await expect(page.getByText(/OF002 · Код зачтён/)).toBeVisible();
+  await expect(page.getByText(/OF00B · Код не подошёл/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/OF001 · Код зачтён/)).toBeVisible();
+  await expect(page.getByText(/OF00B · Код не подошёл/)).toBeVisible();
   await page.getByLabel("Код", { exact: true }).fill("OF001");
   await page.getByRole("button", { name: "Проверить код" }).click();
   await expect(page.getByText("Этот код уже зачтён.")).toBeVisible();

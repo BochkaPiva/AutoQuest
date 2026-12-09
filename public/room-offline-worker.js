@@ -1,4 +1,4 @@
-const cacheName = "madzone-room-offline-v1";
+const cacheName = "madzone-room-offline-v2";
 const fallback = "/offline-game-room.html";
 const runtime = [fallback, "/offline-game-room.js", "/room-code-outbox.js"];
 

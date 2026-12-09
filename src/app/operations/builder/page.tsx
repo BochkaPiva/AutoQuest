@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
-import { builderCityTitle, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
+import { builderCityTitle, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { createBuilderDraft } from "./actions";
 import "./builder.css";
@@ -13,6 +13,7 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
   const workspace = data as BuilderWorkspace | null;
   const cities = workspace?.cities ?? [];
   const drafts = workspace?.drafts ?? [];
+  const canCreate = cities.filter(city => city.remaining !== 0);
   return <main className="frame builder builder-index" id="main">
     <Link className="builder-back" href="/operations"><ArrowLeft aria-hidden="true" />Пульт организатора</Link>
     <h1>Конструктор игр</h1>
@@ -27,7 +28,7 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
                   <Link href={draftBuilderPath(game.id)}>
                     <span><strong>{game.title.trim() || "Игра без названия"}</strong>
                       <small>{builderCityTitle(game.city, cities)}</small></span>
-                    <span className="builder-state" data-published={game.status === "published"}>{game.status === "published" ? "Опубликована" : "Черновик"}</span>
+                    <span className="builder-state" data-published={game.status === "published"}>{builderStatus[game.status]}</span>
                     <ArrowRight aria-hidden="true" />
                   </Link>
                 </li>)}
@@ -36,12 +37,16 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
           <form action={createBuilderDraft} className="builder-create">
             <h2>Новая игра</h2>
             <label htmlFor="builder-city">Город</label>
-            <select id="builder-city" name="city" defaultValue={cities[0].slug}>
-              {cities.map(city => <option key={city.slug} value={city.slug}>{city.name}</option>)}
+            <select id="builder-city" name="city" defaultValue={canCreate[0]?.slug ?? cities[0].slug} disabled={!canCreate.length}>
+              {cities.map(city => <option key={city.slug} value={city.slug} disabled={city.remaining === 0}>
+                {city.name}{city.remaining == null ? "" : ` · доступно игр: ${city.remaining}`}
+              </option>)}
             </select>
             {query.status && <p className="builder-feedback" role="alert">
-              {query.status === "access" ? "Доступ к городу отозван." : "Не удалось создать черновик. Повтори попытку."}</p>}
-            <button type="submit" className="builder-primary"><Plus aria-hidden="true" />Создать черновик</button>
+              {query.status === "access" ? "Доступ к городу отозван." : query.status === "limit"
+                ? "Допуски к новым играм уже использованы." : "Не удалось создать черновик. Повтори попытку."}</p>}
+            {!canCreate.length && <p className="builder-muted">За допуском к новой игре обратись к коменданту.</p>}
+            <button type="submit" className="builder-primary" disabled={!canCreate.length}><Plus aria-hidden="true" />Создать черновик</button>
           </form>
         </div>}
   </main>;

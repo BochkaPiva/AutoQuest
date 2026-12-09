@@ -54,6 +54,19 @@
   background: #12160e;
 }
 .crew-crest svg { width: 28px; height: 28px; fill: currentColor; }
+.crew-crest { overflow: hidden; }
+.crew-crest img { display: block; width: 100%; height: auto; }
+.crew-motto { overflow-wrap: anywhere; }
+.team-form .form-label { min-width: 0; }
+.team-form .form-label small { color: var(--subtle); font-weight: 450; }
+.crew-applications { max-width:650px; }
+.crew-applications ul { padding:0; margin:0; list-style:none; }
+.crew-applications li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+  padding:12px 0; border-top:1px solid var(--line); }
+.crew-applications small { display:block; color:var(--subtle); }
+.crew-applications summary { cursor:pointer; padding-block:12px; }
+.crew-search { display:flex; gap:8px; margin-bottom:12px; }
+.crew-search .field { flex:1; min-width:0; }
 .crew-identity h2 { font-size: clamp(1.2rem, 4.7vw, 1.7rem); line-height: 1.17; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .crew-identity p, .crew-size span { color: var(--subtle); font-size: .73rem; }
 .crew-size { display: grid; justify-items: center; padding-inline: var(--space-3) 2px; border-left: 1px solid var(--line); }

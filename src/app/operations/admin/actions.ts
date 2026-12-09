@@ -14,6 +14,8 @@ const messages: Record<string, string> = {
   invitation_unavailable: "Приглашение уже недоступно.",
   last_operator: "Сначала назначьте другого диспетчера, чтобы игра осталась под контролем.",
   unchanged: "Назначение уже в этом состоянии или относится к другому городу.",
+  city_occupied: "Сначала сними действующего коменданта или отзови ожидающее приглашение.",
+  unlimited_author: "У игрока уже есть бессрочный допуск. Чтобы заменить его разовыми, сначала отзови текущий.",
 };
 
 export async function changeCityAccess(_previous: Feedback, form: FormData): Promise<Feedback> {

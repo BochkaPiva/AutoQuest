@@ -16,6 +16,10 @@ type NullableArguments = {
   resolve_game_incident: "code" | "player" | "seconds" | "stage" | "team";
   season_team_ranking: "city" | "season_start";
   send_game_notice: "message" | "stage" | "team";
+  submit_team_creation: "motto" | "picture";
+  manage_team: "motto" | "picture" | "player";
+  platform_directory: "city" | "search";
+  game_review_queue: "city" | "search";
 };
 
 // Send bigint cursor values as strings to keep their precision in JSON.

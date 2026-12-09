@@ -9,7 +9,8 @@ import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
 import { playerHandle } from "@/lib/player-identity";
 import { type LiveRoom, type LiveStage, type RoomSubmissionReply, type StagePoint } from "@/lib/live-game-room";
 import { gameMediaEmptyText } from "@/lib/game-media";
-import { readQueuedRoomCodes, removeQueuedRoomCode, saveQueuedRoomCode, writeOfflineRoom, type QueuedRoomCode } from "@/lib/room-offline";
+import { completeQueuedRoomCode, readQueuedRoomCodes, readRoomCodeReceipts, saveQueuedRoomCode, writeOfflineRoom,
+  type QueuedRoomCode, type RoomCodeReceipt } from "@/lib/room-offline";
 import { RoomStageMedia } from "./room-stage-media";
 import "./room-unlocks.css";
 
@@ -37,7 +38,7 @@ const riddleFeedback: Partial<typeof feedback> = {
   ended: "Игра завершена.",
 };
 
-type Notice = { text: string; kind: "success" | "error" };
+type Notice = { text: string; kind: "success" | "error" | "queued" };
 type Connection = "online" | "offline" | "denied";
 type SubmissionKind = "code" | "riddle";
 type Verdict = RoomSubmissionReply["result"];
@@ -251,7 +252,7 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
   const accessRevoked = useRef(false);
   const failedSend = useRef(false);
   const [queuedCount, setQueuedCount] = useState(0);
-  const [uncreditedCodes, setUncreditedCodes] = useState<{ code: string; stage: number; reason: string }[]>([]);
+  const [receipts, setReceipts] = useState<RoomCodeReceipt[]>([]);
   const queuedCountRef = useRef<number | null>(null);
   const nextRetry = useRef(0);
 
@@ -263,6 +264,13 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
 
   useEffect(() => { writeOfflineRoom(game, player, room); }, [game, player, room]);
   useEffect(() => { if (connection === "denied") writeOfflineRoom(game, player, null); }, [game, player, connection]);
+  useEffect(() => {
+    let active = true;
+    void readRoomCodeReceipts(game, player).then(items => {
+      if (active) setReceipts(current => current.length ? current : items);
+    }, () => {});
+    return () => { active = false; };
+  }, [game, player]);
 
   function showQueueCount(count: number) {
     queuedCountRef.current = count;
@@ -337,7 +345,7 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
     };
   }, [endpoint, initial.serverNow]);
 
-  async function sendAnswer(value: string, stage: number, kind: SubmissionKind, saved = false): Promise<Verdict | null> {
+  async function sendAnswer(value: string, stage: number, kind: SubmissionKind, saved = false, replay = false): Promise<Verdict | null> {
     const isRiddle = kind === "riddle";
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -357,7 +365,7 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
       }
       const accepted = result === "accepted" || result === "bonus" || result === "point_opened" || result === "riddle_solved";
       const text = (isRiddle ? riddleFeedback[result] : undefined) ?? feedback[result];
-      setNotice({ text, kind: accepted ? "success" : "error" });
+      if (!replay || retryable.has(result)) setNotice({ text, kind: accepted ? "success" : "error" });
       if ((accepted || result === "duplicate") && failedSend.current) {
         failedSend.current = false;
         try {
@@ -374,8 +382,8 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
       if (!accessRevoked.current) {
         failedSend.current = true;
         setConnection("offline");
-        setNotice({ text: saved ? "Код в очереди. Отправим, когда вернётся связь."
-          : "Черновик остался в поле. Попробуй снова, когда вернётся связь.", kind: "error" });
+        setNotice({ text: saved ? "Код сохранён. Проверим, когда вернётся связь."
+          : "Черновик остался в поле. Попробуй снова, когда вернётся связь.", kind: saved ? "queued" : "error" });
       }
       return null;
     }
@@ -387,20 +395,24 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
     showQueueCount(entries.length);
     if (Date.now() < nextRetry.current || latest.current.phase === "paused" || latest.current.phase === "waiting") return null;
     let targetResult: Verdict | null = null;
+    let received = false;
     for (const entry of entries) {
-      const verdict = await sendAnswer(entry.code, entry.stage, "code", true);
       const isTarget = entry.code === target?.code && entry.stage === target.stage;
+      const verdict = await sendAnswer(entry.code, entry.stage, "code", true, !isTarget);
       if (isTarget) targetResult = verdict;
       if (!verdict || retryable.has(verdict)) {
         if (verdict === "rate_limited") nextRetry.current = Date.now() + 10_000;
         break;
       }
-      try { await removeQueuedRoomCode(entry); }
+      try { await completeQueuedRoomCode(entry, isTarget ? null : verdict); }
       catch { break; }
-      if (!isTarget && !clearsDraft.has(verdict)) {
-        setUncreditedCodes(previous => [...previous, { code: entry.code, stage: entry.stage, reason: feedback[verdict] }]);
-      }
+      if (!isTarget) received = true;
       showQueueCount(Math.max(0, (queuedCountRef.current ?? 1) - 1));
+    }
+    if (received) {
+      const items = await readRoomCodeReceipts(game, player).catch(() => null);
+      if (items) setReceipts(items);
+      setNotice(current => current?.kind === "queued" && queuedCountRef.current === 0 ? null : current);
     }
     return targetResult;
   }
@@ -424,7 +436,7 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
           const entries = await readQueuedRoomCodes(game, player).catch(() => null);
           showQueueCount(entries?.length ?? Math.max(1, queuedCountRef.current ?? 0));
           failedSend.current = true;
-          setNotice({ text: "Код в очереди. Отправим, когда вернётся связь.", kind: "success" });
+          setNotice({ text: "Код сохранён. Проверим, когда вернётся связь.", kind: "queued" });
           return true;
         }
         if (saved) {
@@ -542,10 +554,10 @@ export function LiveGameRoom({ game, player, initial }: { game: string; player: 
       {connection !== "denied" && queuedCount > 0 && <p className="room-offline-note" role="status">
         В очереди: {queuedCount}. Зачёт подтвердит сервер.
       </p>}
-      {connection !== "denied" && uncreditedCodes.length > 0 && <details className="room-offline-note">
-        <summary>Не зачтены офлайн-коды ({uncreditedCodes.length})</summary>
-        <ul>{uncreditedCodes.map(({ stage, code, reason }, index) => <li key={`${stage}:${code}:${index}`}>
-          Этап {stage} · {code} · {reason}
+      {connection !== "denied" && receipts.length > 0 && <details className="room-offline-note" open>
+        <summary>Результаты офлайн-проверки ({receipts.length})</summary>
+        <ul aria-live="polite">{receipts.slice(-40).map(({ stage, code, result }) => <li key={`${stage}:${code}`}>
+          Этап {stage} · <strong>{code}</strong> · {feedback[result as Verdict]}
         </li>)}</ul>
       </details>}
       {shumSignal && connection === "online" && !done && <div className="room-shum-signal">

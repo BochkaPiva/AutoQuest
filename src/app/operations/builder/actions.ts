@@ -54,7 +54,8 @@ export async function createBuilderDraft(form: FormData) {
   const { supabase } = await requirePlayer("/operations/builder");
   if (!/^[a-z0-9-]{1,63}$/.test(city)) redirect("/operations/builder?status=city");
   const { data, error } = await supabase.rpc("game_builder_create", { city });
-  if (error || !isGameId(data)) redirect(`/operations/builder?status=${error?.message === "builder_forbidden" ? "access" : "create"}`);
+  if (error || !isGameId(data)) redirect(`/operations/builder?status=${error?.message === "builder_forbidden" ? "access"
+    : error?.message === "builder_allowance_used" ? "limit" : "create"}`);
   redirect(draftBuilderPath(data));
 }
 

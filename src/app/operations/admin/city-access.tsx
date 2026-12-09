@@ -13,7 +13,7 @@ import { addManagedCity, changeCityAccess } from "./actions";
 const securityUrl = secondFactorUrl("/operations/admin");
 type City = CityAdministration["cities"][number];
 export type CityEvent = { id: string; at: string; action: CityAction | "create_city"; actor: string | null; player: string | null };
-const teamActions: CityAction[] = ["grant_author", "revoke_author", "grant_captain", "revoke_captain", "grant_operator", "revoke_operator"];
+const teamActions: CityAction[] = ["grant_author", "revoke_author", "grant_operator", "revoke_operator"];
 
 function Feedback({ state }: { state: Awaited<ReturnType<typeof changeCityAccess>> }) {
   return state.error ? <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={securityUrl}>Подтвердить</Link>}</p>
@@ -83,9 +83,12 @@ export function CityInvites({ invites, fresh }: { invites: CityAdministration["i
   </section>;
 }
 
-export function CityAccess({ city, owner, view, history }: { city: City; owner: boolean; view?: string; history: CityEvent[] | null }) {
+export function CityAccess({ city, owner, view, history, request }: {
+  city: City; owner: boolean; view?: string; history: CityEvent[] | null; request: string;
+}) {
   const options = owner ? ([
-    "invite", ...(city.pending ? ["cancel_invite"] : []), ...(city.admin ? ["revoke_admin"] : []), ...teamActions,
+    "invite", ...(city.pending ? ["cancel_invite"] : []), ...(city.admin ? ["revoke_admin"] : []),
+    ...(!city.pending && !city.admin ? ["appoint_self"] : []), ...teamActions,
   ] as CityAction[]) : teamActions;
   const [action, setAction] = useState<CityAction | "">(owner ? "invite" : "");
   const [state, submit, pending] = useActionState(changeCityAccess, {});
@@ -135,11 +138,12 @@ export function CityAccess({ city, owner, view, history }: { city: City; owner: 
     {view !== "history" && <form className="city-access-form city-assignment-form" action={submit} aria-busy={pending}>
       <h3>Назначить игрока</h3>
       <input type="hidden" name="city" value={city.slug} />
+      {action === "grant_author" && <input type="hidden" name="invite" value={request} />}
       <label>Роль и действие<select className="field" name="action" value={action} onChange={event => setAction(event.target.value as CityAction)} required>
         <option value="">Выберите действие</option>
         {options.map(option => <option value={option} key={option}>{cityActions[option]}</option>)}
       </select></label>
-      {action && action !== "cancel_invite" && action !== "revoke_admin" &&
+      {action && action !== "cancel_invite" && action !== "revoke_admin" && action !== "appoint_self" &&
         <label>Игровой ник<input className="field" name="nickname" autoComplete="off" autoCapitalize="none" spellCheck={false}
           value={nickname} onChange={event => { setLookup(undefined); setNickname(event.target.value); }} required /></label>}
       {candidate && <div className="city-candidate" role="status">{lookup?.nickname ? <>
@@ -157,7 +161,6 @@ export function CityAccess({ city, owner, view, history }: { city: City; owner: 
     <div className="city-access-directory">
       {city.teams.length > 0 && <details><summary>Команды</summary><ul>{city.teams.map(team => <li key={team}>{team}</li>)}</ul></details>}
       {city.authors.length > 0 && <details><summary>Картографы</summary><ul>{city.authors.map(author => <li key={author}>@{author}</li>)}</ul></details>}
-      {city.captains.length > 0 && <details><summary>Допуски к созданию команды</summary><ul>{city.captains.map(captain => <li key={captain}>@{captain}</li>)}</ul></details>}
       {city.games.some(game => game.operators.length) && <details><summary>Диспетчеры игр</summary><ul>
         {city.games.filter(game => game.operators.length).map(game => <li key={game.id}>{game.title} · {game.operators.map(nick => `@${nick}`).join(", ")}</li>)}
       </ul></details>}

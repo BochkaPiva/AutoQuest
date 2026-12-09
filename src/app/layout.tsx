@@ -22,8 +22,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head><meta name="theme-color" content="#0c0d0f" /><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <a className="skip-link" href="#main">К содержанию</a>
-        <SiteHeader />
-        {children}
+        <div className="app-content">
+          <SiteHeader />
+          {children}
+        </div>
         <BottomNavigation />
       </body>
     </html>

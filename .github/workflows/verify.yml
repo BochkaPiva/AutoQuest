@@ -38,6 +38,8 @@ jobs:
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/onboarding-fixture.sql
       - name: Verify city invitations and recovery recipients
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/telegram-onboarding.sql
+      - name: Verify platform and game moderation
+        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/platform-moderation.sql
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

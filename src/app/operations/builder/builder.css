@@ -101,7 +101,7 @@
 }
 
 /* Draft workspace. The index keeps the existing site navigation. */
-body:has(.builder-app) > :is(.site-header, .bottom-nav) { display: none; }
+body:has(.builder-app) > .bottom-nav, .app-content:has(.builder-app) > .site-header { display: none; }
 .builder-app {
   --builder-rail: 86px;
   --builder-gutter: 28px;
@@ -413,3 +413,6 @@ button.builder-file-open { cursor: pointer; }
   .builder-app .builder-code { grid-template-columns: minmax(70px, 1fr) minmax(51px, .45fr) auto auto 44px; }
   .builder-app .builder-code .builder-icon { min-width: 44px; }
 }
+.builder-bulk-codes { margin-block:12px; border-block:1px solid var(--line); padding-bottom:12px; }
+.builder-bulk-codes summary { min-height:44px; align-content:center; cursor:pointer; font-weight:650; }
+.builder-bulk-quantities { display:grid; grid-template-columns:repeat(auto-fit,minmax(82px,1fr)); gap:8px; margin-bottom:12px; }

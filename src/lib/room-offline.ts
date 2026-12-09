@@ -1,4 +1,5 @@
-export { readQueuedRoomCodes, removeQueuedRoomCode, saveQueuedRoomCode, type QueuedRoomCode } from "../../public/room-code-outbox.js";
+export { completeQueuedRoomCode, readQueuedRoomCodes, readRoomCodeReceipts, saveQueuedRoomCode,
+  type QueuedRoomCode, type RoomCodeReceipt } from "../../public/room-code-outbox.js";
 
 import { GAME_CODE_LENGTH, GAME_CODE_PATTERN } from "@/lib/game-code";
 import type { LiveRoom } from "@/lib/live-game-room";

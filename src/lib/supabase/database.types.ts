@@ -36,8 +36,17 @@ export type Database = {
 "answer_team_invite":
 { Args: { "accept_invite": boolean,"invite_id": string }; Returns: undefined
                            },
+"answer_team_join":
+{ Args: { "accept": boolean,"request": string }; Returns: string
+                           },
+"apply_to_team":
+{ Args: { "team": string }; Returns: string
+                           },
 "change_city_access":
 { Args: { "action": string,"city"?: string,"game"?: string,"invite"?: string,"nickname"?: string }; Returns: string
+                           },
+"change_platform_moderation":
+{ Args: { "action": string,"reason": string,"request_id": string,"target": string }; Returns: string
                            },
 "city_admin_workspace":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -134,6 +143,9 @@ export type Database = {
 "game_results_workspace":
 { Args: { "game": string }; Returns: Json
                            },
+"game_review_queue":
+{ Args: { "city"?: string,"page_offset"?: number,"search"?: string }; Returns: Json
+                           },
 "game_room":
 { Args: { "game": string }; Returns: Json
                            },
@@ -149,6 +161,15 @@ export type Database = {
 "lock_game_roster":
 { Args: { "game": string }; Returns: undefined
                            },
+"manage_team":
+{ Args: { "action": string,"motto"?: string,"picture"?: string,"player"?: string,"request_id": string,"team": string }; Returns: string
+                           },
+"moderate_team_creation":
+{ Args: { "approve": boolean,"reason"?: string,"request_id": string }; Returns: string
+                           },
+"my_team_creation":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "open_game_room_hint":
 { Args: { "game": string,"stage": number }; Returns: boolean
                            },
@@ -163,6 +184,9 @@ export type Database = {
                            },
 "password_signup_available":
 { Args: { "p_nickname": string }; Returns: boolean
+                           },
+"platform_directory":
+{ Args: { "city"?: string,"page_offset"?: number,"search"?: string,"section": string }; Returns: Json
                            },
 "player_avatar":
 { Args: { "p_handle": string,"p_version": string }; Returns: string
@@ -197,6 +221,9 @@ export type Database = {
 "resolve_game_incident":
 { Args: { "action": string,"code"?: string,"game": string,"player"?: string,"reason"?: string,"request_id": string,"seconds"?: number,"stage"?: number,"team"?: string,"version": number }; Returns: string
                            },
+"review_game_draft":
+{ Args: { "approve": boolean,"draft": string,"note"?: string,"review_version": number }; Returns: string
+                           },
 "save_player_profile":
 { Args: { "p_city": string,"p_edit_name"?: boolean,"p_name"?: string,"p_nickname": string }; Returns: undefined
                            },
@@ -214,6 +241,18 @@ export type Database = {
                            },
 "submit_game_roster":
 { Args: { "game": string,"guests": (string)[],"members": (string)[] }; Returns: undefined
+                           },
+"submit_team_creation":
+{ Args: { "motto"?: string,"name": string,"picture"?: string,"request_id": string }; Returns: string
+                           },
+"team_join_workspace":
+{ Args: { "search"?: string }; Returns: Json
+                           },
+"team_picture":
+{ Args: { "application": boolean,"id": string }; Returns: string
+                           },
+"team_profile":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "team_screen_details":
 { Args: Record<PropertyKey, never>; Returns: Json

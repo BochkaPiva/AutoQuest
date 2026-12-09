@@ -6,10 +6,10 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Chevro
   LayoutGrid, Lightbulb, MapPin, MoreHorizontal, Plus, Route, Settings, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { cleanBuilderCode, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
+import { builderStatus, cleanBuilderCode, codeClasses, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
   type BuilderCity, type BuilderCode, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import { checkBuilderDraft, publishBuilderDraft, saveBuilderDraft } from "./actions";
-import { AnnouncementFields, BuilderFeedback, StageFields, type StageTab } from "./builder-fields";
+import { AnnouncementFields, BuilderFeedback, CodeChecklist, StageFields, type StageTab } from "./builder-fields";
 import { GameCard } from "@/components/game-card";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { GameTimer, StageSegments } from "@/components/game-parts";
@@ -130,7 +130,8 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
   const [payload, setPayload] = useState(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [version, setVersion] = useState(scenario.version);
-  const [gameId, setGameId] = useState(scenario.gameId);
+  const gameId = scenario.gameId;
+  const [submitted, setSubmitted] = useState(false);
   const [panel, setPanel] = useState<Panel>(initial.stages.length ? "route" : "announcement");
   const [selected, setSelected] = useState(initial.stages[0]?.id);
   const [tab, setTab] = useState<StageTab>("task");
@@ -154,7 +155,8 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
   const routeScroll = useRef(0);
   const storageKey = `madzone-builder/${scenario.id}`;
   const serialized = JSON.stringify(payload);
-  const readOnly = scenario.status === "published" || Boolean(gameId);
+  const routeStatus = submitted && (scenario.status === "draft" || scenario.status === "changes_requested") ? "pending" : scenario.status;
+  const readOnly = !["draft", "changes_requested"].includes(routeStatus);
   const dirty = !readOnly && serialized !== saved;
   const stage = payload.stages.find(candidate => candidate.id === selected) ?? payload.stages[0];
   const stagePosition = stage ? payload.stages.indexOf(stage) : -1;
@@ -283,8 +285,13 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
     navigate("stage", id, section);
   }
 
-  function newCode() {
-    return { value: generateBuilderCode(used), difficulty: "A", isBonus: false, camouflaged: false } satisfies BuilderCode;
+  function newCodes(quantities: Partial<Record<BuilderCode["difficulty"], number>>) {
+    const taken = new Set(used);
+    return codeClasses.flatMap(difficulty => Array.from({ length: quantities[difficulty] ?? 0 }, () => {
+      const value = generateBuilderCode(taken);
+      taken.add(value);
+      return { value, difficulty, isBonus: false, camouflaged: false };
+    }));
   }
 
   function addStage(withRiddle: boolean) {
@@ -398,8 +405,8 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
             modal.current?.close();
             return;
           }
-          setGameId(result.gameId);
-          setAnnouncement("Игра опубликована в афише.");
+          setSubmitted(true);
+          setAnnouncement("Маршрут отправлен на модерацию.");
           modal.current?.close();
         }
         if (afterSave) navigate(afterSave);
@@ -417,8 +424,8 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
   const date = payload.startsAt ? new Date(payload.startsAt + ":00Z") : undefined;
   const displayDate = date && !Number.isNaN(date.valueOf())
     ? new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", timeZone: "UTC" }).format(date) : undefined;
-  const status = readOnly ? "Опубликована" : !nowOnline ? "Нет связи"
-    : uploads.length ? "Загрузка вложения…" : uploadErrors.length ? "Есть ошибка загрузки" : publishing ? "Публикуем…" : checking ? "Проверяем…"
+  const status = readOnly ? builderStatus[routeStatus] : !nowOnline ? "Нет связи"
+    : uploads.length ? "Загрузка вложения…" : uploadErrors.length ? "Есть ошибка загрузки" : publishing ? "Отправляем…" : checking ? "Проверяем…"
       : pending ? "Сохраняем…" : dirty ? "Есть несохранённые изменения" : "Черновик сохранён";
   const openPreview = () => navigate("preview", previewStage?.id, tab, panel);
   const closePreview = () => navigate(previewFrom);
@@ -456,8 +463,9 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
     <div className="builder-heading">
       <header className="builder-title">
         <div><h1 tabIndex={-1}>{title}</h1><p className="builder-muted">{city.name} · <span className="builder-desktop-count">{count}</span>
-          <span className="builder-mobile-state">{readOnly ? "Опубликована" : "Черновик"}</span></p></div>
-        <span className="builder-state" data-published={readOnly}>{readOnly ? "Опубликована" : "Черновик"}</span>
+          <span className="builder-mobile-state">{builderStatus[routeStatus]}</span></p></div>
+        <span className="builder-state" data-published={routeStatus === "published"}>{builderStatus[routeStatus]}</span>
+        {routeStatus === "changes_requested" && scenario.reviewNote && <p className="builder-muted">{scenario.reviewNote}</p>}
       </header>
       <nav className="builder-tabs" aria-label="Разделы черновика">
         <button type="button" aria-pressed={panel === "announcement"} onClick={() => navigate("announcement")}>Анонс</button>
@@ -518,6 +526,7 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
         {!payload.stages.length && <p className="builder-muted builder-empty">В маршруте пока нет этапов.</p>}
         {!readOnly && <button className="builder-secondary builder-add-button" type="button"
           disabled={busy || payload.stages.length >= 99} onClick={() => setDialog("template")}><Plus />Добавить этап</button>}
+        {payload.stages.some(stage => stage.codes.length > 0) && <CodeChecklist stages={payload.stages} id={scenario.id} label="Скачать коды маршрута" />}
         <div className="builder-mobile-route-status">
           <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
             <span>{status}</span>{announcement && <small>{announcement}</small>}
@@ -525,8 +534,8 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
           {!readOnly && dirty && <button className="builder-text" type="button" disabled={busy || Boolean(uploads.length)}
             onClick={() => change(false)}>Сохранить</button>}
         </div>
-        <p className="builder-muted builder-route-help"><span className="builder-desktop-count">Перетащи этапы, чтобы изменить порядок.</span>
-          <span className="builder-mobile-state">Открой этап, чтобы изменить задание, точку, коды и подсказку.</span></p>
+        {!readOnly && <p className="builder-muted builder-route-help"><span className="builder-desktop-count">Перетащи этапы, чтобы изменить порядок.</span>
+          <span className="builder-mobile-state">Открой этап, чтобы изменить задание, точку, коды и подсказку.</span></p>}
       </aside>
 
       <div className="builder-content builder-announcement-content" hidden={panel !== "announcement"}>
@@ -569,7 +578,7 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
           {payload.stages.filter(value => value.id === previewStage.id ||
             [...uploads, ...uploadErrors].some(key => key.startsWith(`${value.id}/`))).map(value => (
             <fieldset key={value.id} className="builder-fields-box" hidden={value.id !== previewStage.id} disabled={readOnly || busy}>
-              <StageFields stage={value} tab={tab} update={patch => updateStage(value.id, patch)} generate={newCode}
+              <StageFields stage={value} tab={tab} update={patch => updateStage(value.id, patch)} generate={newCodes}
                 draft={scenario.id} readOnly={readOnly} changeMedia={(slot, asset) => changeMedia(value.id, slot, asset)}
                 setUploadBusy={setUploadBusy} setUploadError={setUploadError} duplicates={duplicates} />
             </fieldset>
@@ -605,7 +614,7 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
           : readOnly && gameId ? <>
             <Link className="builder-secondary" href={`/operations/${gameId}`}>Пульт игры</Link>
             <Link className="builder-primary" href={`/games/${gameId}`}>Открыть анонс<ArrowRight /></Link>
-          </> : <>
+          </> : readOnly ? <button className="builder-secondary" type="button" onClick={openPreview}><Eye />Предпросмотр</button> : <>
             {panel !== "announcement" && <button type="button" disabled={busy} className="builder-secondary builder-check-route"
               onClick={() => void checkRoute(false)}><Check />Проверить</button>}
             <button type="button" disabled={busy || !dirty || Boolean(uploads.length)} className="builder-secondary builder-save-draft"
@@ -615,7 +624,7 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
             {panel === "announcement"
               ? <button type="button" className="builder-primary" onClick={() => navigate("route")}><ArrowRight />К маршруту</button>
               : <button type="button" disabled={busy || Boolean(uploads.length || uploadErrors.length)} className="builder-primary builder-publish"
-                  onClick={() => void checkRoute(true)}><ArrowRight />Опубликовать</button>}
+                  onClick={() => void checkRoute(true)}><ArrowRight />На модерацию</button>}
           </>}
       </div>
     </div>
@@ -651,17 +660,17 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
         <button type="button" className="builder-secondary builder-dialog-wide" onClick={() => modal.current?.close()}>Вернуться к маршруту</button>
       </>}
       {dialog === "publication" && <>
-        <h2 id="builder-dialog-title">Опубликовать маршрут?</h2>
+        <h2 id="builder-dialog-title">Отправить маршрут на модерацию?</h2>
         <p>{title} · {city.name}</p>
         <div className="builder-dialog-list builder-publish-list">
           <div><Check /><span><strong>{count}</strong><small>Маршрут прошёл серверную проверку</small></span><span className="builder-success">Готово</span></div>
-          <div><File /><span><strong>Версия 1</strong><small>Запуск использует опубликованный маршрут</small></span></div>
+          <div><File /><span><strong>Версия {version}</strong><small>Командование увидит текущий маршрут</small></span></div>
         </div>
-        <p className="builder-warning"><AlertTriangle size={18} />Публикация зафиксирует маршрут и откроет регистрацию в афише.</p>
+        <p className="builder-warning"><AlertTriangle size={18} />Регистрация откроется после одобрения.</p>
         <div className="builder-dialog-actions">
           <button type="button" className="builder-secondary" disabled={publishing} onClick={() => modal.current?.close()}>Отмена</button>
           <button type="button" className="builder-primary" disabled={publishing} onClick={() => change(true)}><ArrowRight />
-            {publishing ? "Публикуем…" : "Опубликовать"}</button>
+            {publishing ? "Отправляем…" : "Отправить на модерацию"}</button>
         </div>
       </>}
       {dialog === "remove" && <>

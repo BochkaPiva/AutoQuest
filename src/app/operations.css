@@ -169,7 +169,7 @@
 }
 
 /* Organizer shell */
-body:has(.work-shell) > :is(.site-header, .bottom-nav) { display:none; }
+body:has(.work-shell) > .bottom-nav, .app-content:has(.work-shell) > .site-header { display:none; }
 .work-shell {
   --work-rail:86px; --work-edge:28px; --work-side:light-dark(var(--surface),#121417);
   min-height:100dvh; width:auto; margin:0 0 0 var(--work-rail); color:var(--ink); font-size:14px;

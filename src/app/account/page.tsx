@@ -11,6 +11,7 @@ import { telegramBotReady } from "@/lib/telegram-server";
 import type { PlayerCardData } from "@/lib/player-card";
 import { PlayerExperience } from "@/components/player-experience";
 import { ProfileActions, ProfileBanner, ProfileSections, ProfileSettingsLink, ProfileStats, ProfileTop } from "./profile-view";
+import { SignOutButton } from "./settings/sign-out-button";
 
 export const metadata: Metadata = { title: "Профиль" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,13 @@ export const dynamic = "force-dynamic";
 export default async function Account({ searchParams }: { searchParams: Promise<{ telegram?: string; saved?: string }> }) {
   const session = await playerSession();
   if (!session) redirect(signInUrl("/account"));
+  if (session.error?.message === "player_restricted") return <main className="dossier" id="main">
+    <ProfileTop />
+    <div className="dossier-body"><h1>Доступ ограничен</h1>
+      <p className="empty-state" role="alert">Обратись в Командование.</p>
+      <SignOutButton />
+    </div>
+  </main>;
   if (!session.error && !playerIsReady(session.profile)) redirect(profileSetupUrl("/account"));
   const [card, telegram, jar, query] = await Promise.all([
     session.error ? null : session.supabase.rpc("player_card"),

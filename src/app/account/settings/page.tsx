@@ -28,7 +28,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       {process.env.SUPABASE_SECRET_KEY && <Link href="/account/password" className="dossier-tile">
         <strong>Пароль для входа по нику</strong><KeyRound aria-hidden="true" /></Link>}
       {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
-        <Link href="/operations/admin" className="dossier-tile"><strong>Управление городами</strong><ArrowUpRight aria-hidden="true" /></Link>}
+        <Link href="/operations/admin" className="dossier-tile"><strong>{administration?.owner ? "Командование" : "Управление городами"}</strong><ArrowUpRight aria-hidden="true" /></Link>}
       {Array.isArray(operators.data) && operators.data.length > 0 &&
         <Link href="/operations" className="dossier-tile"><strong>Пульт организатора</strong><Flag aria-hidden="true" /></Link>}
       {Boolean(workspace?.cities.length) &&

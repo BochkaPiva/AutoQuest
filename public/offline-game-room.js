@@ -54,7 +54,7 @@ if (game && room?.player && typeof room.pattern === "string" && Number.isInteger
       input.value = "";
       try { sessionStorage.removeItem(draftKey); } catch {}
       const pending = await readQueuedRoomCodes(game, player).catch(() => []);
-      status.textContent = pending.length ? `Код сохранён. В очереди: ${pending.length}.` : "Код сохранён.";
+      status.textContent = pending.length ? `Ждут проверки: ${pending.length}. Проверим, когда вернётся связь.` : "Код сохранён. Ждёт проверки.";
     } catch { status.textContent = "Не удалось сохранить код. Он остался в поле ввода."; }
     finally { button.disabled = false; saving = false; }
   });

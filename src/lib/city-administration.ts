@@ -1,10 +1,11 @@
 export const cityActions = {
   invite: "Пригласить коменданта",
+  appoint_self: "Назначить себя комендантом",
   cancel_invite: "Отозвать приглашение",
   revoke_admin: "Снять коменданта",
   accept: "Принять назначение",
   decline: "Отказаться",
-  grant_author: "Дать доступ к конструктору",
+  grant_author: "Выдать допуск на одну игру",
   revoke_author: "Отозвать доступ к конструктору",
   grant_captain: "Разрешить создать команду",
   revoke_captain: "Отозвать право создать команду",

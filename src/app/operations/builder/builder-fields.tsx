@@ -1,4 +1,4 @@
-import { AlertCircle, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Download, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { cleanBuilderCode, codeClasses, type BuilderCode, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import type { GameMediaSlot } from "@/lib/game-media";
@@ -55,13 +55,40 @@ export function AnnouncementFields({ payload, update, city, timeZone }: {
 
 export type StageTab = "task" | "point" | "codes" | "hint";
 
+export function CodeChecklist({ stages, id, label }: { stages: BuilderStage[]; id: string; label: string }) {
+  const lines = stages.flatMap((stage, index) => {
+    const groups = codeClasses.flatMap(difficulty => {
+      const codes = stage.codes.filter(code => code.difficulty === difficulty && /^[A-Z0-9]{5}$/.test(code.value));
+      return codes.length ? [`Класс ${difficulty}`, ...codes.map(code =>
+        `[ ] ${code.value}${code.isBonus ? " · бонус" : ""}${code.camouflaged ? " · N" : ""}`), ""] : [];
+    });
+    return groups.length ? [stages.length === 1 ? stage.title || "Этап" : `Этап ${index + 1} · ${stage.title || "Без названия"}`, "", ...groups] : [];
+  });
+  return <button className="builder-text" type="button" disabled={!lines.length} onClick={() => {
+    const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `madzone-коды-${id.slice(0, 8)}.txt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }}><Download size={16} aria-hidden="true" />{label}</button>;
+}
+
 export function StageFields({ stage, tab, update, generate, draft, readOnly, changeMedia, setUploadBusy, setUploadError, duplicates }: {
-  stage: BuilderStage; tab: StageTab; update: (patch: Partial<BuilderStage>) => void; generate: () => BuilderCode;
+  stage: BuilderStage; tab: StageTab; update: (patch: Partial<BuilderStage>) => void;
+  generate: (quantities: Partial<Record<BuilderCode["difficulty"], number>>) => BuilderCode[];
   draft: string; readOnly: boolean; changeMedia: (slot: GameMediaSlot, value?: BuilderMediaAsset) => void;
   setUploadBusy: (key: string, active: boolean) => void;
   setUploadError: (key: string, active: boolean) => void;
   duplicates: Set<string>;
 }) {
+  const [quantities, setQuantities] = useState<Partial<Record<BuilderCode["difficulty"], number>>>({});
+  const total = codeClasses.reduce((sum, difficulty) => sum + (quantities[difficulty] ?? 0), 0);
+  const validQuantities = codeClasses.every(difficulty => {
+    const value = quantities[difficulty] ?? 0;
+    return Number.isInteger(value) && value >= 0 && value <= 100;
+  });
+  const available = 100 - stage.codes.length;
   const gated = Boolean(stage.riddle || stage.media?.riddle || stage.answers.length);
   const mediaProps = { draft, stage: stage.id, readOnly, change: changeMedia, setBusy: setUploadBusy, setFailed: setUploadError };
   const [editing, setEditing] = useState<number>();
@@ -118,9 +145,22 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
     <section hidden={tab !== "codes"} aria-label="Коды">
       <div className="builder-section-row">
         <span className="builder-muted">Обязательных кодов: {stage.codes.filter(code => !code.isBonus).length}</span>
-        <button className="builder-text" type="button" disabled={stage.codes.length >= 100}
-          onClick={() => update({ codes: [...stage.codes, generate()] })}><Plus size={16} aria-hidden="true" />Сгенерировать</button>
+        {!readOnly && <CodeChecklist stages={[stage]} id={stage.id} label="Скачать список" />}
       </div>
+      <details className="builder-bulk-codes">
+        <summary>Сгенерировать по классам</summary>
+        <div className="builder-bulk-quantities">{codeClasses.map(difficulty =>
+          <label className="builder-field" key={difficulty}>Класс {difficulty}
+            <input type="number" min={0} max={100} step={1} inputMode="numeric" placeholder="0" value={quantities[difficulty] ?? ""}
+              onChange={event => setQuantities(current => ({ ...current,
+                [difficulty]: event.target.value === "" ? undefined : event.target.valueAsNumber }))} />
+          </label>)}</div>
+        <button className="builder-secondary" type="button" disabled={!validQuantities || total < 1 || total > available} onClick={() => {
+          update({ codes: [...stage.codes, ...generate(quantities)] });
+          setQuantities({});
+        }}><Plus size={16} aria-hidden="true" />Добавить коды{total > 0 ? ` (${total})` : ""}</button>
+        {total > available && <p className="builder-muted">На этап можно добавить ещё {available} кодов.</p>}
+      </details>
       <div className="builder-codes" id={`${stage.id}-stage-codes`} tabIndex={-1}>
         {stage.codes.map((code, index) => <div className="builder-code-row" key={index}>
           <button type="button" className="builder-code-summary" aria-expanded={editing === index}
