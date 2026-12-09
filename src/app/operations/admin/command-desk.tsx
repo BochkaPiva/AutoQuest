@@ -1,159 +1,149 @@
-import { randomUUID } from "node:crypto";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Flag, MapPin, Search, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowRight, ChevronRight, Flag, Inbox, MapPin, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { PlayerMark } from "@/components/player-mark";
+import { avatarUrl } from "@/lib/player-card";
 import { teamPictureUrl } from "@/lib/team-moderation";
-import { ModerationForm } from "./moderation-form";
-import "./command-desk.css";
+import { controlUrl, type ControlSection } from "./control-shell";
+import { auditLabel, handle, statusLabels, together, when, type Catalog, type ControlCity, type ControlRow, type Overview } from "./control-data";
 
-const root = "/operations/admin";
-export const commandSections = {
-  overview: "Обзор", cities: "Города и роли", players: "Игроки", requests: "Заявки экипажей", teams: "Экипажи",
-  games: "Игры", game_review: "Модерация игр", history: "Журнал",
-} as const;
-export type CommandSection = keyof typeof commandSections;
-export type CommandOverview = { players: number; teams: number; games: number; requests: number; cities: {
-  slug: string; name: string; admin: string | null; players: number; teams: number; games: number; requests: number;
-}[] };
-type Common = { id: string; city: string | null };
-export type CommandRows = {
-  players: (Common & { nickname: string; name: string | null; team: string | null; restriction: string | null; owner: boolean; commands: string[] })[];
-  requests: (Common & { name: string; motto: string | null; nickname: string; status: string; reason: string | null; createdAt: string; hasPicture: boolean })[];
-  teams: (Common & { name: string; motto: string | null; nickname: string | null; members: number; hasPicture: boolean })[];
-  games: (Common & { name: string; ranked: boolean; status: string; startsAt: string | null; entries: number })[];
-  game_review: (Common & { name: string; nickname: string; createdAt: string; reviewVersion: number })[];
-  history: { id: string; name: string; action: string; reason: string | null; nickname: string | null; createdAt: string }[];
-};
-
-const displayState: Record<string, string> = {
-  pending: "На модерации", approved: "Одобрена", rejected: "Отклонена", draft: "Черновик",
-  published: "Опубликована", hidden: "Скрыта", archived: "В архиве",
-  restrict_player: "Доступ ограничен", restore_player: "Доступ восстановлен",
-  archive_game: "Игра в архиве", archive_draft: "Черновик в архиве",
-  game_approved: "Игра опубликована", game_changes_requested: "Игра возвращена автору", grant_one_game: "Выдан допуск на одну игру",
-};
-const formatNumber = new Intl.NumberFormat("ru");
-const formatDate = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeZone: "UTC" });
-
-function commandUrl(section: CommandSection, fields?: Record<string, string | undefined>) {
-  const query = new URLSearchParams({ section });
-  for (const [key, value] of Object.entries(fields ?? {})) {
-    if (value) query.set(key, value);
-  }
-  return `${root}?${query}`;
+export function StatusLabel({ state, label }: { state?: string | null; label?: string }) {
+  if (!state && !label) return null;
+  return <span className="control-status" data-state={state ?? "neutral"}>{label ?? (state && statusLabels[state]) ?? "—"}</span>;
 }
 
-export function CommandTabs({ current }: { current: CommandSection }) {
-  return <nav className="command-tabs" aria-label="Разделы Командования">
-    {(Object.keys(commandSections) as CommandSection[]).map(section => <Link key={section}
-      href={commandUrl(section)} aria-current={current === section ? "page" : undefined}>{commandSections[section]}</Link>)}
-  </nav>;
+export function EntityMark({ row, section, large = false }: { row: ControlRow; section: ControlSection; large?: boolean }) {
+  const size = large ? 64 : 34;
+  const url = section === "players" && row.nickname && row.avatarVersion
+    ? avatarUrl({ nickname: row.nickname, avatarVersion: row.avatarVersion })
+    : row.hasPicture && (section === "teams" || section === "requests" && row.status === "pending")
+      ? teamPictureUrl(row.id, section === "requests") : null;
+  return <span className="control-mark" data-large={large}>
+    {url ? <Image src={url} alt="" width={size} height={size} unoptimized /> : <PlayerMark nickname={section === "players" ? row.name || row.nickname || null : row.name} />}
+  </span>;
 }
 
-export function Overview({ overview }: { overview: CommandOverview }) {
-  const tiles = [
-    { section: "players", value: overview.players, label: "Игроки", Icon: UsersRound },
-    { section: "teams", value: overview.teams, label: "Экипажи", Icon: ShieldCheck },
-    { section: "games", value: overview.games, label: "Опубликованные игры", Icon: Flag },
-    { section: "requests", value: overview.requests, label: "Заявки в очереди", Icon: MapPin },
-  ] as const;
-  return <div className="command-body">
-    <div className="command-metrics">{tiles.map(({ section, value, label, Icon }) =>
-      <Link key={section} href={commandUrl(section)}><span><Icon />{label}</span>
-        <strong>{formatNumber.format(value)}</strong><ArrowRight className="command-arrow" aria-hidden="true" /></Link>)}</div>
-    <section className="command-cities">
-      <h2>По городам</h2>
-      <div className="command-table-scroll" tabIndex={0} role="region" aria-label="Статистика по городам">
-        <table className="command-table"><thead><tr><th>Город</th><th>Игроки</th><th>Экипажи</th><th>Игры</th><th>Заявки</th><th>Комендант</th></tr></thead>
-          <tbody>{overview.cities.map(city => <tr key={city.slug}>
-            <th scope="row"><Link href={commandUrl("cities", { city: city.slug })}>{city.name}</Link></th>
-            <td><Link href={commandUrl("players", { city: city.slug })}>{city.players}</Link></td>
-            <td><Link href={commandUrl("teams", { city: city.slug })}>{city.teams}</Link></td>
-            <td><Link href={commandUrl("games", { city: city.slug })}>{city.games}</Link></td>
-            <td><Link href={commandUrl("requests", { city: city.slug })}>{city.requests}</Link></td>
-            <td>{city.admin ? `@${city.admin}` : "Не назначен"}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-    </section>
-  </div>;
+export function EmptyState({ children }: { children: ReactNode }) {
+  return <p className="control-empty">{children}</p>;
 }
 
-function CrewMark({ row, application }: { row: { id: string; hasPicture: boolean; name: string }; application?: boolean }) {
-  return row.hasPicture ? <Image className="command-mark" src={teamPictureUrl(row.id, application)} alt="" width={44} height={44}
-    unoptimized /> : <PlayerMark nickname={row.name} />;
+export function CityTable({ cities, selected, fields }: { cities: ControlCity[]; selected?: string; fields?: Record<string, string | undefined> }) {
+  if (!cities.length) return <div className="control-empty-cities"><MapPin /><strong>Города ещё не добавлены</strong><p>Назначения и статистика появятся после настройки городов.</p></div>;
+  return <div className="control-city-list"><table className="control-table control-city-table" role="table">
+    <thead><tr>{["Город", "Игроки", "Экипажи", "Игры", "Заявки", "Комендант", ""].map((label, index) => <th scope="col" key={index}>{label}</th>)}</tr></thead>
+    <tbody>{cities.map(city => {
+      const href = controlUrl("cities", { ...fields, city: city.slug });
+      return <tr key={city.slug} role="row" data-selected={selected === city.slug}>
+        <th scope="row" role="rowheader"><Link href={href} scroll={false} aria-current={selected === city.slug ? "true" : undefined}>{city.name}<ChevronRight aria-hidden="true" /></Link></th>
+        {([['players', 'Игроки'], ['teams', 'Экипажи'], ['games', 'Игры'], ['requests', 'Заявки']] as const).map(([key, label]) =>
+          <td key={key} role="cell"><Link href={controlUrl(key, { city: city.slug, ...(key === "games" ? { state: "published" } : {}) })}
+            aria-label={`${city.name} · ${label.toLowerCase()} · ${city[key]}`}><strong>{city[key]}</strong><small>{label}</small></Link></td>)}
+        <td role="cell" className="control-city-commander">{city.admin ? <><span>Комендант: </span>{handle(city.admin)}</> : <span className="control-muted">Не назначен</span>}</td>
+        <td className="control-city-chevron"><ChevronRight aria-hidden="true" /></td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
 }
 
-export function Directory({ section, rows, cities, city, search, page }: {
-  section: keyof CommandRows; rows: CommandRows[keyof CommandRows]; cities: { slug: string; name: string }[];
-  city?: string; search: string; page: number;
+export function OverviewPanel({ overview, city, reviews, reviewCount, launches }: {
+  overview: Overview; city?: ControlCity; reviews: ControlRow[]; reviewCount: number; launches: ControlRow[];
 }) {
-  const destination = commandUrl(section, { city, q: search, page: page > 1 ? String(page) : undefined });
-  const next = rows.length > 30;
-  const data = rows.slice(0, 30);
-  return <section className="command-body" aria-label={commandSections[section]}>
-    <form className="command-filter" action={root}>
-      <input type="hidden" name="section" value={section} />
-      <label><span>Поиск</span><input className="field" name="q" type="search" defaultValue={search} maxLength={120} /></label>
-      {section !== "history" && <label><span>Город</span><select className="field" name="city" defaultValue={city ?? ""}>
-        <option value="">Все города</option>
-        {cities.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-      </select></label>}
-      <button className="button secondary"><Search aria-hidden="true" />Найти</button>
-    </form>
-    {data.length === 0 && <p className="command-empty">{section === "requests" && !search ? "Заявок пока нет." : "Записей нет."}</p>}
-    <ul className="command-list">{data.map(row => {
-      if ("owner" in row) return <li key={row.id}><div className="command-row">
-        <PlayerMark nickname={row.nickname} /><div><Link className="command-name" href={`/players/${row.nickname}`}>@{row.nickname}</Link>
-          <small>{[row.name, row.city, row.team].filter(Boolean).join(" · ")}</small>
-          {!!row.commands.length && <small>Комендант · {row.commands.join(", ")}</small>}
-          {row.restriction && <small>Доступ ограничен. {row.restriction}</small>}</div>
-        {row.owner ? <span className="command-state">Командование</span> : <ModerationForm request={randomUUID()} target={row.id}
-          action={row.restriction ? "restore_player" : "restrict_player"} label={row.restriction ? "Восстановить доступ" : "Ограничить доступ"}
-          destination={destination} reason />}
-      </div></li>;
-      if ("action" in row) return <li key={row.id}><div className="command-row">
-        <ShieldCheck aria-hidden="true" /><div><strong>{row.name}</strong><small>{displayState[row.action] ?? row.action}
-          {row.nickname ? ` · @${row.nickname}` : ""}</small>{row.reason && <small>{row.reason}</small>}</div>
-        <time dateTime={row.createdAt}>{formatDate.format(new Date(row.createdAt))}</time>
-      </div></li>;
-      if ("entries" in row) return <li key={row.id}><div className="command-row">
-        <Flag aria-hidden="true" /><div>{row.status === "published" ? <Link className="command-name" href={`/games/${row.id}`}>{row.name}</Link>
-          : <strong>{row.name}</strong>}<small>{[row.city, displayState[row.status],
-            row.startsAt && formatDate.format(new Date(row.startsAt)), row.ranked && "Зачётная",
-            row.entries > 0 && `Заявок: ${row.entries}`].filter(Boolean).join(" · ")}</small></div>
-        {(row.status === "draft" || row.status === "published" && !row.ranked && !row.entries) && <ModerationForm
-          request={randomUUID()} target={row.id} action={row.status === "draft" ? "archive_draft" : "archive_game"}
-          label="В архив" destination={destination} reason />}
-      </div></li>;
-      if ("members" in row) return <li key={row.id}><div className="command-row">
-        <CrewMark row={row} /><div><strong>{row.name}</strong><small>{[row.city, row.nickname && `@${row.nickname}`].filter(Boolean).join(" · ")}</small>
-          {row.motto && <small>{row.motto}</small>}</div><span className="command-state">{row.members} в составе</span>
-      </div></li>;
-      if ("reviewVersion" in row) return <li key={row.id}><div className="command-row">
-        <Flag aria-hidden="true" /><div><Link className="command-name" href={`/operations/builder/${row.id}`}>{row.name}</Link>
-          <small>{row.city} · @{row.nickname}</small></div>
-        <Link className="button secondary" href={`/operations/builder/${row.id}`}>Проверить</Link>
-        <div className="command-review">
-          <ModerationForm request={randomUUID()} target={row.id} reviewVersion={row.reviewVersion}
-            action="approve_game" label="Одобрить и опубликовать" destination={destination} />
-          <ModerationForm request={randomUUID()} target={row.id} reviewVersion={row.reviewVersion}
-            action="revise_game" label="Вернуть на доработку" destination={destination} reason />
-        </div></div></li>;
-      return <li key={row.id}><div className="command-row">
-        <CrewMark row={row} application /><div><strong>{row.name}</strong><small>@{row.nickname} · {row.city}</small>
-          {row.motto && <small>{row.motto}</small>}{row.reason && <small>{row.reason}</small>}</div>
-        <span className="command-state">{displayState[row.status]}</span>
-        {row.status === "pending" && <div className="command-review">
-          <ModerationForm request={randomUUID()} target={row.id} action="approve" label="Одобрить" destination={destination} />
-          <ModerationForm request={randomUUID()} target={row.id} action="reject" label="Отклонить" destination={destination} reason />
-        </div>}
-      </div></li>;
-    })}</ul>
-    {(page > 1 || next) && <nav className="command-pagination" aria-label="Страницы">
-      {page > 1 && <Link className="button secondary" href={commandUrl(section, { city, q: search, page: String(page - 1) })}>Назад</Link>}
-      {next && <Link className="button secondary" href={commandUrl(section, { city, q: search, page: String(page + 1) })}>Дальше</Link>}
-    </nav>}
-  </section>;
+  const data = city ?? overview;
+  const filter = { city: city?.slug };
+  const metrics = [
+    { section: "players", value: data.players, label: "Игроки", hint: city?.name ?? "Все города" },
+    { section: "teams", value: data.teams, label: "Экипажи", hint: "Действующие" },
+    { section: "games", value: data.games, label: "Опубликованные игры", hint: city?.name ?? "Все города" },
+    { section: "requests", value: data.requests, label: "Заявки экипажей", hint: data.requests ? "Требуют решения" : "Нет ожидающих" },
+  ] as const;
+  return <>
+    <div className="control-metrics">{metrics.map(({ section, value, label, hint }) =>
+      <Link key={section} href={controlUrl(section, { ...filter, state: section === "games" ? "published" : undefined })}>
+        <span>{label}<ArrowRight /></span><strong>{value}</strong><small>{hint}</small>
+      </Link>)}</div>
+    <section className="control-attention"><h2>Требуют внимания</h2>
+      {reviewCount || data.requests ? <div className="control-event-list">
+        {reviewCount > 0 && <Link href={controlUrl("game_review", filter)}><ShieldCheck /><span><strong>Модерация игр</strong><small>Маршруты на проверке</small></span><span>{reviewCount}<ChevronRight /></span></Link>}
+        {data.requests > 0 && <Link href={controlUrl("requests", filter)}><Inbox /><span><strong>Заявки экипажей</strong><small>Нужны решения</small></span><span>{data.requests}<ChevronRight /></span></Link>}
+      </div> : <div className="control-note"><strong>Всё спокойно</strong><small>Нет заявок и маршрутов на проверке.</small></div>}
+    </section>
+    <section className="control-overview-cities"><div className="control-section-head"><h2><span className="control-desktop">Статистика по городам</span><span className="control-mobile">Города</span></h2>
+      <Link href={controlUrl("cities")}><span className="control-desktop">Города и роли</span><span className="control-mobile">Все {overview.cities.length}</span><ArrowRight /></Link>
+    </div><CityTable cities={city ? [city] : overview.cities} /></section>
+    <div className="control-overview-bottom">
+      <section className="control-overview-review"><div className="control-section-head"><h2>На модерации{reviewCount > 0 && ` · ${reviewCount}`}</h2>
+        {reviewCount > 0 && <Link href={controlUrl("game_review", filter)}>Все<ArrowRight /></Link>}</div>
+        {reviews.length ? <div className="control-event-list">{reviews.map(row => <Link key={row.id} href={controlUrl("game_review", { ...filter, item: row.id })}>
+          <span className="control-inline-mark"><Flag /></span><span><strong>{row.name}</strong><small>{together(row.city, handle(row.nickname))}</small></span>
+          <span><StatusLabel state="pending" label={`v${row.reviewVersion}`} /><ChevronRight /></span>
+        </Link>)}</div> : <EmptyState>Нет маршрутов на проверке.</EmptyState>}
+      </section>
+      <section className="control-overview-launch"><div className="control-section-head"><h2><span className="control-desktop">Ближайшие запуски</span><span className="control-mobile">Ближайший запуск</span></h2>
+        {launches.length > 0 && <Link href={controlUrl("games", { ...filter, state: "published" })}>Все<ArrowRight /></Link>}</div>
+        {launches.length ? <div className="control-event-list">{launches.map(row => {
+          const date = when(row.startsAt, row.zone, "date").split(" ");
+          return <Link key={row.id} href={controlUrl("games", { ...filter, item: row.id })}>
+            <time className="control-launch-date" dateTime={row.startsAt ?? undefined}><strong>{date[0]}</strong><small>{date.slice(1).join(" ")}</small></time>
+            <span><strong>{row.name}</strong><small>{together(row.city, when(row.startsAt, row.zone, "time"), handle(row.nickname) ?? "Диспетчер не назначен")}</small></span><ChevronRight />
+          </Link>;
+        })}</div> : <EmptyState>Нет запланированных игр.</EmptyState>}
+      </section>
+    </div>
+  </>;
+}
+
+const columns = {
+  players: ["Игрок", "Город", "Экипаж", "Доступ"], teams: ["Экипаж", "Город", "Капитан", "Состав"],
+  requests: ["Экипаж", "Город", "Автор", "Дата", "Статус"], games: ["Игра", "Старт", "Статус", "Заявки"],
+  game_review: ["Маршрут", "Версия"], history: ["Время", "Действие", "Кто / объект / город", "Причина"],
+};
+export type CatalogSection = keyof typeof columns;
+
+export const gameType = (row: ControlRow) => row.kind === "ranked" ? "Зачётная" : "Тестовая";
+
+function catalogCells(row: ControlRow, section: CatalogSection): ReactNode[] {
+  if (section === "players") return [row.city ?? "—", row.team ?? "—", <StatusLabel state={row.status} key="status" />];
+  if (section === "teams") return [row.city ?? "—", handle(row.nickname) ?? "—", <span key="members">{row.members}<span className="control-mobile"> чел.</span></span>];
+  if (section === "requests") return [row.city, handle(row.nickname), when(row.createdAt, row.zone),
+    <StatusLabel key="status" state={row.status} label={row.status === "pending" ? "На рассмотрении" : undefined} />];
+  if (section === "games") return [when(row.startsAt, row.zone), <StatusLabel state={row.status} key="status" />, row.entries ?? 0];
+  if (section === "game_review") return [<StatusLabel key="rev" state={row.status} label={row.status === "pending" ? `v${row.reviewVersion}` : undefined} />];
+  return [auditLabel(row.status), together(handle(row.nickname), row.name, row.city), row.reason ?? "—"];
+}
+
+export function CatalogList({ section, data, selected, fields, page, size }: {
+  section: CatalogSection; data: Catalog; selected?: string; fields: Record<string, string | undefined>; page: number; size: number;
+}) {
+  if (!data.rows.length) return <EmptyState>{Object.values(fields).some(Boolean) ? "По этим фильтрам записей нет." : "Записей пока нет."}</EmptyState>;
+  const pages = Math.ceil(data.total / size);
+  return <><table className="control-table control-catalog-table" data-section={section} role="table">
+    <thead><tr>{columns[section].map(label => <th scope="col" key={label}>{label}</th>)}<th scope="col"><span className="sr-only">Открыть</span></th></tr></thead>
+    <tbody>{data.rows.map((row, index) => {
+      const main = section === "players" ? handle(row.nickname) ?? row.name : row.name;
+      const meta = section === "players" ? row.name : section === "games" ? together(row.city, gameType(row)) : together(row.city, handle(row.nickname));
+      const mobileMeta = section === "players" ? together(row.name, row.city) : section === "games" ? together(row.city, when(row.startsAt, row.zone)) : meta;
+      const href = controlUrl(section, { ...fields, page: page > 1 ? String(page) : undefined, item: row.id });
+      return <tr key={row.id} role="row" data-selected={selected === row.id}>
+        <th scope="row" role="rowheader"><Link href={href} scroll={false} prefetch={section === "game_review" ? false : undefined}
+          aria-current={selected === row.id ? "true" : undefined} className="control-row-link">
+          {section === "history" ? <time aria-label={auditLabel(row.status)}>{when(row.createdAt, "Asia/Omsk", "time")}</time> : <>
+            {section === "game_review" ? <span className="control-inline-mark">{String(index + 1 + (page - 1) * size).padStart(2, "0")}</span>
+              : section !== "games" && <EntityMark row={row} section={section} />}
+            <span><strong>{main}</strong>{(section === "players" || section === "games" || section === "game_review") && <small className="control-desktop">{meta}</small>}
+              <small className="control-mobile">{mobileMeta}</small>
+              {section === "games" && <small className="control-mobile">{gameType(row)} · {row.entries ?? 0} заявок</small>}
+            </span></>}
+        </Link></th>
+        {catalogCells(row, section).map((cell, index) => <td role="cell" key={index} data-cell={index}>{cell}</td>)}
+        <td className="control-table-chevron"><ChevronRight aria-hidden="true" /></td>
+      </tr>;
+    })}</tbody>
+  </table>
+    <nav className="control-pagination" aria-label="Страницы каталога"><span>{(page - 1) * size + 1}–{Math.min(data.total, page * size)} из {data.total}</span>
+      <div>{page > 1 && <Link href={controlUrl(section, { ...fields, page: String(page - 1) })} aria-label="Предыдущая страница">‹</Link>}
+        <span aria-current="page">{page}</span>
+        {page < pages && <Link href={controlUrl(section, { ...fields, page: String(page + 1) })} aria-label="Следующая страница">›</Link>}</div>
+    </nav>
+  </>;
 }

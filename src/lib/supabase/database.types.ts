@@ -59,6 +59,18 @@ export type Database = {
               "chat": string,"game": string,"job": string,"kind": string,"lease": string,"message": string
             }[]
                            },
+"command_catalog":
+{ Args: { "city"?: string,"item"?: string,"kind"?: string,"page_offset"?: number,"page_size"?: number,"search"?: string,"section": string,"since"?: string,"state"?: string,"until_date"?: string }; Returns: Json
+                           },
+"command_city_summary":
+{ Args: { "city": string }; Returns: Json
+                           },
+"command_item":
+{ Args: { "item": string,"section": string }; Returns: Json
+                           },
+"command_launches":
+{ Args: { "city"?: string }; Returns: Json
+                           },
 "complete_player_profile":
 { Args: { "p_acceptances": Json,"p_city": string,"p_name": string,"p_nickname": string }; Returns: undefined
                            },

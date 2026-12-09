@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { secondFactorUrl } from "@/lib/auth-destination";
+import { normalizeHandle } from "@/lib/player-identity";
+import { findPlayerByHandle } from "@/app/player-lookup";
+import { changeCityAccess } from "./actions";
+import { ControlDialog } from "./control-interactions";
+
+const operations = {
+  appoint_self: { title: "Назначить себя комендантом", confirm: "Назначить себя" },
+  invite: { title: "Назначить коменданта", confirm: "Отправить приглашение" },
+  cancel_invite: { title: "Отменить приглашение", confirm: "Отменить приглашение" },
+  revoke_admin: { title: "Отозвать права коменданта", confirm: "Отозвать права" },
+  grant_author: { title: "Выдать допуск организатора", confirm: "Выдать допуск" },
+  revoke_author: { title: "Отозвать доступ к конструктору", confirm: "Отозвать доступ" },
+  grant_operator: { title: "Назначить диспетчера", confirm: "Назначить" },
+  revoke_operator: { title: "Отозвать доступ к пульту", confirm: "Отозвать доступ" },
+};
+
+export function CityDecision({ action, label, slug, name, request, destination, player, game, games = [] }: {
+  action: keyof typeof operations; label: string; slug: string; name: string; request: string; destination: string;
+  player?: string; game?: string; games?: { id: string; title: string }[];
+}) {
+  const form = useRef<HTMLFormElement>(null);
+  const [nickname, setNickname] = useState("");
+  const [lookup, setLookup] = useState<Awaited<ReturnType<typeof findPlayerByHandle>>>();
+  const search = !player && ["invite", "grant_author", "grant_operator"].includes(action);
+  const candidate = search ? normalizeHandle(nickname) : null;
+  const isOperator = action === "grant_operator" || action === "revoke_operator";
+  const danger = action.startsWith("revoke") || action === "cancel_invite";
+  const info = operations[action];
+  const [state, submit, pending] = useActionState(async (previous: Awaited<ReturnType<typeof changeCityAccess>>, data: FormData) => {
+    try {
+      const result = await changeCityAccess(previous, data);
+      if (result.notice) form.current?.closest("dialog")?.close();
+      return result;
+    } catch { return { error: "Ответ не получен. Проверь текущее назначение перед повтором." }; }
+  }, {});
+
+  useEffect(() => {
+    if (!candidate) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await findPlayerByHandle(candidate);
+        if (active) setLookup(found);
+      } catch {
+        if (active) setLookup({ error: "Не удалось найти игрока. Проверь связь." });
+      }
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [candidate]);
+
+  const context = {
+    appoint_self: "Ты получишь полномочия коменданта. Назначение отразится в журнале.",
+    invite: "Права вступят в силу после принятия приглашения и подтверждения 2FA.",
+    cancel_invite: "Приглашение больше нельзя будет принять.",
+    revoke_admin: "Город останется без назначенного коменданта.",
+    grant_author: "Игрок получит допуск к одному новому черновику в этом городе.",
+    revoke_author: "Доступ к редактированию черновиков этого города будет отозван.",
+    grant_operator: "Доступ к пульту откроется только для выбранного запуска.",
+    revoke_operator: "Игрок потеряет доступ к пульту этого запуска.",
+  }[action];
+
+  return <><ControlDialog title={info.title} trigger={label} danger={danger} primary={action === "appoint_self"}>
+    <form ref={form} action={submit} className="control-form" aria-busy={pending} onReset={event => event.preventDefault()}>
+      <p>{name}{player && ` · @${player}`}</p>
+      <input type="hidden" name="action" value={action} /><input type="hidden" name="city" value={slug} />
+      {action === "grant_author" && <input type="hidden" name="invite" value={request} />}
+      {player && action !== "revoke_admin" && <input type="hidden" name="nickname" value={player} />}
+      {search && <><label>Игровой ник<input name="nickname" value={nickname} autoCapitalize="none" autoComplete="off" required
+        onChange={event => { setLookup(undefined); setNickname(event.target.value); }} /></label>
+        {candidate && <p role="status">{lookup?.nickname ? `@${lookup.nickname} · ${lookup.city ?? "Город не указан"}` : lookup?.error ?? "Ищем игрока…"}</p>}</>}
+      {isOperator && (game ? <input type="hidden" name="game" value={game} /> : <label>Игра<select name="game" required defaultValue="">
+        <option value="" disabled>Выбрать игру</option>{games.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select></label>)}
+      <div className="control-note"><small>{context}</small></div>
+      {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
+      <div className="control-dialog-actions"><button type="button" className="control-button" disabled={pending} onClick={() => form.current?.closest("dialog")?.close()}>Отмена</button>
+        <button type="submit" className={`control-button ${danger ? "is-danger" : "is-primary"}`} disabled={pending || search && (!candidate || lookup?.nickname !== candidate)}>
+          {pending ? "Сохраняем…" : info.confirm}
+        </button></div>
+    </form>
+  </ControlDialog>{state.notice && <span className="sr-only" role="status">{state.notice}</span>}</>;
+}

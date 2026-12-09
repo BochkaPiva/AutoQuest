@@ -11,11 +11,14 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
   const action = form.get("moderation");
   const version = Number(form.get("reviewVersion"));
   const reason = typeof form.get("reason") === "string" ? String(form.get("reason")).trim() : "";
+  const stage = form.get("reviewStage");
+  const note = action === "revise_game" && typeof stage === "string" && /^[1-9]\d?$/.test(stage)
+    ? `Этап ${stage}. ${reason}` : reason;
   if (!isGameId(target) || !isGameId(request) || typeof action !== "string" ||
     !["approve", "reject", "approve_game", "revise_game", "restrict_player", "restore_player", "archive_game", "archive_draft"].includes(action)) {
     return { error: "Обнови страницу и повтори действие." };
   }
-  if (!["approve", "approve_game"].includes(action) && (reason.length < 3 || reason.length > 300))
+  if (!["approve", "approve_game"].includes(action) && (reason.length < 3 || note.length > 300))
     return { error: "Укажи причину до 300 символов." };
   if ((action === "approve_game" || action === "revise_game") && (!Number.isSafeInteger(version) || version < 1))
     return { error: "Открой текущую версию маршрута." };
@@ -26,7 +29,7 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
       ...(action === "reject" ? { reason } : {}) })
     : action === "approve_game" || action === "revise_game"
       ? await session.supabase.rpc("review_game_draft", { draft: target, review_version: version, approve: action === "approve_game",
-        ...(action === "revise_game" ? { note: reason } : {}) })
+        ...(action === "revise_game" ? { note } : {}) })
       : await session.supabase.rpc("change_platform_moderation", { request_id: request, target, action, reason });
   if (result.error) {
     const messages: Record<string, Feedback> = {

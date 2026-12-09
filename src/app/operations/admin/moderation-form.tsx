@@ -1,23 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import { secondFactorUrl } from "@/lib/auth-destination";
+import { ControlDialog } from "./control-interactions";
 import { moderate } from "./moderation-actions";
 
-export function ModerationForm({ request, target, action, label, destination, reason = false, reviewVersion }: {
-  request: string; target: string; action: string; label: string; destination: string; reason?: boolean; reviewVersion?: number;
+export function ModerationForm({ request, target, action, label, title = label, confirm = label, destination, reason = false,
+  reviewVersion, context, children, danger }: {
+  request: string; target: string; action: string; label: string; title?: string; confirm?: string; destination: string;
+  reason?: boolean; reviewVersion?: number; context?: string; children?: ReactNode; danger?: boolean;
 }) {
-  const [state, submit, pending] = useActionState(moderate, {});
-  const form = <form action={submit} className="command-form" aria-busy={pending} onReset={event => event.preventDefault()}>
-    <input type="hidden" name="request" value={request} />
-    <input type="hidden" name="target" value={target} />
-    <input type="hidden" name="moderation" value={action} />
-    {reviewVersion !== undefined && <input type="hidden" name="reviewVersion" value={reviewVersion} />}
-    {reason && <label>Причина<textarea className="field" rows={2} name="reason" minLength={3} maxLength={300} required /></label>}
-    <button className={`button ${reason ? "secondary" : "primary"}`} disabled={pending}>{pending ? "Сохраняем…" : label}</button>
-    {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
-    {state.notice && <p className="form-note success" role="status">{state.notice}</p>}
-  </form>;
-  return reason ? <details className="command-decision"><summary>{label}</summary>{form}</details> : form;
+  const [text, setText] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const [state, submit, pending] = useActionState(async (previous: Awaited<ReturnType<typeof moderate>>, data: FormData) => {
+    try {
+      const result = await moderate(previous, data);
+      if (result.notice) {
+        setText("");
+        form.current?.closest("dialog")?.close();
+      }
+      return result;
+    } catch { return { error: "Ответ не получен. Проверь текущее состояние перед повтором." }; }
+  }, {});
+  return <>
+    <ControlDialog title={title} trigger={label} danger={danger} primary={["approve", "approve_game", "restore_player"].includes(action)}>
+      <form ref={form} action={submit} className="control-form" aria-busy={pending} onReset={event => event.preventDefault()}>
+        {context && <p>{context}</p>}
+        <input type="hidden" name="request" value={request} /><input type="hidden" name="target" value={target} />
+        <input type="hidden" name="moderation" value={action} />
+        {reviewVersion !== undefined && <input type="hidden" name="reviewVersion" value={reviewVersion} />}
+        {children}
+        {reason && <label>{action === "revise_game" ? "Замечание" : "Причина"} (обязательно)<textarea rows={3} name="reason"
+          value={text} onChange={event => setText(event.target.value)} minLength={3} maxLength={300} required /></label>}
+        {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
+        <div className="control-dialog-actions"><button type="button" className="control-button" onClick={() => form.current?.closest("dialog")?.close()} disabled={pending}>Отмена</button>
+          <button type="submit" className={`control-button ${danger ? "is-danger" : "is-primary"}`}
+            disabled={pending || reason && text.trim().length < 3}>{pending ? "Сохраняем…" : confirm}</button></div>
+      </form>
+    </ControlDialog>
+    {state.notice && <span className="sr-only" role="status">{state.notice}</span>}
+  </>;
 }

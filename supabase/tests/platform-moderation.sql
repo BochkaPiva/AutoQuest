@@ -47,6 +47,10 @@ begin
     perform public.platform_directory('overview');
     raise exception 'directory exposed';
   exception when insufficient_privilege then assert sqlerrm = 'platform_forbidden'; end;
+  begin
+    perform public.command_catalog('players');
+    raise exception 'command catalog exposed';
+  exception when insufficient_privilege then assert sqlerrm = 'platform_forbidden'; end;
   assert public.submit_team_creation(app,'Тестовый экипаж','Тестовый девиз') = app;
   assert public.submit_team_creation(app,'Тестовый экипаж','Тестовый девиз') = app;
   assert public.my_team_creation()->>'status' = 'pending';
@@ -57,15 +61,24 @@ begin
 
   perform set_config('request.jwt.claims',owner_claims,true);
   assert public.platform_directory('overview')->>'requests' is not null;
+  assert public.command_catalog('players', 'omsk', 'desk_player')->>'total' = '1';
+  assert public.command_catalog('requests', 'omsk', 'desk_player', 'pending')->>'total' = '1';
+  assert public.command_item('players', player)->'authors' = '[]'::jsonb;
   assert jsonb_array_length(public.platform_directory('requests','omsk','desk_player')) = 1;
   assert public.moderate_team_creation(app,true) = 'approved';
   assert public.moderate_team_creation(app,true) = 'approved';
   select id into crew from madzone.teams where captain_id = player;
+  assert public.command_catalog('requests', 'omsk', 'desk_player', 'reviewed')->>'total' = '1';
+  assert public.command_item('requests',app)->'decision'->>'actor' = 'desk_owner';
+  assert public.command_catalog('teams', 'omsk', 'desk_player')->'rows'->0->>'id' = crew::text;
+  assert public.command_item('teams',crew)->'roster'->0->>'role' = 'Капитан';
   assert (select count(*) from madzone.team_members m where m.team_id = crew) = 1;
   assert public.change_city_access('appoint_self','desk-test') = 'ok';
   assert public.change_city_access('appoint_self','desk-test') = 'ok';
   assert public.change_city_access('grant_author','desk-test','desk_player',null,grant_id) = 'ok';
   assert public.change_city_access('grant_author','desk-test','desk_player',null,grant_id) = 'ok';
+  assert public.command_city_summary('desk-test')->'authors'->0->>'remaining' = '1';
+  assert public.command_catalog('history', 'desk-test', kind => 'access')->'rows'->0->>'status' is not null;
 
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.team_profile()->>'motto' = 'Тестовый девиз';
@@ -117,9 +130,13 @@ begin
 
   perform set_config('request.jwt.claims',owner_claims,true);
   assert public.game_review_queue('desk-test',null)->0->>'id' = draft::text;
+  assert public.command_catalog('game_review','desk-test','desk_player','pending')->'rows'->0->>'id' = draft::text;
+  assert public.command_catalog('games','desk-test',state => 'pending')->'rows'->0->>'id' = draft::text;
+  assert public.command_launches('desk-test') = '[]'::jsonb;
   assert public.game_builder_workspace(draft)->'draft'->>'reviewer' = 'true';
   v := v + 1;
   assert public.review_game_draft(draft,v,false,'Уточни формулировку') = 'ok';
+  assert public.command_item('game_review',draft)->'history'->0->>'reason' = 'Уточни формулировку';
   assert not exists (select 1 from madzone.games g where g.id = game);
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.game_builder_workspace(draft)->'draft'->>'reviewNote' = 'Уточни формулировку';
@@ -134,6 +151,7 @@ begin
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert (select published from madzone.games g where g.id = game);
+  assert public.command_launches('desk-test')->0->>'id' = game::text;
   perform set_config('request.jwt.claims',player_claims,true);
   assert (public.game_operation_workspace(game)->>'snapshotAt')::bigint > 0;
   perform set_config('request.jwt.claims',deputy_claims,true);
