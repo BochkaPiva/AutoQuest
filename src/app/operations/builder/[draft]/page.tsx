@@ -13,7 +13,7 @@ export const metadata = { title: "Редактор маршрута" };
 export default async function GameDraft({ params }: { params: Promise<{ draft: string }> }) {
   const { draft } = await params;
   if (!isGameId(draft)) notFound();
-  const { supabase, profile } = await requirePlayer(draftBuilderPath(draft));
+  const { supabase, profile, userId } = await requirePlayer(draftBuilderPath(draft));
   const [{ data, error }, administration] = await Promise.all([
     supabase.rpc("game_builder_workspace", { draft }),
     supabase.rpc("city_admin_workspace"),
@@ -27,7 +27,7 @@ export default async function GameDraft({ params }: { params: Promise<{ draft: s
     <Link href="/operations/builder" className="builder-back"><ArrowLeft aria-hidden="true" />Конструктор</Link>
     <p className="builder-feedback" role="alert">Не удалось открыть черновик. <Link href={draftBuilderPath(draft)}>Повторить</Link></p>
   </main>;
-  return <BuilderEditor key={draft} scenario={scenario} city={city}
+  return <BuilderEditor key={`${userId}/${draft}`} scenario={scenario} city={city} player={userId}
     playerName={profile?.display_name || profile?.nickname || "Профиль"}
     canManageCities={Boolean(cityAccess?.hasAdminRole || cityAccess?.invites.length)} />;
 }

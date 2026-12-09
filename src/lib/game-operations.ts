@@ -42,6 +42,7 @@ export type GameOperationWorkspace = {
   timeZone: string;
   phase: "unavailable" | "waiting" | "active" | "paused" | "expired" | "stopped";
   version: number;
+  snapshotAt?: number;
   remainingSeconds: number | null;
   registrationOpen: boolean;
   stageCount: number;

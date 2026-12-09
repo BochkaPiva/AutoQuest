@@ -16,8 +16,8 @@ const incidentActions = {
   reinstate: { label: "Вернуть команду", icon: "team", detail: "Команда продолжит с сохранённого прогресса." },
 } as const;
 
-function IncidentForm({ game, team, workspace, incident, cancel }: {
-  game: string; workspace: GameOperationWorkspace; team?: OperatorTeam; incident: GameIncident; cancel: () => void;
+function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
+  game: string; workspace: GameOperationWorkspace; team?: OperatorTeam; incident: GameIncident; cancel: () => void; connected: boolean;
 }) {
   const withStage = incident === "unlock" || incident === "skip" || incident === "credit";
   const [stage, setStage] = useState(team?.stagePosition?.toString() ?? "");
@@ -88,7 +88,7 @@ function IncidentForm({ game, team, workspace, incident, cancel }: {
         }}>Взять текущий этап и состояние</button>}
         <div className="ops-incident-buttons">
           <button className="button secondary" type="button" disabled={pending} onClick={cancel}>Отмена</button>
-          <button className="button primary" disabled={pending || !reason.trim() || (withStage && !stage)}
+          <button className="button primary" disabled={!connected || pending || !reason.trim() || (withStage && !stage)}
             data-danger={incident === "disqualify" || incident === "skip"}>
             {pending ? "Подтверждаем…" : action.label}
           </button>
@@ -97,7 +97,9 @@ function IncidentForm({ game, team, workspace, incident, cancel }: {
   </dialog>;
 }
 
-export function IncidentPanel({ game, workspace, team }: { game: string; workspace: GameOperationWorkspace; team?: OperatorTeam }) {
+export function IncidentPanel({ game, workspace, team, connected }: {
+  game: string; workspace: GameOperationWorkspace; team?: OperatorTeam; connected: boolean;
+}) {
   const [incident, setIncident] = useState<GameIncident | null>(null);
   const routeLive = workspace.phase === "active" || workspace.phase === "paused";
   const canAdvance = routeLive && (!team || (!team.finished && !team.disqualified && Boolean(team.stagePosition)));
@@ -123,6 +125,6 @@ export function IncidentPanel({ game, workspace, team }: { game: string; workspa
         </button>)}
       </div> : <p className="ops-empty">Действия с маршрутом доступны после старта.</p>}
     {incident && !workspace.resultsConfirmed && <IncidentForm key={incident} game={game} workspace={workspace} team={team}
-      incident={incident} cancel={() => setIncident(null)} />}
+      incident={incident} connected={connected} cancel={() => setIncident(null)} />}
   </section>;
 }

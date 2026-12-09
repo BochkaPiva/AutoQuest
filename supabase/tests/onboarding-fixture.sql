@@ -30,6 +30,12 @@ on conflict (id) do update set starts_at = excluded.starts_at, registration_clos
 insert into madzone.game_routes (game_id, duration_minutes)
 values ('d1150000-0000-4000-8000-000000000203', 120) on conflict (game_id) do nothing;
 
+insert into madzone.game_author_cities(city_slug, player_id)
+values ('omsk', 'd1150000-0000-4000-8000-000000000201') on conflict do nothing;
+
+insert into madzone.game_operators(game_id, user_id)
+values ('d1150000-0000-4000-8000-000000000203', 'd1150000-0000-4000-8000-000000000201') on conflict do nothing;
+
 insert into madzone.game_stages (game_id, position, title, task)
 values ('d1150000-0000-4000-8000-000000000203', 1, 'Проверка сигнала', 'Найдите контрольные коды.')
 on conflict (game_id, position) do nothing;

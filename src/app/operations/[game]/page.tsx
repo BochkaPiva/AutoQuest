@@ -37,7 +37,7 @@ export default async function GameOperationsPage({ params }: { params: Promise<{
       </header>}
       {(!workspace || error) && <h1>Пульт организатора</h1>}
       {error ? <p className="empty-state" role="alert">Не удалось загрузить пульт игры.</p>
-        : workspace ? <OperationConsole game={game} workspace={workspace} canSendTelegram={canSendTelegram}
+        : workspace ? <OperationConsole key={game} game={game} workspace={workspace} canSendTelegram={canSendTelegram}
           telegramDelivery={(delivery?.data as TelegramDeliveryStatus[] | null) ?? []} />
           : <p className="empty-state">Для этой игры нужен допуск организатора.</p>}
     </main>

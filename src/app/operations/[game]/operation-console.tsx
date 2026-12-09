@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useActionState, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { StageSegments } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
 import type { GameOperationWorkspace, OperatorTeam, TelegramDeliveryStatus } from "@/lib/game-operations";
@@ -125,9 +125,9 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
   </section>;
 }
 
-function MessageComposer({ game, workspace, initial, initialRecipient, hint, canSendTelegram, telegramDelivery }: {
+function MessageComposer({ game, workspace, initial, initialRecipient, hint, canSendTelegram, telegramDelivery, connected }: {
   game: string; workspace: GameOperationWorkspace; initial: Audience; initialRecipient: string; hint: boolean;
-  canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[];
+  canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[]; connected: boolean;
 }) {
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState<Audience>(initial);
@@ -205,7 +205,7 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint, can
         {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
         <p className="ops-recipient-count">Игроков: {recipients}</p>
         <button type="submit" className="button primary" name="action" value="announce"
-          disabled={pending || !message.trim() || (audience !== "all" && !target)}>
+          disabled={!connected || pending || !message.trim() || (audience !== "all" && !target)}>
           <Icon name={isHint ? "light" : "message"} />{pending ? "Отправляем…" : "Отправить"}
         </button>
       </form>}
@@ -251,7 +251,7 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
           <OperationTimer seconds={remainingSeconds} active={phase === "active"} />
         </div>
         {(inGame || phase === "waiting") && <button className={inGame ? "button secondary" : "button primary"} name="action" value={control}
-          aria-label={label} title={label} disabled={pending || (!inGame && !canStart)}>
+          aria-label={label} title={label} disabled={!connected || pending || (!inGame && !canStart)}>
           <Icon name={control === "pause" ? "pause" : "play"} />{label}
         </button>}
       </div>
@@ -263,7 +263,7 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
         <p>Остановить игру для всех экипажей? Уже зачтённые коды сохранятся.</p>
         <div>
           <button className="button secondary" type="button" disabled={pending} onClick={() => setConfirmFinish(false)}>Отмена</button>
-          <button className="button primary" name="action" value="finish" disabled={pending}>Завершить</button>
+          <button className="button primary" name="action" value="finish" disabled={!connected || pending}>Завершить</button>
         </div>
       </div>}
     </form>
@@ -280,14 +280,25 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
   </aside>;
 }
 
-export function OperationConsole({ game, workspace, canSendTelegram, telegramDelivery }: {
+type OperationSnapshot = { workspace: GameOperationWorkspace; telegramDelivery?: TelegramDeliveryStatus[] };
+
+function isNewer(next: GameOperationWorkspace, current: GameOperationWorkspace) {
+  return next.version > current.version || (next.version === current.version
+    && (next.snapshotAt ?? 0) >= (current.snapshotAt ?? 0));
+}
+
+export function OperationConsole({ game, workspace: initialWorkspace, canSendTelegram, telegramDelivery: initialDelivery }: {
   game: string; workspace: GameOperationWorkspace; canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[];
 }) {
-  const router = useRouter();
   const query = useSearchParams();
+  const [snapshot, setSnapshot] = useState<OperationSnapshot>();
+  const current = snapshot && isNewer(snapshot.workspace, initialWorkspace) ? snapshot : null;
+  const workspace = current?.workspace ?? initialWorkspace;
+  const telegramDelivery = current?.telegramDelivery ?? initialDelivery;
   const { phase, teams, timeZone } = workspace;
   const [filter, setFilter] = useState("");
   const [connected, setConnected] = useState(true);
+  const [denied, setDenied] = useState(false);
   const selected = teams.find(team => team.id === query.get("team"));
   const view = query.get("view");
   const detail = view === "team" && selected;
@@ -300,27 +311,63 @@ export function OperationConsole({ game, workspace, canSendTelegram, telegramDel
   const tones = new Map(teams.map(team => team.id).sort().map((id, index) =>
     [id, { number: String(index + 1).padStart(2, "0"), tone: index % 12 }]));
 
+  const pollDelay = useEffectEvent(() =>
+    (phase === "stopped" || phase === "expired") && !telegramDelivery.some(item => item.pending > 0) ? 15_000 : 5_000,
+  );
   useEffect(() => {
-    function connection() { setConnected(navigator.onLine); }
-    connection();
-    window.addEventListener("offline", connection);
-    window.addEventListener("online", connection);
-    return () => {
-      window.removeEventListener("offline", connection);
-      window.removeEventListener("online", connection);
-    };
-  }, []);
-
-  useEffect(() => {
-    if ((phase === "stopped" || phase === "expired") && !telegramDelivery.some(item => item.pending > 0)) return;
-    const update = () => { if (!document.hidden) router.refresh(); };
-    const interval = window.setInterval(update, 5000);
+    const lifetime = new AbortController();
+    let active = false;
+    let revoked = false;
+    let timer: number;
+    const schedule = () => { timer = window.setTimeout(update, pollDelay()); };
+    async function update() {
+      if (active || revoked || lifetime.signal.aborted) return;
+      window.clearTimeout(timer);
+      if (document.hidden || !navigator.onLine) { schedule(); return; }
+      active = true;
+      try {
+        const response = await fetch(`/api/operations/${game}`, { cache: "no-store",
+          signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(6000)]) });
+        if (lifetime.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) {
+          revoked = true;
+          setDenied(true);
+          setSnapshot(undefined);
+          return;
+        }
+        if (!response.ok) throw new Error("Workspace unavailable");
+        const next: OperationSnapshot = await response.json();
+        if (lifetime.signal.aborted) return;
+        setSnapshot(previous => previous && !isNewer(next.workspace, previous.workspace) ? previous : {
+          ...next, telegramDelivery: next.telegramDelivery ?? previous?.telegramDelivery,
+        });
+        setConnected(navigator.onLine);
+      } catch {
+        if (!lifetime.signal.aborted) setConnected(false);
+      } finally {
+        active = false;
+        if (!lifetime.signal.aborted && !revoked) schedule();
+      }
+    }
+    const onOffline = () => setConnected(false);
+    if (!navigator.onLine) onOffline();
+    schedule();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", update);
     return () => {
-      window.clearInterval(interval);
+      lifetime.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [router, phase, telegramDelivery]);
+  }, [game]);
+
+  if (denied) return <div className="ops-workspace">
+    <p className="empty-state" role="alert">Доступ к пульту закрыт. Войди снова или проверь назначение.</p>
+    <Link className="button secondary" href="/operations">К списку игр</Link>
+  </div>;
 
   return <div className="ops-console" data-view={incident ? "incident" : detail ? "team" : view || "list"}>
     <GameControl game={game} workspace={workspace} connected={connected} />
@@ -333,8 +380,8 @@ export function OperationConsole({ game, workspace, canSendTelegram, telegramDel
       {view === "journal" ? <OperationJournal game={game} timeZone={timeZone} teams={teams} tones={tones} />
         : view === "send" ? <MessageComposer key={`${audience}-${recipient}-${query.get("hint")}`} game={game}
           workspace={workspace} initial={audience} initialRecipient={recipient} hint={query.get("hint") === "1"}
-          canSendTelegram={canSendTelegram} telegramDelivery={telegramDelivery} />
-        : incident ? <IncidentPanel key={selected?.id ?? "route"} game={game} workspace={workspace} team={selected} />
+          canSendTelegram={canSendTelegram} telegramDelivery={telegramDelivery} connected={connected} />
+        : incident ? <IncidentPanel key={selected?.id ?? "route"} game={game} workspace={workspace} team={selected} connected={connected} />
         : <div className="ops-monitor" data-dense={workspace.stageCount < 1 || workspace.stageCount > 12}
             style={{ "--ops-stages": Math.max(1, workspace.stageCount) } as React.CSSProperties}>
           <section className="ops-monitor-list">

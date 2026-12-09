@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { draftBuilderPath, type BuilderPayload } from "@/lib/game-builder";
+import { draftBuilderPath } from "@/lib/game-builder";
 import { isGameId } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 
@@ -37,11 +37,11 @@ function message(code?: string, details?: string) {
   return reason ? step + reason : "Не удалось выполнить действие. Повтори попытку.";
 }
 
-export async function checkBuilderDraft(draft: string, version: number, payload: BuilderPayload | null) {
+export async function checkBuilderDraft(draft: string, version: number) {
   const { supabase } = await requirePlayer(draftBuilderPath(draft));
-  if (!isGameId(draft) || !Number.isSafeInteger(version) || version < 1 || (payload && JSON.stringify(payload).length > 180_000))
+  if (!isGameId(draft) || !Number.isSafeInteger(version) || version < 1)
     return { error: message("builder_invalid_payload") } as const;
-  const { data, error } = await supabase.rpc("game_builder_check", { draft, expected_version: version, payload });
+  const { data, error } = await supabase.rpc("game_builder_check", { draft, expected_version: version, payload: null });
   if (error || data !== true) return {
     error: message(error?.message, error?.details), conflict: error?.message === "builder_conflict",
     field: error && invalidFields[error.message], position: error && /^\d{1,2}$/.test(error.details) ? Number(error.details) : undefined,
@@ -57,16 +57,6 @@ export async function createBuilderDraft(form: FormData) {
   if (error || !isGameId(data)) redirect(`/operations/builder?status=${error?.message === "builder_forbidden" ? "access"
     : error?.message === "builder_allowance_used" ? "limit" : "create"}`);
   redirect(draftBuilderPath(data));
-}
-
-export async function saveBuilderDraft(draft: string, version: number, payload: BuilderPayload) {
-  const { supabase } = await requirePlayer(draftBuilderPath(draft));
-  if (!isGameId(draft) || !Number.isSafeInteger(version) || version < 1 || !payload || JSON.stringify(payload).length > 180_000)
-    return { error: message("builder_invalid_payload") } as const;
-  const { data, error } = await supabase.rpc("game_builder_save", { draft, expected_version: version, payload });
-  if (error || typeof data !== "number") return { error: message(error?.message, error?.details), conflict: error?.message === "builder_conflict" } as const;
-  revalidatePath("/operations/builder");
-  return { version: data } as const;
 }
 
 export async function publishBuilderDraft(draft: string, version: number) {

@@ -4,19 +4,19 @@ import Link from "next/link";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Eye, File, GripVertical,
   LayoutGrid, Lightbulb, MapPin, MoreHorizontal, Plus, Route, Settings, Trash2, UserRound } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { builderStatus, cleanBuilderCode, codeClasses, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
   type BuilderCity, type BuilderCode, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
-import { checkBuilderDraft, publishBuilderDraft, saveBuilderDraft } from "./actions";
+import { checkBuilderDraft, publishBuilderDraft } from "./actions";
 import { AnnouncementFields, BuilderFeedback, CodeChecklist, StageFields, type StageTab } from "./builder-fields";
 import { GameCard } from "@/components/game-card";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { GameTimer, StageSegments } from "@/components/game-parts";
 import { draftMediaUrl, type GameMediaSlot } from "@/lib/game-media";
+import { useBuilderSave } from "./use-builder-save";
 
 type Panel = "announcement" | "route" | "stage" | "preview";
-type Backup = { version: number; value: BuilderPayload };
 type Dialog = "template" | "issues" | "publication" | "remove";
 const tabs: { value: StageTab; label: string }[] = [
   { value: "task", label: "Задание" }, { value: "point", label: "Точка и загадка" },
@@ -123,14 +123,12 @@ function DraftPreview({ draft, stage, duration, position, total }: {
   </section>;
 }
 
-export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
-  scenario: BuilderDraft; city: BuilderCity; playerName: string; canManageCities: boolean;
+export function BuilderEditor({ scenario, city, player, playerName, canManageCities }: {
+  scenario: BuilderDraft; city: BuilderCity; player: string; playerName: string; canManageCities: boolean;
 }) {
   const initial = { ...emptyBuilderPayload, ...(scenario.payload ?? {}) };
-  const [payload, setPayload] = useState(initial);
-  const [saved, setSaved] = useState(() => JSON.stringify(initial));
-  const [version, setVersion] = useState(scenario.version);
-  const gameId = scenario.gameId;
+  const [resolved, setResolved] = useState<Pick<BuilderDraft, "status" | "gameId" | "reviewNote">>();
+  const gameId = resolved ? resolved.gameId : scenario.gameId;
   const [submitted, setSubmitted] = useState(false);
   const [panel, setPanel] = useState<Panel>(initial.stages.length ? "route" : "announcement");
   const [selected, setSelected] = useState(initial.stages[0]?.id);
@@ -138,42 +136,44 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
   const [stageMenu, setStageMenu] = useState(false);
   const [previewFrom, setPreviewFrom] = useState<Panel>("route");
   const [dragged, setDragged] = useState<string>();
-  const [ready, setReady] = useState(false);
-  const [backup, setBackup] = useState<Backup>();
   const [issues, setIssues] = useState<BuilderIssue[]>([]);
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [uploads, setUploads] = useState<string[]>([]);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
   const [checking, setChecking] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [nowOnline, setNowOnline] = useState(true);
-  const [pending, startTransition] = useTransition();
+  const [resolving, setResolving] = useState(false);
+  const [manualSave, setManualSave] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   const routeScroll = useRef(0);
-  const storageKey = `madzone-builder/${scenario.id}`;
-  const serialized = JSON.stringify(payload);
-  const routeStatus = submitted && (scenario.status === "draft" || scenario.status === "changes_requested") ? "pending" : scenario.status;
+  const openStatus = resolved?.status ?? scenario.status;
+  const routeStatus = submitted && (openStatus === "draft" || openStatus === "changes_requested") ? "pending" : openStatus;
   const readOnly = !["draft", "changes_requested"].includes(routeStatus);
-  const dirty = !readOnly && serialized !== saved;
+  const draft = useBuilderSave(scenario, player, readOnly);
+  const { payload, version, dirty, online: nowOnline } = draft;
   const stage = payload.stages.find(candidate => candidate.id === selected) ?? payload.stages[0];
   const stagePosition = stage ? payload.stages.indexOf(stage) : -1;
   const previewStage = stage;
   const previewKey = previewStage ? JSON.stringify(previewStage) : "empty";
   const title = payload.title.trim() || "Игра без названия";
   const count = stageCount(payload.stages.length);
-  const problems = validateBuilder(payload);
+  const problems = useMemo(() => validateBuilder(payload), [payload]);
   const stageIssues = new Set(problems.map(issue => issue.step));
-  const busy = pending || checking || publishing;
-  const duplicates = new Set<string>();
-  const used = new Set<string>();
-  for (const code of payload.stages.flatMap(value => value.codes)) {
-    const clean = cleanBuilderCode(code.value);
-    if (used.has(clean)) duplicates.add(clean);
-    used.add(clean);
-  }
+  const busy = !draft.ready || resolving || checking || publishing;
+  const { duplicates, used } = useMemo(() => {
+    const duplicates = new Set<string>();
+    const used = new Set<string>();
+    for (const stage of payload.stages) {
+      for (const code of stage.codes) {
+        const clean = cleanBuilderCode(code.value);
+        if (used.has(clean)) duplicates.add(clean);
+        used.add(clean);
+      }
+    }
+    return { duplicates, used };
+  }, [payload.stages]);
   const stageUploadFailed = uploadErrors.some(key => previewStage && key.startsWith(`${previewStage.id}/`));
   const setUploadBusy = useCallback((key: string, active: boolean) => {
     setUploads(current => active ? [...new Set([...current, key])] : current.filter(value => value !== key));
@@ -183,22 +183,11 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
   }, []);
 
   useEffect(() => {
-    function connection() { setNowOnline(navigator.onLine); }
-    connection();
-    window.addEventListener("online", connection);
-    window.addEventListener("offline", connection);
-    return () => {
-      window.removeEventListener("online", connection);
-      window.removeEventListener("offline", connection);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!dirty && !uploads.length && !uploadErrors.length) return;
+    if ((!dirty || draft.localSaved) && !uploads.length && !uploadErrors.length) return;
     function beforeUnload(event: BeforeUnloadEvent) { event.preventDefault(); }
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [dirty, uploads.length, uploadErrors.length]);
+  }, [dirty, draft.localSaved, uploads.length, uploadErrors.length]);
 
   useEffect(() => {
     if (dialog && modal.current && !modal.current.open) modal.current.showModal();
@@ -218,42 +207,18 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
     return () => window.removeEventListener("popstate", restoreScreen);
   }, [scenario.id]);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      try {
-        const local = JSON.parse(sessionStorage.getItem(storageKey) ?? "null") as Backup | null;
-        if (!readOnly && local?.value && Array.isArray(local.value.stages)) {
-          if (local.version === scenario.version) setPayload(local.value);
-          else setBackup(local);
-        }
-      } catch {}
-      setReady(true);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [storageKey, readOnly, scenario.version]);
-
-  useEffect(() => {
-    if (!ready || !dirty) return;
-    try { sessionStorage.setItem(storageKey, JSON.stringify({ version, value: payload })); } catch {}
-  }, [dirty, payload, ready, storageKey, version]);
-
-  function clearBackup() {
-    try { sessionStorage.removeItem(storageKey); } catch {}
-    setBackup(undefined);
-  }
-
   function update(patch: Partial<BuilderPayload>) {
-    setPayload(value => ({ ...value, ...patch }));
+    draft.edit(value => ({ ...value, ...patch }));
     setIssues([]);
   }
 
   function updateStage(id: string, patch: Partial<BuilderStage>) {
-    setPayload(value => ({ ...value, stages: value.stages.map(item => item.id === id ? { ...item, ...patch } : item) }));
+    draft.edit(value => ({ ...value, stages: value.stages.map(item => item.id === id ? { ...item, ...patch } : item) }));
     setIssues([]);
   }
 
   function changeMedia(id: string, slot: GameMediaSlot, asset?: BuilderMediaAsset) {
-    setPayload(value => ({ ...value, stages: value.stages.map(item => item.id === id
+    draft.edit(value => ({ ...value, stages: value.stages.map(item => item.id === id
       ? { ...item, media: { ...item.media, [slot]: asset } } : item) }));
     setIssues([]);
   }
@@ -312,7 +277,7 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
   }
 
   function moveStage(id: string, delta: number) {
-    if (readOnly || pending) return;
+    if (readOnly || busy) return;
     const stages = [...payload.stages];
     const current = stages.findIndex(value => value.id === id);
     const target = current + delta;
@@ -348,7 +313,6 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
 
   async function checkRoute(publish: boolean) {
     setError("");
-    setConflict(false);
     setIssues(problems);
     if (problems.length) { setDialog("issues"); return; }
     if (uploads.length || uploadErrors.length) {
@@ -357,14 +321,19 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
     }
     setChecking(true);
     try {
-      const result = await checkBuilderDraft(scenario.id, version, dirty ? payload : null);
+      const currentVersion = await draft.flush();
+      if (currentVersion === null) {
+        setError("Сначала дождись сохранения маршрута на сервере.");
+        return;
+      }
+      const result = await checkBuilderDraft(scenario.id, currentVersion);
       if (result.error !== undefined) {
         if (result.field) {
           setIssues([{ field: result.field, message: result.error, step: result.position ? payload.stages[result.position - 1]?.id : undefined }]);
           setDialog("issues");
           return;
         }
-        setConflict(result.conflict ?? false);
+        if (result.conflict) draft.markConflict();
         setError(result.error);
         return;
       }
@@ -376,57 +345,77 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
     } finally { setChecking(false); }
   }
 
-  function change(publish: boolean, afterSave?: Panel) {
+  async function change(publish: boolean, afterSave?: Panel) {
     setError("");
-    setConflict(false);
     setAnnouncement("");
+    if (afterSave) navigate(afterSave);
     if (publish) setPublishing(true);
-    startTransition(async () => {
-      try {
-        let currentVersion = version;
-        if (dirty) {
-          const result = await saveBuilderDraft(scenario.id, version, payload);
-          if (result.error !== undefined) {
-            setError(result.error);
-            setConflict(result.conflict ?? false);
-            if (publish) modal.current?.close();
-            return;
-          }
-          currentVersion = result.version;
-          setVersion(currentVersion);
-          setSaved(serialized);
-          clearBackup();
+    else setManualSave(true);
+    try {
+      const currentVersion = await draft.flush();
+      if (currentVersion === null) {
+        if (publish) setError("Сначала дождись сохранения маршрута на сервере.");
+        return;
+      }
+      if (publish) {
+        const result = await publishBuilderDraft(scenario.id, currentVersion);
+        if (result.error !== undefined) {
+          setError(result.error);
+          if (result.conflict) draft.markConflict();
+          return;
         }
-        if (publish) {
-          const result = await publishBuilderDraft(scenario.id, currentVersion);
-          if (result.error !== undefined) {
-            setError(result.error);
-            setConflict(result.conflict ?? false);
-            modal.current?.close();
-            return;
-          }
-          setSubmitted(true);
-          setAnnouncement("Маршрут отправлен на модерацию.");
-          modal.current?.close();
-        }
-        if (afterSave) navigate(afterSave);
-      } catch (reason) {
-        unstable_rethrow(reason);
-        setError("Связь пропала. Черновик сохранён в этой вкладке.");
-        if (publish) modal.current?.close();
-      } finally { setPublishing(false); }
-    });
+        setSubmitted(true);
+        setAnnouncement("Маршрут отправлен на модерацию.");
+      }
+    } catch (reason) {
+      unstable_rethrow(reason);
+      setError("Не удалось отправить маршрут. Проверь связь и повтори.");
+    } finally {
+      setPublishing(false);
+      setManualSave(false);
+      if (publish) modal.current?.close();
+    }
   }
 
-  const handleLeave = () => (!dirty && !uploads.length && !uploadErrors.length) ||
-    window.confirm("В черновике есть несохранённые изменения. Выйти из редактора?");
+  async function resolveVersion(keepLocal: boolean) {
+    if (!window.confirm(keepLocal ? "Замени последнюю серверную версию своими правками?"
+      : "Открыть версию с сервера и сбросить правки в этой вкладке?")) return;
+    setResolving(true);
+    setError("");
+    const result = await draft.loadServer(keepLocal);
+    setResolving(false);
+    if (result) setResolved(result);
+    else setError("Не удалось получить версию с сервера. Правки остались в редакторе.");
+  }
+
+  function downloadRecovery(data: BuilderPayload) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `madzone-${scenario.id.slice(0, 8)}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const handleLeave = () => ((!dirty || draft.localSaved) && !uploads.length && !uploadErrors.length) ||
+    window.confirm("В редакторе остались правки или вложения без копии. Выйти?");
   const pageTitle = panel === "stage" ? "Маршрут" : panel === "preview" ? "Предпросмотр" : "Конструктор";
   const date = payload.startsAt ? new Date(payload.startsAt + ":00Z") : undefined;
   const displayDate = date && !Number.isNaN(date.valueOf())
     ? new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", timeZone: "UTC" }).format(date) : undefined;
-  const status = readOnly ? builderStatus[routeStatus] : !nowOnline ? "Нет связи"
-    : uploads.length ? "Загрузка вложения…" : uploadErrors.length ? "Есть ошибка загрузки" : publishing ? "Отправляем…" : checking ? "Проверяем…"
-      : pending ? "Сохраняем…" : dirty ? "Есть несохранённые изменения" : "Черновик сохранён";
+  const keepMessage = draft.localSaved ? "Правки сохранены на устройстве" : "Правки в этой вкладке";
+  const saveMessages = {
+    saved: "Сохранено", waiting: "Сохраняем…", saving: "Сохраняем…", retry: `${keepMessage} · повторяем`,
+    conflict: "Изменилась версия на сервере", locked: "Маршрут закрыт для правок", sign_in: "Сессия истекла",
+    forbidden: "Доступ к черновику закрыт", invalid: "Правки не приняты сервером", invalid_media: "Проверь вложения этапов",
+  };
+  const status = readOnly ? builderStatus[routeStatus] : publishing ? "Отправляем…" : checking ? "Проверяем…"
+    : uploads.length ? "Загрузка вложения…" : uploadErrors.length ? "Есть ошибка загрузки"
+      : !nowOnline ? dirty ? `Нет связи · ${keepMessage.toLowerCase()}` : "Нет связи"
+        : saveMessages[draft.status];
+  const canSend = nowOnline && !["conflict", "locked", "forbidden", "sign_in", "invalid", "invalid_media"].includes(draft.status);
+  const canResolve = draft.status === "conflict" || draft.status === "locked";
+  const reviewNote = resolved ? resolved.reviewNote : scenario.reviewNote;
   const openPreview = () => navigate("preview", previewStage?.id, tab, panel);
   const closePreview = () => navigate(previewFrom);
   const guard = (event: { preventDefault(): void }) => { if (!handleLeave()) event.preventDefault(); };
@@ -465,7 +454,7 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
         <div><h1 tabIndex={-1}>{title}</h1><p className="builder-muted">{city.name} · <span className="builder-desktop-count">{count}</span>
           <span className="builder-mobile-state">{builderStatus[routeStatus]}</span></p></div>
         <span className="builder-state" data-published={routeStatus === "published"}>{builderStatus[routeStatus]}</span>
-        {routeStatus === "changes_requested" && scenario.reviewNote && <p className="builder-muted">{scenario.reviewNote}</p>}
+        {routeStatus === "changes_requested" && reviewNote && <p className="builder-muted">{reviewNote}</p>}
       </header>
       <nav className="builder-tabs" aria-label="Разделы черновика">
         <button type="button" aria-pressed={panel === "announcement"} onClick={() => navigate("announcement")}>Анонс</button>
@@ -476,18 +465,23 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
       </nav>
     </div>
 
-    {(error || backup) && <div className="builder-notices">
-      {error && <BuilderFeedback>{error} {conflict && <>
-        <button className="builder-text" type="button" onClick={() => location.reload()}>Открыть свежую версию</button>
-        <button className="builder-text" type="button" onClick={async () => {
-          try { await navigator.clipboard.writeText(JSON.stringify(payload, null, 2)); setAnnouncement("Черновик скопирован"); }
-          catch { setAnnouncement("Не удалось скопировать черновик"); }
-        }}>Скопировать черновик</button>
-      </>}</BuilderFeedback>}
-      {backup && <div className="builder-recovery">
-        <p>В этой вкладке есть правки к предыдущей версии.</p>
-        <button type="button" className="builder-secondary" onClick={() => { setPayload(backup.value); setBackup(undefined); }}>Восстановить мой текст</button>
-        <button type="button" className="builder-text" onClick={clearBackup}>Оставить текущую версию</button>
+    {(error || draft.recovery || canResolve || dirty && !canSend && nowOnline || dirty && !draft.localSaved) && <div className="builder-notices">
+      {error && <BuilderFeedback>{error}</BuilderFeedback>}
+      {dirty && !draft.localSaved && <BuilderFeedback>Браузер не сохранил локальную копию. Сохрани файл перед выходом.</BuilderFeedback>}
+      {dirty && (canResolve || !canSend && nowOnline || !draft.localSaved) && <div className="builder-recovery">
+        <p>{saveMessages[draft.status]}</p>
+        {canResolve && <button className="builder-secondary" type="button" disabled={busy || !nowOnline}
+          onClick={() => void resolveVersion(false)}>Открыть версию с сервера</button>}
+        {draft.status === "conflict" && <button className="builder-text" type="button" disabled={busy || !nowOnline}
+          onClick={() => void resolveVersion(true)}>Заменить своими правками</button>}
+        <button className="builder-text" type="button" onClick={() => downloadRecovery(payload)}>Скачать мои правки</button>
+      </div>}
+      {draft.recovery && <div className="builder-recovery">
+        <p>На этом устройстве есть локальные правки.</p>
+        <button type="button" className="builder-secondary" disabled={dirty || busy}
+          onClick={() => { if (draft.recovery) draft.restore(draft.recovery); }}>Открыть локальные правки</button>
+        <button type="button" className="builder-text"
+          onClick={() => { if (draft.recovery) downloadRecovery(draft.recovery.data.payload); }}>Скачать копию</button>
       </div>}
     </div>}
 
@@ -531,8 +525,8 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
           <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
             <span>{status}</span>{announcement && <small>{announcement}</small>}
           </div>
-          {!readOnly && dirty && <button className="builder-text" type="button" disabled={busy || Boolean(uploads.length)}
-            onClick={() => change(false)}>Сохранить</button>}
+          {!readOnly && dirty && canSend && <button className="builder-text" type="button" disabled={busy || manualSave}
+            onClick={() => void change(false)}>Сохранить</button>}
         </div>
         {!readOnly && <p className="builder-muted builder-route-help"><span className="builder-desktop-count">Перетащи этапы, чтобы изменить порядок.</span>
           <span className="builder-mobile-state">Открой этап, чтобы изменить задание, точку, коды и подсказку.</span></p>}
@@ -615,15 +609,15 @@ export function BuilderEditor({ scenario, city, playerName, canManageCities }: {
             <Link className="builder-secondary" href={`/operations/${gameId}`}>Пульт игры</Link>
             <Link className="builder-primary" href={`/games/${gameId}`}>Открыть анонс<ArrowRight /></Link>
           </> : readOnly ? <button className="builder-secondary" type="button" onClick={openPreview}><Eye />Предпросмотр</button> : <>
-            {panel !== "announcement" && <button type="button" disabled={busy} className="builder-secondary builder-check-route"
+            {panel !== "announcement" && <button type="button" disabled={busy || !canSend} className="builder-secondary builder-check-route"
               onClick={() => void checkRoute(false)}><Check />Проверить</button>}
-            <button type="button" disabled={busy || !dirty || Boolean(uploads.length)} className="builder-secondary builder-save-draft"
-              onClick={() => change(false)}>Сохранить</button>
-            {panel === "stage" && <button type="button" disabled={busy || Boolean(uploads.length)} className="builder-primary builder-save-stage"
-              onClick={() => change(false, "route")}><Check />Сохранить этап</button>}
+            <button type="button" disabled={busy || manualSave || !dirty || !canSend} className="builder-secondary builder-save-draft"
+              onClick={() => void change(false)}>Сохранить</button>
+            {panel === "stage" && <button type="button" disabled={busy} className="builder-primary builder-save-stage"
+              onClick={() => void change(false, "route")}><Check />Готово</button>}
             {panel === "announcement"
               ? <button type="button" className="builder-primary" onClick={() => navigate("route")}><ArrowRight />К маршруту</button>
-              : <button type="button" disabled={busy || Boolean(uploads.length || uploadErrors.length)} className="builder-primary builder-publish"
+              : <button type="button" disabled={busy || !canSend || Boolean(uploads.length || uploadErrors.length)} className="builder-primary builder-publish"
                   onClick={() => void checkRoute(true)}><ArrowRight />На модерацию</button>}
           </>}
       </div>

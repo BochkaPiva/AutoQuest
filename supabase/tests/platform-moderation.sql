@@ -100,6 +100,15 @@ begin
       'answers','[]'::jsonb,'codes',jsonb_build_array(jsonb_build_object('value','AB123','difficulty','A'))))
   );
   v := public.game_builder_save(draft,1,payload);
+  assert v = 2;
+  assert public.game_builder_save(draft,1,payload) = v;
+  assert public.game_builder_save(draft,v,payload) = v;
+  begin
+    perform public.game_builder_save(draft,1,payload || '{"title":"Другой черновик"}'::jsonb);
+    raise exception 'stale edit overwrote the draft';
+  exception when raise_exception then assert sqlerrm = 'builder_conflict'; end;
+  assert (public.game_builder_workspace(draft)->'draft'->>'version')::integer = v;
+  assert public.game_builder_workspace(draft)->'draft'->'payload' = payload;
   assert public.game_builder_check(draft,v,null);
   assert (public.game_builder_workspace(draft)->'draft'->>'status') = 'draft';
   game := public.game_builder_publish(draft,v);
@@ -125,6 +134,11 @@ begin
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert (select published from madzone.games g where g.id = game);
+  perform set_config('request.jwt.claims',player_claims,true);
+  assert (public.game_operation_workspace(game)->>'snapshotAt')::bigint > 0;
+  perform set_config('request.jwt.claims',deputy_claims,true);
+  assert public.game_operation_workspace(game) is null;
+  perform set_config('request.jwt.claims',owner_claims,true);
   assert public.change_platform_moderation(gen_random_uuid(),game,'archive_game','Проверка архива') = 'ok';
   assert not (select published from madzone.games g where g.id = game);
   assert public.change_platform_moderation(gen_random_uuid(),player,'restrict_player','Тест ограничения') = 'ok';
