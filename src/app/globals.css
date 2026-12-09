@@ -5,6 +5,7 @@
 @import "./identity.css";
 @import "./entry.css";
 @import "./profile.css";
+@import "./player-v2.css";
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

@@ -4,8 +4,8 @@ import { useCallback, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import type { PlayerCity } from "@/lib/player-identity";
 
-export function CityPicker({ cities, selected, onPick, onClose }: {
-  cities: PlayerCity[]; selected: string; onPick: (city: string) => void; onClose: () => void;
+export function CityPicker({ cities, selected, onPick, onClose, design }: {
+  cities: PlayerCity[]; selected: string; onPick: (city: string) => void; onClose: () => void; design?: "player";
 }) {
   const [query, setQuery] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -18,7 +18,7 @@ export function CityPicker({ cities, selected, onPick, onClose }: {
     if (node && !node.open) node.showModal();
   }, []);
 
-  return <dialog ref={open} className="entry-city-sheet" aria-labelledby="city-picker-title"
+  return <dialog ref={open} className={design ? "entry-city-sheet player-city-sheet" : "entry-city-sheet"} aria-labelledby="city-picker-title"
     onClose={onClose} onKeyDown={(event) => {
       if (event.key === "Escape") { event.preventDefault(); dialog.current?.close(); }
     }} onClick={(event) => {

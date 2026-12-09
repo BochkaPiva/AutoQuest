@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, useEffect, useState } from "react";
-import { ArrowUpRight, Check, Send } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Check, ChevronRight, Send } from "lucide-react";
+import { PlayerDialog } from "@/components/player-dialog";
 import { telegramBotUrl } from "@/lib/telegram";
 import type { TelegramStatus } from "@/lib/telegram-connection";
 import { addTelegramLogin, changeTelegram } from "./telegram-actions";
@@ -15,14 +16,14 @@ const notices: Record<string, string> = {
   login_review: "Проверка входа не завершилась. Подключение входа требует проверки.",
 };
 
-export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, notice }: {
-  initial: TelegramStatus | null; pairUrl: string | null; available: boolean; allowLoginLink: boolean; notice?: string;
+export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, notice, detailed = false }: {
+  initial: TelegramStatus | null; pairUrl: string | null; available: boolean; allowLoginLink: boolean; notice?: string; detailed?: boolean;
 }) {
   const [feedback, action, pending] = useActionState(changeTelegram, {});
   const [observed, setObserved] = useState(initial);
   const state = observed?.state ?? "idle";
   const waiting = state === "waiting";
-  const [disconnect, setDisconnect] = useState(false);
+  const disconnect = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (!waiting) return;
@@ -50,6 +51,76 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
     };
   }, [waiting]);
 
+  const connected = state === "connected";
+  const primary = detailed ? "player-button player-button-primary player-button-wide" : "button primary";
+  const secondary = detailed ? "player-button player-button-secondary" : "button secondary";
+  const actions = <>
+    {!initial && <p className="form-note">Подключение сейчас недоступно.</p>}
+    {notice && notices[notice] && <p className="form-note" role="status">{notices[notice]}</p>}
+    {connected && observed?.loginMatches && <p className="form-note">Вход через Telegram подключён к этому профилю.</p>}
+    {connected && allowLoginLink && !observed?.loginLinked &&
+      <form action={addTelegramLogin} className="shum-action">
+        <button className={secondary}><Send aria-hidden="true" />Разрешить вход через Telegram</button>
+      </form>}
+    {!connected && (initial || available) && <form action={action} aria-busy={pending} className="shum-action">
+      {state === "confirm" && <>
+        <p className="shum-confirm">Подключить <strong>{observed?.label ?? "этот аккаунт Telegram"}</strong> к профилю?</p>
+        <button className={primary} name="intent" value="confirm" disabled={pending || !available}>Подтвердить Telegram<Check aria-hidden="true" /></button>
+        <button className="text-button" name="intent" value="cancel" disabled={pending}>Отменить</button>
+      </>}
+      {waiting && pairUrl && <>
+        <a className={primary} href={pairUrl} target="_blank" rel="noopener noreferrer">Открыть ШУМа и нажать Start<ArrowUpRight aria-hidden="true" /></a>
+        <button className="text-button" name="intent" value="cancel" disabled={pending}>Отменить</button>
+      </>}
+      {(state === "idle" || state === "blocked" || (waiting && !pairUrl)) && <>
+        {state === "blocked" && <p className="form-note">Разблокируй бота и нажми Start, чтобы восстановить связь.</p>}
+        {available && <button className={primary} name="intent" value="start" disabled={pending}>
+          {!detailed && <Send aria-hidden="true" />}
+          {waiting ? "Получить новую ссылку" : state === "blocked" ? "Восстановить связь" : detailed ? "Подключить Telegram" : "Подключить уведомления"}
+        </button>}
+        {!available && initial && <p className="form-note">Подключение сейчас недоступно.</p>}
+      </>}
+      {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
+    </form>}
+  </>;
+
+  if (detailed) return <div className="player-two-columns">
+    {!connected ? <>
+      <section className="player-panel player-shum-panel">
+        <Image src="/images/shum.webp" alt="" width={112} height={112} />
+        <h2>Будем на связи?</h2>
+        <p>Приглашения в экипаж и напоминания об играх — в Telegram.</p>
+        {actions}
+      </section>
+      <aside className="player-panel"><strong>Как это работает</strong>
+        <p>Откроется бот MADZONE. После подтверждения вернись в приложение. Статус обновится после проверки связи.</p>
+      </aside>
+    </> : <>
+      <section className="player-stack">
+        <a className="player-shum-row" href={telegramBotUrl} target="_blank" rel="noopener noreferrer">
+          <Image src="/images/shum.webp" alt="" width={44} height={44} />
+          <span className="player-row-text"><strong>ШУМ</strong><small>Telegram подключён</small></span>
+          <span className="player-row-end">Открыть чат<ChevronRight aria-hidden="true" /></span>
+        </a>
+        <div className="player-stack">{actions}</div>
+      </section>
+      <section className="player-panel">
+        <strong>Управление связью</strong>
+        <p>Отключение Telegram не удаляет аккаунт.</p>
+        <button className={secondary} type="button" aria-haspopup="dialog"
+          onClick={() => disconnect.current?.showModal()}>Отключить Telegram</button>
+        <PlayerDialog title="Отключить Telegram" dialog={disconnect}>
+          <p>Уведомления через бота перестанут приходить. Аккаунт сохранится.</p>
+          <form action={action} aria-busy={pending}>
+            <button className="player-button player-button-danger player-button-wide" name="intent" value="disconnect"
+              disabled={pending}>{pending ? "Отключаем…" : "Отключить"}</button>
+            {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
+          </form>
+        </PlayerDialog>
+      </section>
+    </>}
+  </div>;
+
   return <section className="shum-connection" id="telegram" aria-labelledby="shum-connection-title">
     <header>
       <Image src="/images/shum.webp" alt="" width={79} height={65} />
@@ -62,42 +133,6 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
       </div>
       {state === "connected" && <Check className="shum-connected-icon" aria-hidden="true" />}
     </header>
-    {!initial && <p className="form-note">Подключение сейчас недоступно.</p>}
-    {notice && notices[notice] && <p className="form-note" role="status">{notices[notice]}</p>}
-    {state === "connected" && observed?.loginMatches && <p className="form-note">Вход через Telegram подключён к этому профилю.</p>}
-    {state === "connected" && allowLoginLink && !observed?.loginLinked &&
-      <form action={addTelegramLogin} className="shum-action">
-        <button className="button secondary"><Send aria-hidden="true" />Разрешить вход через Telegram</button>
-      </form>}
-    {(initial || available) && <form action={action} aria-busy={pending} className="shum-action">
-      {state === "confirm" && <>
-        <p className="shum-confirm">Подключить <strong>{observed?.label ?? "этот аккаунт Telegram"}</strong> к профилю?</p>
-        <button className="button primary" name="intent" value="confirm" disabled={pending || !available}>Подтвердить Telegram<Check aria-hidden="true" /></button>
-        <button className="text-button" name="intent" value="cancel" disabled={pending}>Отменить</button>
-      </>}
-      {waiting && pairUrl && <>
-        <a className="button primary" href={pairUrl} target="_blank" rel="noopener noreferrer">Открыть ШУМа и нажать Start<ArrowUpRight aria-hidden="true" /></a>
-        <button className="text-button" name="intent" value="cancel" disabled={pending}>Отменить</button>
-      </>}
-      {(state === "idle" || state === "blocked" || (waiting && !pairUrl)) && <>
-        {state === "blocked" && <p className="form-note">Разблокируй бота и нажми Start, чтобы восстановить связь.</p>}
-        {available && <button className="button primary" name="intent" value="start" disabled={pending}>
-          <Send aria-hidden="true" />{waiting ? "Получить новую ссылку" : state === "blocked" ? "Восстановить связь" : "Подключить уведомления"}
-        </button>}
-        {!available && initial && <p className="form-note">Подключение сейчас недоступно.</p>}
-      </>}
-      {state === "connected" && !disconnect && <div className="shum-actions-row">
-        <a className="text-button" href={telegramBotUrl} target="_blank" rel="noopener noreferrer">Открыть чат</a>
-        <button className="text-button" type="button" onClick={() => setDisconnect(true)}>Отключить ШУМа</button>
-      </div>}
-      {state === "connected" && disconnect && <>
-        <p className="form-note">ШУМ перестанет отправлять личные сообщения.</p>
-        <div className="shum-actions-row">
-          <button className="button secondary" name="intent" value="disconnect" disabled={pending}>Отключить</button>
-          <button className="text-button" type="button" onClick={() => setDisconnect(false)}>Оставить</button>
-        </div>
-      </>}
-      {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
-    </form>}
+    {actions}
   </section>;
 }

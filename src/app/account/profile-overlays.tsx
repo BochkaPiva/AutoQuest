@@ -1,10 +1,16 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
-import { Check, CircleAlert, Copy, Ellipsis, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, CircleAlert, Copy } from "lucide-react";
+import { PlayerDialog } from "@/components/player-dialog";
 
 export function CopyHandle({ handle }: { handle: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  useEffect(() => {
+    if (status === "idle") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 1500);
+    return () => window.clearTimeout(timer);
+  }, [status]);
   return <div className="profile-copy">
     <button className="profile-icon" type="button" aria-label="Скопировать никнейм" title="Скопировать никнейм" data-status={status} onClick={async () => {
       try { await navigator.clipboard.writeText(handle); setStatus("copied"); }
@@ -14,29 +20,33 @@ export function CopyHandle({ handle }: { handle: string }) {
   </div>;
 }
 
-export function PublicProfileActions({ handle }: { handle: string }) {
-  return <details className="dossier-public-actions">
-    <summary className="profile-icon" aria-label="Действия с профилем"><Ellipsis /></summary>
-    <CopyHandle handle={handle} />
-  </details>;
+export function ShareProfile({ handle }: { handle: string }) {
+  const [message, setMessage] = useState("");
+  return <div>
+    <button className="player-button player-button-primary" type="button" onClick={async () => {
+      const url = new URL(`/players/${encodeURIComponent(handle)}`, window.location.origin).href;
+      try {
+        if (navigator.share) await navigator.share({ title: `@${handle} · MADZONE`, url });
+        else {
+          await navigator.clipboard.writeText(url);
+          setMessage("Ссылка скопирована");
+        }
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "AbortError")) setMessage("Не удалось поделиться профилем");
+      }
+    }}>Поделиться</button>
+    <span className="visually-hidden" role="status">{message}</span>
+  </div>;
 }
 
-export function OpenProfileSheet({ label, labelHidden = false, trigger, triggerClass, children }: {
-  label: string; labelHidden?: boolean; trigger: ReactNode; triggerClass: string; children: ReactNode;
+export function OpenProfileSheet({ label, trigger, triggerClass, children }: {
+  label: string; trigger: ReactNode; triggerClass: string; children: ReactNode;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   return <>
     <button ref={button} className={triggerClass} type="button" aria-label={label} aria-haspopup="dialog"
       onClick={() => sheet.current?.showModal()}>{trigger}</button>
-    <dialog className="profile-sheet" ref={sheet} aria-label={label} onClose={() => button.current?.focus()}
-      onClick={(event) => { if (event.currentTarget === event.target) sheet.current?.close(); }}>
-      <div className="profile-sheet-body">
-        <header>{labelHidden ? <span /> : <h2>{label}</h2>}
-          <button type="button" className="profile-icon" aria-label="Закрыть" onClick={() => sheet.current?.close()}><X /></button>
-        </header>
-        {children}
-      </div>
-    </dialog>
+    <PlayerDialog title={label} dialog={sheet} onClose={() => button.current?.focus()}>{children}</PlayerDialog>
   </>;
 }

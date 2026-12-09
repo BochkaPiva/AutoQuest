@@ -1,10 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { requirePlayer } from "@/lib/supabase/profile-session";
-import { normalizeHandle, playerHandle } from "@/lib/player-identity";
+import { normalizeHandle } from "@/lib/player-identity";
 import type { PlayerCardData } from "@/lib/player-card";
-import { ProfileBanner, ProfileSections, ProfileStats, ProfileTop } from "@/app/account/profile-view";
+import { ProfileAchievements, ProfileBanner, ProfileCrew, ProfileHistory, ProfileProgress, ProfileStats } from "@/app/account/profile-view";
 import { ProfileInvite } from "./profile-invite";
-import { PublicProfileActions } from "@/app/account/profile-overlays";
+import { ShareProfile } from "@/app/account/profile-overlays";
 
 export const metadata = { title: "Игрок MADZONE" };
 
@@ -15,21 +15,31 @@ export default async function PlayerPage({ params }: { params: Promise<{ handle:
   if (handle !== raw) redirect(`/players/${handle}`);
   const { supabase } = await requirePlayer(`/players/${handle}`);
   const reply = await supabase.rpc("player_card", { p_handle: handle });
-  if (reply.error) return <main className="dossier" id="main"><ProfileTop back="/team" title="Профиль" />
+  if (reply.error) return <main className="player-page" id="main"><h1>Профиль</h1>
     <p className="empty-state" role="alert">Не удалось загрузить игрока.</p>
   </main>;
   const player = reply.data as PlayerCardData | null;
-  if (!player) return <main className="dossier" id="main"><ProfileTop back="/team" title="Профиль" />
+  if (!player) return <main className="player-page" id="main"><h1>Профиль</h1>
     <p className="empty-state">Профиль игрока недоступен.</p>
   </main>;
   if (player.own) redirect("/account");
-  return <main className="dossier" id="main">
-    <ProfileTop back="/team" action={<PublicProfileActions handle={playerHandle(player.nickname)} />} />
-    <ProfileBanner data={player} />
-    <div className="dossier-body">
-      <ProfileStats data={player} />
-      <ProfileSections data={player} />
-      {player.canInvite && <ProfileInvite nickname={player.nickname} />}
+  return <main className="player-page" id="main">
+    <div className="player-profile-grid player-profile-public">
+      <div className="player-profile-main">
+        <ProfileBanner data={player}>
+          <div className="player-hero-actions">
+            {player.canInvite && <ProfileInvite nickname={player.nickname} />}
+            <ShareProfile handle={player.nickname} />
+          </div>
+        </ProfileBanner>
+        <ProfileProgress experience={player.experience} />
+        <ProfileStats data={player} />
+        <ProfileHistory data={player} />
+      </div>
+      <div className="player-profile-aside">
+        <ProfileCrew data={player} />
+        <ProfileAchievements />
+      </div>
     </div>
   </main>;
 }

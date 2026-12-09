@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, AtSign, Camera, ChevronDown, MapPin } from "lucide-react";
+import { ChevronRight, MapPin } from "lucide-react";
+import { PlayerDialog } from "@/components/player-dialog";
 import { avatarUrl, defaultPortrait, type PlayerCardData } from "@/lib/player-card";
 import { normalizeHandle, type PlayerCity } from "@/lib/player-identity";
 import { CityPicker } from "../setup/city-picker";
@@ -11,6 +12,7 @@ import { savePlayerCard, type EditFeedback } from "./actions";
 
 type Crop = { url: string; width: number; height: number };
 type Point = { x: number; y: number };
+type SubmittedFeedback = EditFeedback & { submittedHandle?: string | null };
 
 function loadedPicture(url: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -34,6 +36,7 @@ async function cropPicture(picture: Crop, scale: number, position: Point) {
 }
 
 export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardData; cities: PlayerCity[]; homeCity: string }) {
+  const router = useRouter();
   const [nickname, setNickname] = useState(card.nickname);
   const [name, setName] = useState(card.name ?? "");
   const [showName, setShowName] = useState(Boolean(card.showName));
@@ -47,6 +50,10 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
   const [lookup, setLookup] = useState<{ handle: string; state: "available" | "taken" | "error" }>();
   const [retry, setRetry] = useState(0);
   const cityButton = useRef<HTMLButtonElement>(null);
+  const photoSheet = useRef<HTMLDialogElement>(null);
+  const unsavedSheet = useRef<HTMLDialogElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const leaveTarget = useRef("");
   const drag = useRef<{ start: Point; focus: Point } | null>(null);
   const handle = normalizeHandle(nickname);
   const changing = handle !== card.nickname;
@@ -55,12 +62,12 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
   const dirty = Boolean(changing || name.trim() !== (card.name ?? "") || city !== homeCity || showName !== Boolean(card.showName) || picture || removed);
   const photoUrl = picture?.url ?? (removed ? defaultPortrait : avatarUrl(card));
 
-  const [feedback, action, pending] = useActionState(async (previous: EditFeedback, form: FormData): Promise<EditFeedback> => {
+  const [feedback, action, pending] = useActionState(async (previous: SubmittedFeedback, form: FormData): Promise<SubmittedFeedback> => {
     if (picture) {
       try { form.set("photo", await cropPicture(picture, scale, position), "avatar.webp"); }
       catch { return { field: "avatar", error: "Не удалось обрезать фото. Выбери другое изображение." }; }
     }
-    try { return await savePlayerCard(previous, form); }
+    try { return { ...await savePlayerCard(previous, form), submittedHandle: normalizeHandle(form.get("nickname")) }; }
     catch { return { error: "Связь пропала. Изменения остались на экране." }; }
   }, {});
 
@@ -72,8 +79,21 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
   useEffect(() => {
     if (!dirty || pending) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    const intercept = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin || link.target || link.hasAttribute("download")
+        || (link.pathname === location.pathname && link.search === location.search)) return;
+      event.preventDefault();
+      leaveTarget.current = link.pathname + link.search + link.hash;
+      if (!unsavedSheet.current?.open) unsavedSheet.current?.showModal();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", intercept, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", intercept, true);
+    };
   }, [dirty, pending]);
 
   useEffect(() => {
@@ -88,7 +108,7 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
       } catch {
         if (!request.signal.aborted) setLookup({ handle, state: "error" });
       }
-    }, 420);
+    }, 300);
     return () => { window.clearTimeout(timer); request.abort(); };
   }, [handle, changing, retry]);
 
@@ -109,23 +129,19 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
     }
   }
 
-  const tell = {
+  const fieldError = feedback.field === "nickname" && feedback.submittedHandle === handle ? feedback.error : undefined;
+  const tell = fieldError ?? {
     invalid: "3–24 латинские буквы, цифры и _",
-    same: "", available: "Никнейм свободен", taken: "Этот ник уже занят",
+    same: "", available: "Никнейм свободен", taken: "Этот ник уже занят. Выбери другой.",
     error: "Не удалось проверить ник", waiting: "Проверяем никнейм…",
   }[status];
+  const nickError = Boolean(fieldError) || status === "taken" || status === "error" || status === "invalid";
   const ratio = picture ? picture.width / picture.height : 1;
   const wide = Math.max(ratio, 1) * scale;
   const tall = Math.max(1 / ratio, 1) * scale;
 
-  return <>
-    <header className="dossier-top">
-      <Link href="/account" className="profile-icon" aria-label="Назад" onClick={(event) => {
-        if (dirty && !window.confirm("Выйти из редактирования? Несохранённые изменения пропадут.")) event.preventDefault();
-      }}><ArrowLeft /></Link>
-      <h1>Редактировать профиль</h1>
-    </header>
-    <form action={action} aria-busy={pending} className="dossier-editor" onReset={(event) => event.preventDefault()}>
+  return <div className="player-two-columns">
+    <form action={action} aria-busy={pending} className="player-panel player-form" onReset={(event) => event.preventDefault()}>
       <div className="dossier-editor-photo">
         <div className="dossier-crop" data-active={Boolean(picture)} tabIndex={picture ? 0 : undefined}
           aria-label={picture ? "Кадрирование фото, положение меняется стрелками" : undefined}
@@ -156,16 +172,16 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
             style={picture ? { width: `${100 * wide}%`, height: `${100 * tall}%`,
               left: `${-100 * (wide - 1) * position.x}%`, top: `${-100 * (tall - 1) * position.y}%` } : undefined} />
         </div>
-        <div className="dossier-photo-options">
-          <label className="button secondary dossier-photo-label">
-            <Camera aria-hidden="true" />{card.avatarVersion || picture ? "Заменить фото" : "Выбрать фото"}
-            <input className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/avif"
-              onChange={(event) => { void choosePhoto(event.target.files?.[0]); event.target.value = ""; }} />
-          </label>
-          {(picture || (card.avatarVersion && !removed)) && <button className="text-button" type="button" onClick={() => {
-            setPicture(null); setRemoved(Boolean(card.avatarVersion)); setPhotoError("");
-          }}>Убрать фото</button>}
-        </div>
+        <button className="player-button player-button-secondary" type="button" aria-haspopup="dialog"
+          onClick={() => photoSheet.current?.showModal()}>Изменить фото</button>
+        <input ref={photoInput} hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif"
+          onChange={(event) => {
+            if (event.target.files?.[0]) {
+              photoSheet.current?.close();
+              void choosePhoto(event.target.files[0]);
+            }
+            event.target.value = "";
+          }} />
       </div>
       {picture && <label className="dossier-zoom">Приближение
         <input type="range" min="1" max="3" step=".05" value={scale} onChange={(event) => setScale(Number(event.target.value))} />
@@ -174,36 +190,54 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
       <input type="hidden" name="avatar-mode" value={picture ? "replace" : removed ? "remove" : "keep"} />
       <input type="hidden" name="city" value={city} />
       <div className="identity-field">
-        <label htmlFor="edit-nickname">Никнейм</label>
-        <label className="entry-control dossier-control" htmlFor="edit-nickname"><AtSign aria-hidden="true" />
-          <input className="entry-input" id="edit-nickname" name="nickname" autoComplete="username" spellCheck={false}
-            autoCapitalize="none" maxLength={25} aria-describedby={tell ? "edit-nick-status" : undefined} value={nickname}
-            onChange={(event) => { setNickname(event.target.value); setLookup(undefined); }} />
-        </label>
-        {tell && <p className={`form-note ${status === "taken" || status === "error" ? "error" : ""}`} id="edit-nick-status" role="status">{tell}</p>}
+        <label htmlFor="edit-nickname">Игровой ник</label>
+        <input className="entry-input" id="edit-nickname" name="nickname" autoComplete="username" spellCheck={false}
+          autoCapitalize="none" maxLength={25} aria-invalid={nickError}
+          aria-describedby={tell ? "edit-nick-status" : undefined} value={nickname}
+          onChange={(event) => { setNickname(event.target.value); setLookup(undefined); }} />
+        {tell && <p className={`form-note ${nickError ? "error" : ""}`} id="edit-nick-status" role="status">{tell}</p>}
         {status === "error" && <button className="text-button" type="button"
           onClick={() => { setLookup(undefined); setRetry(retry + 1); }}>Повторить проверку</button>}
       </div>
       <div className="identity-field">
-        <label htmlFor="edit-name">Имя <span>по желанию</span></label>
+        <label htmlFor="edit-name">Имя (необязательно)</label>
         <input className="entry-input" id="edit-name" name="display-name" autoComplete="given-name" maxLength={40}
           value={name} onChange={(event) => setName(event.target.value)} />
         <label className="dossier-option"><input name="show-name" type="checkbox" checked={showName}
           onChange={(event) => setShowName(event.target.checked)} />Показывать имя в карточке игрока</label>
       </div>
-      <div className="identity-field">
-        <label htmlFor="edit-city">Город</label>
-        <button ref={cityButton} id="edit-city" type="button" className="entry-control entry-city-select dossier-control"
-          aria-haspopup="dialog" onClick={() => setPicker(true)}><MapPin aria-hidden="true" />
-          <span>{currentCity?.name ?? "Выбрать город"}</span><ChevronDown aria-hidden="true" />
-        </button>
-      </div>
-      {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
-      <button className="button primary dossier-save" disabled={!dirty || pending || !currentCity || !["same", "available"].includes(status)}>
-        {pending ? "Сохраняем…" : "Сохранить изменения"}<ArrowRight aria-hidden="true" />
+      <button ref={cityButton} id="edit-city" type="button" className="player-row" aria-haspopup="dialog" onClick={() => setPicker(true)}>
+        <span className="player-row-icon"><MapPin aria-hidden="true" /></span>
+        <span className="player-row-text"><strong>Город</strong><small>{currentCity?.name ?? "Выбрать город"}</small></span>
+        <span className="player-row-end"><ChevronRight aria-hidden="true" /></span>
+      </button>
+      {feedback.error && feedback.field !== "nickname" && <p className="form-note error" role="alert">{feedback.error}</p>}
+      <button className="player-button player-button-primary player-button-wide" disabled={!dirty || pending || !currentCity || nickError || status === "waiting"}>
+        {pending ? "Сохраняем…" : "Сохранить изменения"}
       </button>
     </form>
-    {picker && <CityPicker cities={cities} selected={city} onPick={setCity}
+    <aside className="player-panel">
+      <strong>{nickError ? "Изменения не потеряны" : "Твой ник — публичный"}</strong>
+      <p>{nickError ? "Исправь ник и повтори сохранение." : "Уникальный ник используется для поиска и приглашений. История и награды сохраняются при его смене."}</p>
+    </aside>
+    <PlayerDialog title="Фотография" dialog={photoSheet}>
+      <button type="button" className="player-button player-button-primary player-button-wide"
+        onClick={() => photoInput.current?.click()}>Выбрать фото</button>
+      {(picture || (card.avatarVersion && !removed)) && <button type="button" className="player-button player-button-danger player-button-wide"
+        onClick={() => {
+          setPicture(null); setRemoved(Boolean(card.avatarVersion)); setPhotoError("");
+          photoSheet.current?.close();
+        }}>Удалить фото</button>}
+    </PlayerDialog>
+    <PlayerDialog title="Есть несохранённые изменения" dialog={unsavedSheet}>
+      <button type="button" className="player-button player-button-primary player-button-wide"
+        onClick={() => unsavedSheet.current?.close()}>Продолжить редактирование</button>
+      <button type="button" className="player-button player-button-secondary player-button-wide" onClick={() => {
+        unsavedSheet.current?.close();
+        if (leaveTarget.current) router.push(leaveTarget.current);
+      }}>Выйти без сохранения</button>
+    </PlayerDialog>
+    {picker && <CityPicker cities={cities} selected={city} onPick={setCity} design="player"
       onClose={() => { setPicker(false); requestAnimationFrame(() => cityButton.current?.focus()); }} />}
-  </>;
+  </div>;
 }

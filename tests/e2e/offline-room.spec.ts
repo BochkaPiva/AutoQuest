@@ -12,6 +12,8 @@ test("комната сохраняет коды без сети и подтве
   // The test server runs on HTTP loopback. WebKit requires HTTPS for the production Secure cookie.
   await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
 
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ ...viewport, height: 640 });
   await page.goto("/account");
   const nav = page.getByRole("navigation", { name: "Разделы MADZONE" });
   await expect(nav.getByRole("link", { name: "Профиль" })).toHaveAttribute("aria-current", "page");
@@ -22,6 +24,7 @@ test("комната сохраняет коды без сети и подтве
   await expect.poll(async () => (await nav.boundingBox())!.y).toBe(top);
   await expect.poll(() => page.locator(".app-content").evaluate(elem => elem.scrollTop)).toBeGreaterThan(0);
 
+  await page.setViewportSize(viewport);
   await page.goto("/demo");
   const demo = page.getByLabel("Код", { exact: true });
   await demo.focus();

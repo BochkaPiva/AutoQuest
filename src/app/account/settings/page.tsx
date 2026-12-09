@@ -1,10 +1,9 @@
-import Link from "next/link";
-import { ArrowUpRight, Flag, KeyRound, Map, ShieldCheck } from "lucide-react";
+import { Bell, CalendarDays, Flag, KeyRound, LockKeyhole, Mail, Palette, Settings as SettingsIcon, UserRound } from "lucide-react";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { ThemeControl } from "@/components/theme-control";
-import { ProfileTop } from "../profile-view";
+import { PlayerRow, PlayerSection } from "@/components/player-ui";
 import { SignOutButton } from "./sign-out-button";
 
 export const metadata = { title: "Настройки аккаунта" };
@@ -18,22 +17,37 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const workspace = builder.data as BuilderWorkspace | null;
   const administration = admin.data as CityAdministration | null;
   const { password } = await searchParams;
-  return <main id="main" className="dossier">
-    <ProfileTop back="/account" title="Настройки" />
-    <div className="dossier-body dossier-settings">
-      {password === "changed" && <p className="form-note" role="status">Пароль сохранён.</p>}
-      <div className="dossier-tile"><strong>Оформление</strong><ThemeControl /></div>
-      <Link href="/account#telegram" className="dossier-tile"><strong>ШУМ в Telegram</strong><ArrowUpRight aria-hidden="true" /></Link>
-      <Link href="/account/security" className="dossier-tile"><strong>Безопасность</strong><ShieldCheck aria-hidden="true" /></Link>
-      {process.env.SUPABASE_SECRET_KEY && <Link href="/account/password" className="dossier-tile">
-        <strong>Пароль для входа по нику</strong><KeyRound aria-hidden="true" /></Link>}
-      {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
-        <Link href="/operations/admin" className="dossier-tile"><strong>{administration?.owner ? "Командование" : "Управление городами"}</strong><ArrowUpRight aria-hidden="true" /></Link>}
-      {Array.isArray(operators.data) && operators.data.length > 0 &&
-        <Link href="/operations" className="dossier-tile"><strong>Пульт организатора</strong><Flag aria-hidden="true" /></Link>}
-      {Boolean(workspace?.cities.length) &&
-        <Link href="/operations/builder" className="dossier-tile"><strong>Конструктор игр</strong><Map aria-hidden="true" /></Link>}
-      <SignOutButton />
+  return <main id="main" className="player-page">
+    <h1>Настройки</h1>
+    {password === "changed" && <p className="player-saved" role="status">Пароль сохранён.</p>}
+    <div className="player-two-columns">
+      <PlayerSection title="Аккаунт" className="player-mode-section">
+        <div className="player-stack">
+          <PlayerRow href="/account/edit" icon={UserRound} title="Личные данные" detail="Ник, имя, город" />
+          <PlayerRow href="/account/notifications" icon={Bell} title="Уведомления" detail="Приглашения и настройки сообщений" />
+          <PlayerRow href="/account/shum" icon={Mail} title="Telegram" detail="Связь с ШУМОМ" />
+          {process.env.SUPABASE_SECRET_KEY && <PlayerRow href="/account/password" icon={KeyRound}
+            title="Пароль для входа по нику" />}
+          <div className="player-row"><span className="player-row-icon"><Palette aria-hidden="true" /></span>
+            <strong className="player-row-text">Оформление</strong><ThemeControl />
+          </div>
+        </div>
+      </PlayerSection>
+      <PlayerSection title="Рабочие режимы" className="player-mode-section">
+        <div className="player-stack">
+          {Boolean(workspace?.cities.length) &&
+            <PlayerRow href="/operations/builder" icon={CalendarDays} title="Режим организатора" detail="Создание и проведение игр" />}
+          {Array.isArray(operators.data) && operators.data.length > 0 &&
+            <PlayerRow href="/operations" icon={Flag} title="Пульт организатора" detail="Управление текущими играми" />}
+          {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
+            <PlayerRow href="/operations/admin" icon={SettingsIcon}
+              title={administration?.owner ? "Командование" : "Управление городами"} detail="Города и права доступа" />}
+          <PlayerRow href="/account/security" icon={LockKeyhole} title="Двухфакторная защита" detail="Защита аккаунта" />
+        </div>
+      </PlayerSection>
     </div>
+    <PlayerSection title="Сессия" className="player-settings-session">
+      <SignOutButton />
+    </PlayerSection>
   </main>;
 }

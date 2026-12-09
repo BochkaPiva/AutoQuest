@@ -5,9 +5,11 @@ import { usePathname } from "next/navigation";
 import { Brand } from "./brand";
 import { ThemeControl } from "./theme-control";
 import { isEntryPath } from "@/lib/auth-destination";
+import { isProfileV2, PlayerHeader } from "./player-shell";
 
 export function SiteHeader() {
   const pathname = usePathname();
+  if (isProfileV2(pathname)) return <PlayerHeader />;
   if (isEntryPath(pathname) || pathname === "/demo" || /^\/games\/[^/]+\/room$/.test(pathname)) return null;
   const operations = pathname === "/operations" || pathname.startsWith("/operations/");
   const profile = pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/players/");
