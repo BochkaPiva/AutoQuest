@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
-import { isMadzoneProduction, productionOrigin } from "./src/lib/config";
+import { isMadzoneProduction, productionOrigin, recoveryHosts } from "./src/lib/config";
 
 function staticAssetOrigin(value: string | undefined) {
   if (!value) return undefined;
@@ -22,6 +22,7 @@ export default function nextConfig(phase: string): NextConfig {
       return [{
         source: "/:path*",
         has: [{ type: "host", value: "(?:www\\.madzonegame\\.ru|[a-z0-9-]+\\.vercel\\.app)" }],
+        missing: recoveryHosts.map((host) => ({ type: "host", value: host.replaceAll(".", "\\.") })),
         destination: `${productionOrigin}/:path*`,
         permanent: true,
       }];

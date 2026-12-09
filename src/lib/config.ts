@@ -1,4 +1,5 @@
 export const productionOrigin = "https://madzonegame.ru";
+export const recoveryHosts = ["madzone-live.vercel.app", "autoquest-beta.vercel.app"] as const;
 
 export function isMadzoneProduction() {
   return process.env.VERCEL_ENV === "production"

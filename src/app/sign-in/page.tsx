@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { ArrowRight, KeyRound, Mail } from "lucide-react";
 import { EntryBack } from "@/components/entry-shell";
 import { EntryLayout } from "@/components/entry-layout";
 import { EntryDocuments } from "@/components/entry-documents";
-import { siteOrigin, supabaseConfig } from "@/lib/config";
+import { recoveryHosts, siteOrigin, supabaseConfig } from "@/lib/config";
 import { authDestination, emailSignInUrl, signInUrl } from "@/lib/auth-destination";
 import { serverSupabase } from "@/lib/supabase/server";
 import { readEmailAttempt } from "@/lib/supabase/email-attempt";
@@ -24,7 +25,10 @@ export default async function SignIn({ searchParams }: {
   const authReady = Boolean(supabaseConfig());
   const emailEnabled = authReady && process.env.LEGACY_EMAIL_SIGN_IN_ENABLED === "true";
   const passwordEnabled = authReady && Boolean(process.env.SUPABASE_SECRET_KEY);
-  const telegramEnabled = authReady && Boolean(siteOrigin()) && process.env.TELEGRAM_LOGIN_ENABLED === "true";
+  const host = (await headers()).get("host")?.toLowerCase();
+  const onRecoveryHost = recoveryHosts.some((recoveryHost) => recoveryHost === host);
+  const telegramConfigured = authReady && Boolean(siteOrigin()) && process.env.TELEGRAM_LOGIN_ENABLED === "true";
+  const telegramEnabled = telegramConfigured && !onRecoveryHost;
   const showEmail = method === "email" && emailEnabled;
   const passwordMethod = passwordEnabled && (method === "login" || method === "signup" || method === "recover") ? method : null;
   const hasForm = Boolean(showEmail || passwordMethod);
@@ -49,6 +53,7 @@ export default async function SignIn({ searchParams }: {
           : <div className="entry-method-content">
             <Image src="/brand/monogram.webp" alt="" width={111} height={57} priority />
             <h1>Вход в MADZONE</h1>
+            {onRecoveryHost && telegramConfigured && <p className="entry-lead">Вход через Telegram доступен на основном домене.</p>}
             <div className="entry-method-options">
               {telegramEnabled && <form action={telegramLogin}>
                 <input type="hidden" name="next" value={destination} /><TelegramSubmit />
