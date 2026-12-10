@@ -9,8 +9,11 @@ function vapidDetails() {
   const publicKey = process.env.GAME_PUSH_VAPID_PUBLIC_KEY ?? "";
   const privateKey = process.env.GAME_PUSH_VAPID_PRIVATE_KEY ?? "";
   const subject = process.env.GAME_PUSH_VAPID_SUBJECT ?? "";
+  const contactUrl = URL.parse(subject);
+  const validContact = /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(subject)
+    || (contactUrl?.protocol === "https:" && !contactUrl.username && !contactUrl.password);
   if (!/^B[A-Za-z0-9_-]{86}$/.test(publicKey) || !/^[A-Za-z0-9_-]{43}$/.test(privateKey)
-    || !/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(subject) || !process.env.SUPABASE_SECRET_KEY) return null;
+    || !validContact || !process.env.SUPABASE_SECRET_KEY) return null;
   return { publicKey, privateKey, subject };
 }
 
