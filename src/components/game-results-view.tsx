@@ -45,9 +45,13 @@ export function GameResultsView({ results, back, children, contribution, contrib
     <h2>Таблица результатов</h2><table className="results-table">
       <caption className="visually-hidden">Места экипажей</caption>
       <thead><tr><th scope="col">Место</th><th scope="col">Команда</th><th scope="col">Время</th></tr></thead>
-      <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds }) => (
+      <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds, skippedCodes, stagePenaltySeconds, surrenderedStages }) => (
         <tr key={teamId} data-own={teamId === contribution?.teamId}>
-          <td>{String(place).padStart(2, "0")}</td><th scope="row">{name}</th><td>{timeOnRoute(elapsedSeconds)}</td>
+          <td>{String(place).padStart(2, "0")}</td><th scope="row">{name}
+            {Boolean(surrenderedStages) && <small className="results-stage-detail">Сдач по таймеру: {surrenderedStages}</small>}
+          </th><td>{timeOnRoute(elapsedSeconds)}
+            {Boolean(stagePenaltySeconds) && <small className="results-stage-detail">+{(stagePenaltySeconds ?? 0) / 60} мин за сливы ({skippedCodes})</small>}
+          </td>
         </tr>
       ))}</tbody>
     </table></section>}

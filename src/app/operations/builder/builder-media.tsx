@@ -9,7 +9,7 @@ import { draftMediaUrl, fileMediaMime, gameMediaAccept, gameMediaBucket, gameMed
   type GameMedia, type GameMediaMime, type GameMediaSlot } from "@/lib/game-media";
 
 const chunkSize = 6 * 1024 * 1024;
-const mediaLabels = { task: "Вложение к заданию", riddle: "Вложение к загадке", hint: "Вложение к подсказке" };
+const mediaLabels = { task: "Вложение к заданию", riddle: "Вложение к загадке", hint: "Вложение к подсказке", intro: "Вложение к вступлению" };
 
 type UploadJob = { id: string; file: File; mime: GameMediaMime; attempted?: boolean; uploaded?: boolean };
 type Ticket = { media?: GameMedia; uploaded?: boolean; endpoint?: string; token?: string; path?: string; url?: string };

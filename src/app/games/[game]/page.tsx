@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { ThemeControl } from "@/components/theme-control";
+import { GamePreparation } from "@/components/game-preparation";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
 import { gameDate, gameTime, isGameId, type Announcement, type RosterWorkspace } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -28,7 +29,9 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   </main>;
   const game = (response?.data as Announcement[] | undefined)?.[0];
   if (!demo && !game) notFound();
-  const details = detailsResponse?.data as { duration: number; stages: number } | null;
+  const details = detailsResponse?.data as {
+    duration: number; stages: number; territory?: string | null; equipment?: string | null; lateBonuses?: boolean;
+  } | null;
   const roster = game?.phase === "finished"
     ? await supabase.rpc("game_roster_workspace", { game: gameId }) : null;
   const canSeeResults = Boolean((roster?.data as RosterWorkspace | null)?.assignment);
@@ -72,9 +75,11 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
             <li><Icon name="flag" />Этапов: {demoTasks.length}</li>
           </>}
         </ul>
+        <GamePreparation territory={details?.territory} equipment={details?.equipment} />
         <details className="announcement-rules">
           <summary><Icon name="flag" />Правила и безопасность<Icon name="forward" /></summary>
           <p>Соблюдайте правила дорожного движения. Открывайте задания и вводите коды на остановке или передайте телефон штурману. Используйте только доступные участникам площадки.</p>
+          {details?.lateBonuses && <p>Бонусные коды с открытых этапов можно вводить до завершения игры.</p>}
         </details>
         <Link className="button primary announcement-action"
           href={demo ? "/demo" : game?.phase === "finished" && !canSeeResults ? "/games"

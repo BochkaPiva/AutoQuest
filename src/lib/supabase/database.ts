@@ -23,7 +23,12 @@ type NullableArguments = {
 };
 
 // Send bigint cursor values as strings to keep their precision in JSON.
-type TextArguments = { game_audit_page: "before_id" };
+type TextArguments = {
+  game_audit_page: "before_id";
+  can_send_telegram_notice: "job";
+  can_send_game_push: "job";
+  finish_game_push_job: "job";
+};
 
 type ExtraArgument<Name, Arg, Map, Value> =
   Name extends keyof Map ? Arg extends Map[Name] ? Value : never : never;

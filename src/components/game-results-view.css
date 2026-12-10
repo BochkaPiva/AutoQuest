@@ -64,3 +64,4 @@
   .results-contribution { padding:0; background:transparent; }
   .results-to-games { font-size:12px; }
 }
+.results-stage-detail { display:block; font-size:.75rem; font-weight:400; color:var(--subtle); }

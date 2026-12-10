@@ -1,12 +1,15 @@
 import { AlertCircle, Download, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { SelectField } from "@/components/select-field";
-import { cleanBuilderCode, codeClasses, type BuilderCode, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
+import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageHints, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
 import type { GameMediaSlot } from "@/lib/game-media";
+import { maxRiddleAnswerLength, maxRiddleVariants } from "@/lib/game-riddle";
 import { BuilderMedia } from "./builder-media";
 
-export function AnnouncementFields({ payload, update, city, timeZone }: {
+export function AnnouncementFields({ payload, update, city, timeZone, draft, readOnly, setUploadBusy, setUploadError }: {
   payload: BuilderPayload; update: (patch: Partial<BuilderPayload>) => void; city: string; timeZone: string;
+  draft: string; readOnly: boolean;
+  setUploadBusy: (key: string, active: boolean) => void; setUploadError: (key: string, active: boolean) => void;
 }) {
   return <>
     <div className="builder-fields">
@@ -16,6 +19,21 @@ export function AnnouncementFields({ payload, update, city, timeZone }: {
       <label className="builder-field">Описание для афиши
         <textarea value={payload.summary} maxLength={2000} rows={4} onChange={event => update({ summary: event.target.value })} />
       </label>
+      <label className="builder-field">Территория игры
+        <textarea id="territory" value={payload.territory ?? ""} maxLength={400} rows={2}
+          onChange={event => update({ territory: event.target.value })} />
+      </label>
+      <label className="builder-field">Что взять с собой
+        <textarea id="equipment" value={payload.equipment ?? ""} maxLength={1200} rows={3}
+          onChange={event => update({ equipment: event.target.value })} />
+      </label>
+      <label className="builder-field">Вступление после старта
+        <textarea id="intro" value={payload.intro ?? ""} maxLength={2500} rows={4}
+          onChange={event => update({ intro: event.target.value })} />
+        <small className="builder-muted">Экипаж увидит этот текст в начале игры.</small>
+      </label>
+      <BuilderMedia draft={draft} stage={draft} slot="intro" asset={payload.introMedia} readOnly={readOnly}
+        change={(_, introMedia) => update({ introMedia })} setBusy={setUploadBusy} setFailed={setUploadError} />
       <div className="builder-grid-two">
         <label className="builder-field">Город<input readOnly value={city} /></label>
         <label className="builder-field">Лимит игры, мин
@@ -50,6 +68,10 @@ export function AnnouncementFields({ payload, update, city, timeZone }: {
         <input type="checkbox" checked={payload.ranked} onChange={event => update({ ranked: event.target.checked })} />
         Зачётная игра
       </label>
+      <label className="builder-check">
+        <input type="checkbox" checked={payload.lateBonuses ?? false} onChange={event => update({ lateBonuses: event.target.checked })} />
+        Принимать бонусы с пройденных этапов до конца игры
+      </label>
     </div>
   </>;
 }
@@ -58,10 +80,10 @@ export type StageTab = "task" | "point" | "codes" | "hint";
 
 export function CodeChecklist({ stages, id, label }: { stages: BuilderStage[]; id: string; label: string }) {
   const lines = stages.flatMap((stage, index) => {
-    const groups = codeClasses.flatMap(difficulty => {
-      const codes = stage.codes.filter(code => code.difficulty === difficulty && /^[A-Z0-9]{5}$/.test(code.value));
+    const groups = [...codeClasses, ...legacyCodeClasses].flatMap(difficulty => {
+      const codes = stage.codes.filter(code => builderCodeClass(code) === difficulty && /^[A-Z0-9]{5}$/.test(code.value));
       return codes.length ? [`Класс ${difficulty}`, ...codes.map(code =>
-        `[ ] ${code.value}${code.isBonus ? " · бонус" : ""}${code.camouflaged ? " · N" : ""}`), ""] : [];
+        `[ ] ${code.value}${code.isBonus ? " · бонус" : ""}`), ""] : [];
     });
     return groups.length ? [stages.length === 1 ? stage.title || "Этап" : `Этап ${index + 1} · ${stage.title || "Без названия"}`, "", ...groups] : [];
   });
@@ -75,10 +97,11 @@ export function CodeChecklist({ stages, id, label }: { stages: BuilderStage[]; i
   }}><Download size={16} aria-hidden="true" />{label}</button>;
 }
 
-export function StageFields({ stage, tab, update, generate, draft, readOnly, changeMedia, setUploadBusy, setUploadError, duplicates }: {
+export function StageFields({ stage, tab, update, generate, draft, readOnly, changeMedia, changeHintMedia, setUploadBusy, setUploadError, duplicates }: {
   stage: BuilderStage; tab: StageTab; update: (patch: Partial<BuilderStage>) => void;
   generate: (quantities: Partial<Record<BuilderCode["difficulty"], number>>) => BuilderCode[];
   draft: string; readOnly: boolean; changeMedia: (slot: GameMediaSlot, value?: BuilderMediaAsset) => void;
+  changeHintMedia: (id: string, asset?: BuilderMediaAsset) => void;
   setUploadBusy: (key: string, active: boolean) => void;
   setUploadError: (key: string, active: boolean) => void;
   duplicates: Set<string>;
@@ -108,10 +131,6 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
     </section>
     <section hidden={tab !== "point"}>
       <div className="builder-fields">
-        {gated && <label className="builder-field">Допустимые ответы, по одному в строке
-          <textarea className="builder-answers" id={`${stage.id}-stage-answer`} value={stage.answers.join("\n")} maxLength={1209} rows={2}
-            onChange={event => update({ answers: event.target.value.split("\n").slice(0, 10).map(answer => answer.slice(0, 120)) })} />
-        </label>}
         <label className="builder-field">Название или адрес точки
           <input id={`${stage.id}-stage-point`} value={stage.pointLabel} maxLength={220} onChange={event => update({ pointLabel: event.target.value })} />
         </label>
@@ -133,17 +152,33 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
           </p>}
         {((stage.latitude !== null && Math.abs(stage.latitude) > 90) || (stage.longitude !== null && Math.abs(stage.longitude) > 180)) &&
           <BuilderFeedback>Широта от −90 до 90, долгота от −180 до 180.</BuilderFeedback>}
+        <div className="builder-grid-two">
+          <label className="builder-field">Ссылка на 2ГИС
+            <input type="url" value={stage.gisUrl ?? ""} maxLength={2000} onChange={event => update({ gisUrl: event.target.value })} />
+          </label>
+          <label className="builder-field">Ссылка на Яндекс Карты
+            <input type="url" value={stage.yandexUrl ?? ""} maxLength={2000} onChange={event => update({ yandexUrl: event.target.value })} />
+          </label>
+        </div>
         <label className="builder-check"><input type="checkbox" checked={gated}
           onChange={event => update(event.target.checked ? { answers: [""] }
-            : { riddle: "", answers: [], media: { ...stage.media, riddle: undefined } })} />Открыть после загадки</label>
+            : { riddle: "", answers: [], reviewSolution: undefined, media: { ...stage.media, riddle: undefined },
+              hints: stage.hints?.map(hint => ({ ...hint, phase: "search" })) })} />Открыть после загадки</label>
         {gated && <>
           <label className="builder-field">Загадка<textarea value={stage.riddle} maxLength={1500} rows={3}
             onChange={event => update({ riddle: event.target.value })} /></label>
           <BuilderMedia {...mediaProps} slot="riddle" asset={stage.media?.riddle} />
+          <RiddleAnswers stage={stage} update={update} readOnly={readOnly} />
+          <label className="builder-field">Разбор для коменданта
+            <textarea id={`${stage.id}-stage-solution`} rows={4} maxLength={2500} value={stage.reviewSolution ?? ""}
+              onChange={event => update({ reviewSolution: event.target.value })} />
+            <small className="builder-muted">Ход решения, источники и пояснения к альтернативным ответам.</small>
+          </label>
         </>}
       </div>
     </section>
     <section hidden={tab !== "codes"} aria-label="Коды">
+      <StageCompletionFields stage={stage} update={update} />
       <div className="builder-section-row">
         <span className="builder-muted">Обязательных кодов: {stage.codes.filter(code => !code.isBonus).length}</span>
         {!readOnly && <CodeChecklist stages={[stage]} id={stage.id} label="Скачать список" />}
@@ -166,7 +201,7 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
         {stage.codes.map((code, index) => <div className="builder-code-row" key={index}>
           <button type="button" className="builder-code-summary" aria-expanded={editing === index}
             onClick={() => setEditing(editing === index ? undefined : index)}>
-            <span><strong>{code.value || "Новый код"}</strong><small>Класс {code.difficulty} · {code.camouflaged ? "N" : "Обычный"}</small></span>
+            <span><strong>{code.value || "Новый код"}</strong><small>Класс {builderCodeClass(code)}</small></span>
             <span className="builder-badge">{code.isBonus ? "Бонус" : "Обяз."}</span>
             <MoreHorizontal size={17} aria-hidden="true" />
           </button>
@@ -177,13 +212,10 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
             <input value={code.value} maxLength={5} inputMode="text" autoCapitalize="characters" spellCheck={false}
               onChange={event => changeCode(index, { value: cleanBuilderCode(event.target.value) })} />
           </label>
-          <SelectField className="builder-field" ariaLabel={`Класс кода ${index + 1}`} value={code.difficulty}
-            onValueChange={value => changeCode(index, { difficulty: value as BuilderCode["difficulty"] })}
-            options={codeClasses.map(value => ({ value, label: value }))} />
-          <label className="builder-check">
-            <input type="checkbox" checked={code.camouflaged} aria-label={`Маскировка N, код ${index + 1}`}
-              onChange={event => changeCode(index, { camouflaged: event.target.checked })} />N
-          </label>
+          <SelectField className="builder-field" ariaLabel={`Класс кода ${index + 1}`} value={builderCodeClass(code)}
+            onValueChange={value => changeCode(index, { difficulty: value as BuilderCode["difficulty"], camouflaged: false })}
+            options={[...codeClasses.map(value => ({ value, label: value })), ...legacyCodeClasses
+              .filter(value => value === builderCodeClass(code)).map(value => ({ value, label: `${value} · старый класс` }))]} />
           <label className="builder-check">
             <input type="checkbox" checked={code.isBonus} aria-label={`Бонусный, код ${index + 1}`}
               onChange={event => changeCode(index, { isBonus: event.target.checked })} />Бонус
@@ -203,8 +235,8 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
         }}><Plus aria-hidden="true" />Добавить код</button>
       </div>
     </section>
-    <section hidden={tab !== "hint"} aria-label="Подсказка">
-      <div className="builder-fields">
+    <section hidden={tab !== "hint"} aria-label="Подсказки">
+      {stage.hints === undefined && (stage.hint || stage.media?.hint) ? <div className="builder-fields">
         <label className="builder-field">Текст подсказки
           <textarea value={stage.hint} rows={3} maxLength={1200} onChange={event => update({ hint: event.target.value })} />
         </label>
@@ -213,9 +245,123 @@ export function StageFields({ stage, tab, update, generate, draft, readOnly, cha
             onChange={event => update({ hintDelaySeconds: Number(event.target.value) })} />
         </label>
         <BuilderMedia {...mediaProps} slot="hint" asset={stage.media?.hint} />
-      </div>
+        {!readOnly && <button className="builder-text" type="button" onClick={() => update({
+          hint: "", media: { ...stage.media, hint: undefined },
+          hints: [{ id: stage.id, phase: gated ? "riddle" : "search", text: stage.hint,
+            delaySeconds: stage.hintDelaySeconds, media: stage.media?.hint }],
+        })}>Настроить несколько подсказок</button>}
+      </div> : <div className="builder-fields" id={`${stage.id}-stage-hint`} tabIndex={-1}>
+        {(stage.hints ?? []).map((hint, index) => {
+          function patch(fields: Partial<BuilderHint>) {
+            update({ hints: stage.hints?.map(item => item.id === hint.id ? { ...item, ...fields } : item) });
+          }
+          const key = `${stage.id}/hint/${hint.id}`;
+          return <div className="builder-fields builder-hint-fields" key={hint.id}>
+            <div className="builder-section-row"><h3>Подсказка {index + 1}</h3>
+              {!readOnly && <button type="button" className="builder-icon" aria-label={`Удалить подсказку ${index + 1}`}
+                onClick={() => {
+                  update({ hints: stage.hints?.filter(item => item.id !== hint.id) });
+                  setUploadError(key, false);
+                  setUploadBusy(key, false);
+                }}><Trash2 size={16} aria-hidden="true" /></button>}
+            </div>
+            <div className="builder-grid-two">
+              <SelectField className="builder-field" label="Отсчёт от открытия" value={hint.phase}
+                onValueChange={value => patch({ phase: value === "riddle" ? "riddle" : "search" })}
+                options={[{ value: "riddle", label: "Загадки", disabled: !gated }, { value: "search", label: "Поиска кодов" }]} />
+              <label className="builder-field">Задержка, сек
+                <input type="number" min={0} step={1} max={86399} value={hint.delaySeconds}
+                  onChange={event => patch({ delaySeconds: Number(event.target.value) })} />
+              </label>
+            </div>
+            <label className="builder-field">Текст подсказки
+              <textarea rows={3} maxLength={1200} value={hint.text} onChange={event => patch({ text: event.target.value })} />
+            </label>
+            <BuilderMedia draft={draft} stage={hint.id} slot="hint" asset={hint.media} readOnly={readOnly}
+              change={(_, media) => changeHintMedia(hint.id, media)} setBusy={(_, active) => setUploadBusy(key, active)}
+              setFailed={(_, active) => setUploadError(key, active)} />
+          </div>;
+        })}
+        {!readOnly && <button type="button" className="builder-text" disabled={(stage.hints?.length ?? 0) >= maxStageHints}
+          onClick={() => update({ hints: [...(stage.hints ?? []),
+            { id: crypto.randomUUID(), text: "", phase: gated ? "riddle" : "search", delaySeconds: 30 }] })}>
+          <Plus size={16} aria-hidden="true" />Добавить подсказку
+        </button>}
+      </div>}
     </section>
   </>;
+}
+
+function StageCompletionFields({ stage, update }: { stage: BuilderStage; update: (patch: Partial<BuilderStage>) => void }) {
+  const required = stage.codes.filter(code => !code.isBonus).length;
+  const completion = stage.completion;
+  function change(patch: Partial<StageCompletion>) {
+    update({ completion: { ...(completion ?? defaultStageCompletion), ...patch } });
+  }
+  return <section className="builder-fields builder-completion">
+    <h3>Условия сдачи</h3>
+    <label className="builder-check">
+      <input id={`${stage.id}-stage-completion`} type="checkbox" checked={Boolean(completion)}
+        onChange={event => update({ completion: event.target.checked ? { ...defaultStageCompletion } : undefined })} />
+      Экипаж подтверждает сдачу
+    </label>
+    {completion ? <>
+      <label className="builder-field">Порог основных кодов
+        <input type="number" min={1} max={Math.max(1, required)} step={1} inputMode="numeric"
+          placeholder={required ? String(required) : "Все основные коды"} value={completion.threshold ?? ""}
+          onChange={event => change({ threshold: event.target.value ? event.target.valueAsNumber : null })} />
+        <small>Пустое поле означает все основные коды. Бонусы идут отдельно.</small>
+      </label>
+      <div className="builder-grid-two">
+        <label className="builder-field">Доступно сливов
+          <input type="number" min={0} max={completion.threshold ?? required} step={1} inputMode="numeric" value={completion.skipLimit}
+            onChange={event => change({ skipLimit: Number(event.target.value) })} />
+        </label>
+        <label className="builder-field">Штраф за слив, мин
+          <input type="number" min={completion.skipLimit > 0 ? 1 : 0} max={1440} step={1} inputMode="numeric"
+            disabled={!completion.skipLimit} value={completion.skipPenaltyMinutes}
+            onChange={event => change({ skipPenaltyMinutes: Number(event.target.value) })} />
+        </label>
+      </div>
+      <label className="builder-field">Можно сдаться через, мин
+        <input type="number" min={1} max={1439} step={1} inputMode="numeric" value={completion.surrenderAfterMinutes ?? ""}
+          onChange={event => change({ surrenderAfterMinutes: event.target.value ? event.target.valueAsNumber : null })} />
+        <small>Отсчёт начинается с открытия локации. Пустое поле отключает сдачу по таймеру.</small>
+      </label>
+    </> : <p className="builder-muted">Этап закрывается после последнего основного кода.</p>}
+  </section>;
+}
+
+function RiddleAnswers({ stage, update, readOnly }: {
+  stage: BuilderStage; update: (patch: Partial<BuilderStage>) => void; readOnly: boolean;
+}) {
+  const answers = stage.answers.length ? stage.answers : [""];
+  const id = `${stage.id}-stage-answer`;
+  function focusAnswer(index: number) {
+    window.requestAnimationFrame(() => document.getElementById(index ? `${id}-${index}` : id)?.focus());
+  }
+  return <fieldset className="builder-riddle-answers" aria-describedby={`${id}-help`}>
+    <legend>Допустимые ответы</legend>
+    <p id={`${id}-help`} className="builder-muted">Подойдёт любой из вариантов. Регистр букв не важен, пробелы и знаки должны совпасть.</p>
+    {answers.map((answer, index) => <div className="builder-answer-row" key={index}>
+      <input id={index ? `${id}-${index}` : id} aria-label={`Вариант ${index + 1}`}
+        autoCapitalize="none" autoComplete="off" spellCheck={false} value={answer} maxLength={maxRiddleAnswerLength * 2}
+        onChange={event => {
+          const value = [...event.target.value].slice(0, maxRiddleAnswerLength).join("");
+          update({ answers: answers.map((answer, at) => at === index ? value : answer) });
+        }} />
+      {!readOnly && answers.length > 1 && <button className="builder-icon" type="button" aria-label={`Удалить вариант ${index + 1}`}
+        onClick={() => {
+          update({ answers: answers.filter((_, at) => at !== index) });
+          focusAnswer(Math.min(index, answers.length - 2));
+        }}><Trash2 size={16} aria-hidden="true" /></button>}
+    </div>)}
+    {!readOnly && <button className="builder-text" type="button" disabled={answers.length >= maxRiddleVariants}
+      onClick={() => {
+        update({ answers: [...answers, ""] });
+        focusAnswer(answers.length);
+      }}><Plus size={16} aria-hidden="true" />Добавить вариант</button>}
+  </fieldset>;
 }
 
 export function BuilderFeedback({ children }: { children: React.ReactNode }) {

@@ -11,3 +11,5 @@ export async function POST(request: Request) {
   const delivered = await deliverGameNoticeBatch();
   return new Response(null, { status: delivered ? 204 : 503, headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = POST;

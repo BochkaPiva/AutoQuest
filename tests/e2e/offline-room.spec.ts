@@ -32,6 +32,11 @@ test("комната сохраняет коды без сети и подтве
 
   await page.goto(`/games/${game}/room`);
   await expect(page.getByRole("heading", { name: "Проверка сигнала" })).toBeVisible();
+  await page.getByText("Открытые задания", { exact: true }).click();
+  const history = page.locator(".room-played-history");
+  await history.getByText("1. Проверка сигнала", { exact: true }).click();
+  await expect(history.getByText("Найдите контрольные коды.", { exact: true })).toBeVisible();
+  await history.getByText("Открытые задания", { exact: true }).click();
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await context.setOffline(true);
   await page.getByLabel("Код", { exact: true }).fill("OF001");

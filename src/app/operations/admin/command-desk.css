@@ -29,6 +29,8 @@ body:has(.control):has(> .bottom-nav) > .app-content { overflow: visible; }
 .control p.control-muted, .control-muted { color: var(--subtle); }
 .control .control-mobile, .control-mobile-head, .control-bottom { display: none; }
 .control-body { max-width: 1680px; margin-inline: auto; padding: 28px 32px 52px; }
+.control-city-review { --control-rail-width: 0px; }
+.control-city-review .control-list-panel .control-detail-line { min-height: 48px; }
 .control-rail {
   position: fixed; inset: 0 auto 0 0; z-index: 4; width: var(--control-rail-width);
   display: flex; flex-direction: column; padding: 0 12px; background: var(--control-side); border-inline-end: 1px solid var(--line);

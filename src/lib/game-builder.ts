@@ -1,9 +1,33 @@
 import { isGameId } from "./game-registration";
 import type { GameMedia, GameMediaSlot } from "./game-media";
+import { maxRiddleVariants, riddleMatches, validRiddleAnswer } from "./game-riddle";
 
-export const codeClasses = ["A", "B", "C", "D", "E"] as const;
-export type BuilderCode = { value: string; difficulty: (typeof codeClasses)[number]; camouflaged: boolean; isBonus: boolean };
+export const codeClasses = ["A", "B", "G", "E", "N", "ABG"] as const;
+export const legacyCodeClasses = ["C", "D"] as const;
+export type CodeClass = (typeof codeClasses)[number] | (typeof legacyCodeClasses)[number];
+export type BuilderCode = { value: string; difficulty: CodeClass; camouflaged: boolean; isBonus: boolean };
+
+export function builderCodeClass(code: BuilderCode): CodeClass {
+  return code.camouflaged ? "N" : code.difficulty;
+}
 export type BuilderMediaAsset = GameMedia & { name?: string };
+export type BuilderHint = {
+  id: string;
+  phase: "riddle" | "search";
+  delaySeconds: number;
+  text: string;
+  media?: BuilderMediaAsset;
+};
+export const maxStageHints = 6;
+export type StageCompletion = {
+  threshold: number | null;
+  skipLimit: number;
+  skipPenaltyMinutes: number;
+  surrenderAfterMinutes: number | null;
+};
+export const defaultStageCompletion: StageCompletion = {
+  threshold: null, skipLimit: 0, skipPenaltyMinutes: 0, surrenderAfterMinutes: null,
+};
 export type BuilderStage = {
   id: string;
   title: string;
@@ -11,17 +35,27 @@ export type BuilderStage = {
   pointLabel: string;
   latitude: number | null;
   longitude: number | null;
+  gisUrl?: string;
+  yandexUrl?: string;
   riddle: string;
+  reviewSolution?: string;
   answers: string[];
   codes: BuilderCode[];
   hint: string;
   hintDelaySeconds: number;
+  hints?: BuilderHint[];
+  completion?: StageCompletion;
   media?: Partial<Record<GameMediaSlot, BuilderMediaAsset>>;
 };
 
 export type BuilderPayload = {
   title: string;
   summary: string;
+  intro?: string;
+  introMedia?: BuilderMediaAsset;
+  territory?: string;
+  equipment?: string;
+  lateBonuses?: boolean;
   startsAt: string;
   registrationClosesAt: string;
   meetingPoint: string;
@@ -37,17 +71,17 @@ export type BuilderSummary = {
   id: string;
   title: string;
   city: string;
-  status: "draft" | "published" | "pending" | "changes_requested" | "archived";
+  status: "draft" | "published" | "pending" | "changes_requested" | "rejected" | "archived";
   reviewNote?: string | null;
   version: number;
   gameId: string | null;
   updatedAt: string;
 };
 export const builderStatus = {
-  draft: "Черновик", published: "Опубликована", pending: "На модерации",
-  changes_requested: "На доработке", archived: "В архиве",
+  draft: "Черновик", published: "Опубликована", pending: "На согласовании",
+  changes_requested: "На доработке", rejected: "Отклонена", archived: "В архиве",
 } as const;
-export type BuilderDraft = BuilderSummary & { payload: BuilderPayload };
+export type BuilderDraft = BuilderSummary & { payload: BuilderPayload; canDecide?: boolean };
 export type BuilderWorkspace = { cities: BuilderCity[]; drafts: BuilderSummary[]; draft: BuilderDraft | null };
 export type BuilderIssue = { field: string; message: string; step?: string };
 
@@ -59,7 +93,7 @@ export const emptyBuilderPayload: BuilderPayload = {
 export function newBuilderStage(): BuilderStage {
   return {
     id: crypto.randomUUID(), title: "", task: "", pointLabel: "", latitude: null, longitude: null,
-    riddle: "", answers: [], codes: [], hint: "", hintDelaySeconds: 30,
+    riddle: "", answers: [], codes: [], hint: "", hintDelaySeconds: 30, hints: [], completion: { ...defaultStageCompletion },
   };
 }
 
@@ -83,6 +117,16 @@ export function cleanBuilderCode(value: string) {
 }
 
 const localTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const mapPatterns = {
+  gisUrl: /^https:\/\/(?:2gis\.(?:ru|com)|go\.2gis\.com)(?:\/|\?|#|$)/i,
+  yandexUrl: /^https:\/\/(?:yandex\.(?:ru|com|kz)|ya\.ru)\/(?:maps|navi|-)(?:\/|\?|#|$)/i,
+};
+const mapFields = ["gisUrl", "yandexUrl"] as const;
+
+export function builderMapUrl(provider: (typeof mapFields)[number], value?: string) {
+  const link = value?.trim();
+  return link && link.length <= 2000 && !/[\s\\]/u.test(link) && mapPatterns[provider].test(link) ? link : null;
+}
 
 export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   const issues: BuilderIssue[] = [];
@@ -92,6 +136,8 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   if (!localTimestamp.test(payload.registrationClosesAt)) add("registrationClosesAt", "Укажи, когда закрывается регистрация.");
   else if (payload.registrationClosesAt > payload.startsAt) add("registrationClosesAt", "Регистрация должна закрыться до старта.");
   if (!payload.meetingPoint.trim()) add("meetingPoint", "Укажи точку сбора.");
+  if ((payload.territory?.length ?? 0) > 400) add("territory", "Сократи описание территории до 400 символов.");
+  if ((payload.equipment?.length ?? 0) > 1200) add("equipment", "Сократи список снаряжения до 1200 символов.");
   if (!Number.isInteger(payload.durationMinutes) || payload.durationMinutes < 1 || payload.durationMinutes > 1440)
     add("durationMinutes", "Длительность должна быть от 1 до 1440 минут.");
   if (!Number.isInteger(payload.minPlayers) || !Number.isInteger(payload.maxPlayers) || payload.minPlayers < 1 ||
@@ -103,14 +149,45 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
     if (!stage.title.trim()) add("stage-title", `Этап ${number}. Укажи название.`, stage.id);
     if (!stage.task.trim() && !stage.media?.task) add("stage-task", `Этап ${number}. Добавь задание.`, stage.id);
     if (!stage.codes.some(({ isBonus }) => !isBonus)) add("stage-codes", `Этап ${number}. Добавь обязательный код.`, stage.id);
+    if (stage.completion) {
+      const required = stage.codes.filter(code => !code.isBonus).length;
+      const { threshold, skipLimit, skipPenaltyMinutes, surrenderAfterMinutes } = stage.completion;
+      const target = threshold ?? required;
+      if (!Number.isInteger(target) || target < 1 || target > required)
+        add("stage-completion", `Этап ${number}. Порог должен быть от 1 до числа основных кодов.`, stage.id);
+      if (!Number.isInteger(skipLimit) || skipLimit < 0 || skipLimit > target ||
+        !Number.isInteger(skipPenaltyMinutes) || (skipLimit > 0 && skipPenaltyMinutes < 1) || skipPenaltyMinutes < 0 || skipPenaltyMinutes > 1440)
+        add("stage-completion", `Этап ${number}. Проверь лимит сливов и штраф за один слив.`, stage.id);
+      if (surrenderAfterMinutes !== null && (!Number.isInteger(surrenderAfterMinutes) ||
+        surrenderAfterMinutes < 1 || surrenderAfterMinutes >= payload.durationMinutes))
+        add("stage-completion", `Этап ${number}. Сдаться можно по таймеру короче общей длительности игры.`, stage.id);
+    }
     const gated = Boolean(stage.riddle.trim() || stage.media?.riddle || stage.answers.length);
-    const usesPoint = Boolean(gated || stage.pointLabel.trim() || stage.latitude !== null || stage.longitude !== null);
+    const usesPoint = Boolean(gated || stage.pointLabel.trim() || stage.latitude !== null || stage.longitude !== null ||
+      stage.gisUrl?.trim() || stage.yandexUrl?.trim());
     if (usesPoint && (!stage.pointLabel.trim() || stage.latitude === null || stage.longitude === null ||
       Math.abs(stage.latitude) > 90 || Math.abs(stage.longitude) > 180)) add("stage-point", `Этап ${number}. Укажи название точки и обе координаты.`, stage.id);
-    if (gated && ((!stage.riddle.trim() && !stage.media?.riddle) || !stage.answers.some(answer => answer.trim())))
-      add("stage-answer", `Этап ${number}. Заполни загадку и добавь ответ.`, stage.id);
+    for (const field of mapFields) {
+      if (stage[field]?.trim() && !builderMapUrl(field, stage[field]))
+        add("stage-point", `Этап ${number}. Проверь HTTPS-ссылку на ${field === "gisUrl" ? "2ГИС" : "Яндекс Карты"}.`, stage.id);
+    }
+    if (gated) {
+      const variants = stage.answers.filter(answer => answer.trim());
+      if ((!stage.riddle.trim() && !stage.media?.riddle) || !variants.length)
+        add("stage-answer", `Этап ${number}. Заполни загадку и добавь хотя бы один ответ.`, stage.id);
+      if (stage.answers.length > maxRiddleVariants || variants.some(answer => !validRiddleAnswer(answer)))
+        add("stage-answer", `Этап ${number}. Можно добавить до 10 вариантов по 120 символов в одну строку.`, stage.id);
+      if (variants.some((answer, at) => variants.slice(0, at).some(variant => riddleMatches(variant, answer))))
+        add("stage-answer", `Этап ${number}. Удали повторяющиеся варианты ответа.`, stage.id);
+    }
+    if ((stage.reviewSolution?.length ?? 0) > 2500)
+      add("stage-solution", `Этап ${number}. Сократи разбор загадки до 2500 символов.`, stage.id);
     if ((stage.hint.trim() || stage.media?.hint) && (!Number.isInteger(stage.hintDelaySeconds) || stage.hintDelaySeconds < 0 || stage.hintDelaySeconds > payload.durationMinutes * 60))
       add("stage-hint", `Этап ${number}. Проверь время подсказки.`, stage.id);
+    if (stage.hints && (stage.hints.length > maxStageHints || stage.hints.some(hint =>
+      (hint.phase === "riddle" && !gated) || (!hint.text.trim() && !hint.media) || hint.text.length > 1200 ||
+      !Number.isInteger(hint.delaySeconds) || hint.delaySeconds < 0 || hint.delaySeconds >= payload.durationMinutes * 60)))
+      add("stage-hint", `Этап ${number}. Проверь содержимое подсказок, шаг показа и задержку.`, stage.id);
     for (const code of stage.codes) {
       const value = cleanBuilderCode(code.value);
       if (value.length !== 5) add("stage-codes", `Этап ${number}. Код состоит из пяти символов.`, stage.id);

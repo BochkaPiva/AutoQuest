@@ -103,6 +103,13 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
     <dl className="ops-team-facts">
       <div><dt><Icon name="code" />{current !== undefined ? "Коды этапа" : "Коды зачтены"}</dt>
         <dd>{current !== undefined ? `${team.stageFinds} из ${team.stageRequired}` : team.finds}</dd></div>
+      {current !== undefined && !team.pointLocked && Boolean(team.stageThreshold) && <div>
+        <dt><Icon name="check" />Порог сдачи</dt><dd>{Math.min(team.stageThreshold ?? 0, team.stageFinds + (team.stageSkips ?? 0))} / {team.stageThreshold}</dd>
+      </div>}
+      {Boolean(team.stageSkips) && <div><dt><Icon name="code" />Сливов на этапе</dt><dd>{team.stageSkips}</dd></div>}
+      {Boolean(team.stagePenaltySeconds) && <div><dt><Icon name="clock" />Штраф за сливы</dt>
+        <dd>+{duration(team.stagePenaltySeconds ?? 0)}</dd></div>}
+      {Boolean(team.surrenderedStages) && <div><dt><Icon name="flag" />Сдач по таймеру</dt><dd>{team.surrenderedStages}</dd></div>}
       <div><dt><Icon name="close" />Неверных кодов</dt><dd>{team.errors}</dd></div>
       <div><dt><Icon name="light" />Использовано подсказок</dt><dd>{team.hints}</dd></div>
       {Boolean(team.timeAdjustment) && <div><dt><Icon name="clock" />Поправка времени</dt>

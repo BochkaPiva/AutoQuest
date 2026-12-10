@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isGameId } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
+import { queueGameNoticeDelivery } from "@/lib/game-notice-delivery";
 
 export async function confirmResults(game: string, version: number) {
   const { supabase } = await requirePlayer(`/operations/${game}/results`);
@@ -11,6 +12,7 @@ export async function confirmResults(game: string, version: number) {
   if (error || (data !== "ok" && data !== "already_confirmed")) return {
     error: data === "stale" ? "Состояние игры изменилось. Обнови страницу." : "Не удалось утвердить итоги. Проверь допуск и состояние игры.",
   };
+  if (data === "ok") queueGameNoticeDelivery();
   for (const path of [`/games/${game}/results`, `/operations/${game}/results`, "/rating"]) revalidatePath(path);
   return { success: true };
 }

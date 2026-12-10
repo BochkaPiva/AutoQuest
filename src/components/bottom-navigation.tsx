@@ -4,8 +4,8 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
 import { isEntryPath } from "@/lib/auth-destination";
-import { House, Settings, Trophy, UserRound, UsersRound } from "lucide-react";
-import { isProfileV2, PlayerBrand, playerSections } from "./player-shell";
+import { House, Trophy, UserRound, UsersRound } from "lucide-react";
+import { isProfileV2, playerSections } from "./player-shell";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 const icons = { game: House, rating: Trophy, team: UsersRound, profile: UserRound };
@@ -51,9 +51,8 @@ export function BottomNavigation() {
         || (item.href === "/games" && (pathname === "/how-to-play" || pathname.startsWith("/how-to-play/")))
         || (item.href === "/account" && (pathname.startsWith("/players/") || pathname === "/operations" || pathname.startsWith("/operations/"))));
   const designV2 = profileV2 || pathname === "/games" || pathname === "/team" || pathname === "/rating";
-  return <nav className={`bottom-nav${designV2 ? " bottom-nav-v2" : ""}${profileV2 ? " player-sidebar" : ""}`}
+  return <nav className={`bottom-nav${designV2 ? " bottom-nav-v2" : ""}`}
     aria-label="Разделы MADZONE" style={{ "--active-tab": Math.max(selected, 0) } as CSSProperties}>
-    {profileV2 && <PlayerBrand />}
     <span className="bottom-nav-slider" aria-hidden="true" hidden={!designV2 || selected < 0} />
     {playerSections.map((item, index) => {
       const SectionIcon = icons[item.icon];
@@ -70,6 +69,5 @@ export function BottomNavigation() {
         {designV2 ? <SectionIcon aria-hidden="true" /> : <Icon name={item.icon} />}<span>{item.label}</span><PendingIndicator />
       </Link>;
     })}
-    {profileV2 && <Link className="player-sidebar-settings" href="/account/settings"><Settings aria-hidden="true" />Настройки</Link>}
   </nav>;
 }

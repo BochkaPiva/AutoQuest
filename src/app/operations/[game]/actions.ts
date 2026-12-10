@@ -1,8 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { after } from "next/server";
-import { deliverGameNoticeBatch, gameNoticeDeliveryReady } from "@/lib/game-notice-delivery";
+import { gameNoticeDeliveryReady, queueGameNoticeDelivery } from "@/lib/game-notice-delivery";
 import { isGameId } from "@/lib/game-registration";
 import { gameIncidents, gameOperations, type GameIncident, type GameOperation } from "@/lib/game-operations";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -69,7 +68,7 @@ export async function operateGame(game: string, _previous: Feedback, form: FormD
   if (error) return { error: "Пульт временно недоступен. Проверьте состояние игры перед повтором." };
   refresh();
   if (data === "ok") {
-    if (wantsTelegram) after(async () => { await deliverGameNoticeBatch(); });
+    queueGameNoticeDelivery();
     return { notice: wantsTelegram ? "В комнате. ШУМ поставил сообщение в очередь." : success[action], sent: action === "announce" };
   }
   return { error: typeof data === "string" && Object.hasOwn(messages, data) ? messages[data] : "Не удалось выполнить действие." };
@@ -119,7 +118,10 @@ export async function resolveIncident(game: string, requestId: string, form: For
   });
   if (error) return { error: "Нет подтверждения действия. Проверьте журнал перед повтором." };
   refresh();
-  if (data === "ok") return { notice: "Решение записано в журнал.", sent: true };
+  if (data === "ok") {
+    queueGameNoticeDelivery();
+    return { notice: "Решение записано в журнал.", sent: true };
+  }
   return { error: typeof data === "string" && Object.hasOwn(incidentErrors, data)
     ? incidentErrors[data] : "Действие не выполнено.", stale: data === "stale" || data === "changed_stage" };
 }

@@ -72,6 +72,21 @@ test("игрок входит по коду, создаёт профиль и о
   await page.getByRole("link", { name: /Следующая глава/ }).click();
   await expect(page.getByRole("heading", { name: "Типы заданий" })).toBeVisible();
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const header = page.getByRole("navigation", { name: "Навигация" });
+  await header.getByRole("link", { name: "Профиль" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(header.getByRole("link", { name: "Профиль" })).toHaveAttribute("aria-current", "page");
+  await expect(header.getByRole("link", { name: "Команда" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Разделы MADZONE" })).toBeHidden();
+  await header.getByRole("link", { name: "Настройки" }).click();
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+  await page.setViewportSize({ width: 760, height: 900 });
+  expect(await header.evaluate(nav => nav.getBoundingClientRect().right)).toBeLessThanOrEqual(760);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(header).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Разделы MADZONE" })).toBeVisible();
+
   await page.goto("/operations/admin");
   await expect(page.getByText("У аккаунта нет действующего городского назначения.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Добавить город" })).toHaveCount(0);

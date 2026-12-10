@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { cookies } from "next/headers";
 import { authCookieOptions } from "@/lib/config";
+import { isGameId } from "@/lib/game-registration";
+import { gamePushDeviceCookie } from "@/lib/game-web-push";
 import { telegramOnboardingCookie } from "@/lib/telegram-connection";
 import { telegramBotReady } from "@/lib/telegram-server";
 import { jsonObject } from "@/lib/supabase/json";
@@ -61,6 +63,12 @@ export async function saveProfile(next: string, _previous: ProfileFeedback, form
 
 export async function signOut() {
   const supabase = await serverSupabase();
+  const jar = await cookies();
+  const device = jar.get(gamePushDeviceCookie)?.value;
+  if (supabase && device && isGameId(device)) {
+    const { error } = await supabase.rpc("detach_game_push_device", { device }).abortSignal(AbortSignal.timeout(2500));
+    if (!error) jar.delete(gamePushDeviceCookie);
+  }
   if (supabase) await supabase.auth.signOut({ scope: "local" });
   redirect("/");
 }

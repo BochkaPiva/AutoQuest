@@ -7,7 +7,15 @@ export function authDestination(value: unknown): string {
   if (typeof value === "string" && /^\/operations\/admin\?city=[a-z0-9-]{1,63}(?:&view=(?:assign|history))?$/.test(value)) return value;
   if (typeof value === "string" && value.startsWith("/operations/admin?section=")) {
     const query = new URLSearchParams(value.slice("/operations/admin?".length));
-    if (/^(overview|cities|players|requests|teams|games|game_review|history)$/.test(query.get("section") ?? "") &&
+    const section = query.get("section");
+    if (section === "game_review") {
+      const item = query.get("item"), step = query.get("step"), view = query.get("view"), tab = query.get("tab");
+      if ((!item || isGameId(item)) && (!step || isGameId(step)) && (!view || /^(preview|stage|codes|media|history)$/.test(view)) &&
+        (!tab || tab === "reviewed") && [...query.keys()].every(key => ["section", "city", "q", "page", "item", "step", "view", "tab"].includes(key))) {
+        return `/operations/admin?${query}`;
+      }
+    }
+    if (/^(overview|cities|players|requests|teams|games|history)$/.test(section ?? "") &&
       [...query.keys()].every(key => ["section", "city", "q", "page"].includes(key))) return `/operations/admin?${query}`;
   }
   if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security|password|telegram|shum|notifications)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;

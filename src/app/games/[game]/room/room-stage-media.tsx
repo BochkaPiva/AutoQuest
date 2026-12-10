@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { visibleRoomMediaUrl, type GameMedia, type GameMediaSlot } from "@/lib/game-media";
 
-const labels = { task: "Задание", riddle: "Загадка", hint: "Подсказка" };
+const labels = { task: "Задание", riddle: "Загадка", hint: "Подсказка", intro: "Вступление" };
 
 export function RoomStageMedia({ game, position, slot, required = false }: {
   game: string; position: number; slot: GameMediaSlot; required?: boolean;

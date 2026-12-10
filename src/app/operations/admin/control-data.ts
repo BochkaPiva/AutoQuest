@@ -33,6 +33,7 @@ export const auditLabels: Record<string, string> = {
   restrict_player: "Доступ ограничен", restore_player: "Доступ восстановлен", archive_game: "Игра в архиве", archive_draft: "Черновик в архиве",
   team_submitted: "Заявка экипажа подана", approved: "Заявка экипажа одобрена", rejected: "Заявка экипажа отклонена",
   game_submitted: "Маршрут отправлен на проверку", game_approved: "Игра опубликована", game_changes_requested: "Маршрут возвращён автору",
+  game_rejected: "Маршрут отклонён",
 };
 
 export function auditLabel(status: string | null | undefined) {

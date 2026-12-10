@@ -47,6 +47,97 @@ insert into madzone.game_operators values ('d1150000-0000-4000-8000-000000000020
 insert into madzone.telegram_connections (player_id, chat_id, label)
 values ('d1150000-0000-4000-8000-000000000002', 150001, 'Север · приёмка');
 
+savepoint route_content_checks;
+update madzone.game_routes set intro = 'Ночная смена' where game_id = 'd1150000-0000-4000-8000-000000000020';
+update madzone.game_stage_points
+set exact_answers = array['Зелёный', ' СИГНАЛ  07. ', 'Σ'], map_links = '{"gis":"https://2gis.ru/omsk","yandex":null}'
+where game_id = 'd1150000-0000-4000-8000-000000000020' and stage_position = 1;
+insert into madzone.game_drafts (id, city_slug, author_id, payload)
+values ('d1150000-0000-4000-8000-000000000031', 'omsk', 'd1150000-0000-4000-8000-000000000001', '{}');
+insert into madzone.game_media (id, draft_id, stage_id, slot, mime, bytes, ready)
+values ('d1150000-0000-4000-8000-000000000032', 'd1150000-0000-4000-8000-000000000031',
+  'd1150000-0000-4000-8000-000000000031', 'intro', 'image/png', 50, true);
+insert into madzone.stage_media (game_id, position, slot, medium)
+values ('d1150000-0000-4000-8000-000000000020', 1, 'intro', 'd1150000-0000-4000-8000-000000000032');
+insert into madzone.game_stage_completion values ('d1150000-0000-4000-8000-000000000020', 1, 1, 0, 0, 60);
+update madzone.game_entries set stage_lead_id = case team_id
+  when 'd1150000-0000-4000-8000-000000000011' then 'd1150000-0000-4000-8000-000000000002'::uuid
+  else 'd1150000-0000-4000-8000-000000000003'::uuid end
+where game_id = 'd1150000-0000-4000-8000-000000000020';
+set local role authenticated;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  room jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  room := public.game_room(run_id);
+  assert room->>'phase' = 'waiting' and not (room->'stage' ? 'intro');
+  assert public.game_media_room(run_id,1,'intro') is null;
+end;
+$$;
+select set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000001', true);
+select public.operate_game('d1150000-0000-4000-8000-000000000020', 'start', 0);
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  opening_media uuid := 'd1150000-0000-4000-8000-000000000032';
+  room jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  room := public.game_room(run_id);
+  assert room->'stage'->>'intro' = 'Ночная смена';
+  assert room->'stage'->'point' = 'null'::jsonb and room::text not like '%2gis.ru%';
+  assert public.game_media_room(run_id,1,'intro')->>'id' = opening_media::text;
+  assert public.game_media_stream(run_id,1,'intro',opening_media)->>'path' =
+    'd1150000-0000-4000-8000-000000000031/' || opening_media::text;
+  assert public.game_media_room(run_id,3,'intro') is null;
+  assert public.submit_game_room_riddle(run_id, 1, 'зеленый')->>'result' = 'incorrect';
+  assert public.submit_game_room_riddle(run_id, 1, 'СИГНАЛ  07.')->>'result' = 'incorrect';
+  assert public.submit_game_room_riddle(run_id, 1, ' СИГНАЛ 07. ')->>'result' = 'incorrect';
+  assert public.submit_game_room_riddle(run_id, 1, ' сигнал  07. ')->>'result' = 'point_opened';
+  assert public.submit_game_room_riddle(run_id, 1, ' сигнал  07. ')->>'result' = 'riddle_solved';
+  assert public.game_room(run_id)->'stage'->'point'->'maps'->>'gis' = 'https://2gis.ru/omsk';
+  assert public.game_room(run_id)::text not like '%exact_answers%';
+  assert public.game_media_room(run_id,1,'intro') is null;
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000003', true);
+  assert public.game_room(run_id)->'stage'->'point' = 'null'::jsonb;
+  assert public.submit_game_room_riddle(run_id, 1, 'ς')->>'result' = 'point_opened';
+  assert public.game_room(run_id)->'stage'->'completion'->>'surrenderRemaining' = '60';
+end;
+$$;
+reset role;
+-- Give only the north crew 65 seconds on the point, 20 of them spent on pause.
+update madzone.game_run_control set paused_for = interval '20 seconds'
+where game_id = 'd1150000-0000-4000-8000-000000000020';
+update madzone.room_progress set stage_started_at = clock_timestamp() - interval '65 seconds'
+where game_id = 'd1150000-0000-4000-8000-000000000020' and team_id = 'd1150000-0000-4000-8000-000000000011';
+update madzone.room_riddle_solves set effective_opened_at = clock_timestamp() - interval '65 seconds'
+where game_id = 'd1150000-0000-4000-8000-000000000020' and team_id = 'd1150000-0000-4000-8000-000000000011';
+set local role authenticated;
+do $$
+declare run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+begin
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  assert public.game_stage_respond(run_id, 1, 'surrender', gen_random_uuid())->>'result' = 'timer_required';
+end;
+$$;
+reset role;
+update madzone.game_run_control set paused_for = interval '0'
+where game_id = 'd1150000-0000-4000-8000-000000000020';
+set local role authenticated;
+do $$
+declare run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+begin
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  assert public.game_stage_respond(run_id, 1, 'surrender', gen_random_uuid())->>'result' = 'ok';
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000003', true);
+  assert public.game_room(run_id)->'stage'->>'position' = '1';
+  assert public.game_stage_respond(run_id, 1, 'surrender', gen_random_uuid())->>'result' = 'timer_required';
+end;
+$$;
+rollback to savepoint route_content_checks;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000001', true);
 select public.operate_game('d1150000-0000-4000-8000-000000000020', 'start', 0);
@@ -82,6 +173,92 @@ end;
 $$;
 
 rollback to savepoint notice_checks;
+
+savepoint automatic_notice_checks;
+reset role;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north_player text := 'd1150000-0000-4000-8000-000000000002';
+  south_player text := 'd1150000-0000-4000-8000-000000000003';
+  worker record;
+begin
+  assert not has_function_privilege('authenticated', 'public.can_send_telegram_notice(bigint,uuid)', 'execute');
+  perform set_config('request.jwt.claim.sub', south_player, true);
+  assert public.set_game_telegram_preference(run_id, true)->'telegramNotice' = '{"enabled":false,"available":false}'::jsonb;
+  perform set_config('request.jwt.claim.sub', north_player, true);
+  assert public.set_game_telegram_preference(run_id, true)->'telegramNotice' = '{"enabled":true,"available":true}'::jsonb;
+  assert public.submit_game_room_riddle(run_id, 1, 'зелёный')->>'result' = 'point_opened';
+  assert public.submit_game_room_riddle(run_id, 1, 'зелёный')->>'result' = 'riddle_solved';
+  update madzone.telegram_notice_jobs set due_at = statement_timestamp() where game_id = run_id and audit_id is not null;
+  select * into strict worker from public.claim_telegram_notice_jobs();
+  assert worker.kind = 'riddle_solved' and worker.chat = '150001';
+  assert public.can_send_telegram_notice(worker.job::bigint,worker.lease);
+  assert not exists (select 1 from public.claim_telegram_notice_jobs());
+  assert public.set_game_telegram_preference(run_id,false)->'telegramNotice'->>'enabled' = 'false';
+  assert not public.can_send_telegram_notice(worker.job::bigint,worker.lease);
+  assert public.finish_telegram_notice_job(worker.job::bigint,worker.lease,'cancelled');
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000001', true);
+  assert public.set_game_telegram_preference(run_id,true) is null;
+  assert public.operate_game(run_id,'pause',1) = 'ok';
+  assert not exists (select 1 from public.claim_telegram_notice_jobs());
+end;
+$$;
+rollback to savepoint automatic_notice_checks;
+
+savepoint push_notice_checks;
+reset role;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  device uuid := gen_random_uuid();
+  endpoint text := 'https://fcm.googleapis.com/fcm/send/local-push-test';
+  push_key text := 'B' || repeat('A',86);
+  push_auth text := repeat('A',22);
+  claimed jsonb;
+  job jsonb;
+begin
+  assert not has_function_privilege('authenticated', 'public.claim_game_push_jobs(integer)', 'execute');
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000001', true);
+  assert not public.set_game_push_preference(run_id, device, true, endpoint, push_key, push_auth);
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  assert public.set_game_push_preference(run_id, device, true, endpoint, push_key, push_auth);
+  assert public.set_game_push_preference(run_id, device, true, endpoint, push_key, push_auth);
+  assert public.game_push_enabled(run_id, device);
+  assert public.set_game_telegram_preference(run_id, true)->'telegramNotice'->>'enabled' = 'true';
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000003', true);
+  assert not public.game_push_enabled(run_id, device);
+  assert not public.set_game_push_preference(run_id, device, true, endpoint || '-other', push_key, push_auth);
+  assert public.submit_game_room_riddle(run_id, 1, 'зелёный')->>'result' = 'point_opened';
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  assert public.submit_game_room_riddle(run_id, 1, 'зелёный')->>'result' = 'point_opened';
+  assert public.submit_game_room_riddle(run_id, 1, 'зелёный')->>'result' = 'riddle_solved';
+  update madzone.game_push_jobs set due_at = statement_timestamp() where game_id = run_id;
+  claimed := public.claim_game_push_jobs(12);
+  assert jsonb_array_length(claimed) = 1;
+  job := claimed->0;
+  assert job->>'kind' = 'riddle_solved' and job->>'device' = device::text;
+  assert public.can_send_game_push((job->>'audit')::bigint, device, (job->>'lease')::uuid, endpoint);
+  assert public.set_game_push_preference(run_id, device, false);
+  assert not public.can_send_game_push((job->>'audit')::bigint, device, (job->>'lease')::uuid, endpoint);
+  assert public.game_room(run_id)->'telegramNotice'->>'enabled' = 'true';
+  assert public.set_game_push_preference(run_id, device, true, endpoint, push_key, push_auth);
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000001', true);
+  assert public.operate_game(run_id,'pause',1) = 'ok';
+  assert public.operate_game(run_id,'resume',2) = 'ok';
+  update madzone.game_push_jobs set due_at = statement_timestamp() where game_id = run_id;
+  claimed := public.claim_game_push_jobs(12);
+  assert jsonb_array_length(claimed) = 1;
+  job := claimed->0;
+  assert job->>'kind' = 'resume';
+  perform public.finish_game_push_job((job->>'audit')::bigint, device, gen_random_uuid(), 'gone', endpoint);
+  perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  assert public.game_push_enabled(run_id, device);
+  perform public.finish_game_push_job((job->>'audit')::bigint, device, (job->>'lease')::uuid, 'gone', endpoint);
+  assert not public.game_push_enabled(run_id, device);
+end;
+$$;
+rollback to savepoint push_notice_checks;
 
 do $$
 declare
@@ -126,13 +303,14 @@ begin
   assert public.resolve_game_incident(game_id, gen_random_uuid(), 6, 'disqualify', south, null, 'Разбирательство') = 'ok';
   perform set_config('request.jwt.claim.sub', south_player::text, true);
   assert public.game_room(game_id)->>'phase' = 'disqualified';
+  assert public.game_room_history(game_id) is null;
   assert public.submit_game_room_code(game_id, 1, 'IN001')->>'result' = 'disqualified';
   assert public.submit_game_room_riddle(game_id, 1, 'зелёный')->>'result' = 'disqualified';
   perform set_config('request.jwt.claim.sub', operator, true);
   assert public.resolve_game_incident(game_id, gen_random_uuid(), 7, 'reinstate', south, null, 'Спор разрешён') = 'ok';
   assert public.resolve_game_incident(game_id, gen_random_uuid(), 8, 'time', north, null, 'Корректировка', null, null, 600) = 'ok';
   perform set_config('request.jwt.claim.sub', south_player::text, true);
-  assert public.submit_game_room_riddle(game_id, 1, 'зелёный')->>'result' = 'point_opened';
+  assert public.submit_game_room_riddle(game_id, 1, '  ЗЕЛЕНЫЙ  ')->>'result' = 'point_opened';
   assert public.submit_game_room_code(game_id, 1, 'IN001')->'room'->'stage'->>'position' = '5';
   assert public.submit_game_room_code(game_id, 5, 'IN003')->>'result' = 'accepted';
 

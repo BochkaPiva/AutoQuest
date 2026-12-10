@@ -7,7 +7,8 @@ export const auditCategories = ["all", "teams", "codes", "system"] as const;
 export type AuditCategory = typeof auditCategories[number];
 export type GameAuditKind = GameOperation | "code_accepted" | "code_bonus" | "code_incorrect" | "code_duplicate"
   | "code_stage_changed" | "code_paused" | "code_ended" | "stage_opened" | "team_finished" | "roster_locked" | "hint_opened"
-  | "riddle_solved" | "riddle_incorrect" | "code_riddle_required" | "results_confirmed" | "results_reopened" | `incident_${GameIncident}`;
+  | "riddle_solved" | "riddle_incorrect" | "code_riddle_required" | "results_confirmed" | "results_reopened"
+  | "stage_complete" | "stage_skip_code" | "stage_surrender" | "sequenced_hint_opened" | `incident_${GameIncident}`;
 export type GameAuditEntry = {
   id: string;
   at: string;
@@ -26,6 +27,10 @@ export type OperatorTeam = {
   id: string; name: string; players: number; guests: number; completed: number; finished: boolean; finds: number;
   stagePosition: number | null; stageTitle: string | null; stageSeconds: number;
   stageFinds: number; stageRequired: number; errors: number; hints: number; lastActivity: string | null;
+  stageThreshold?: number | null;
+  stageSkips?: number;
+  stagePenaltySeconds?: number;
+  surrenderedStages?: number;
   roster: { id: string; nickname: string | null; guest: boolean }[];
   disqualified?: boolean;
   disqualificationReason?: string | null;

@@ -28,7 +28,9 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
                 {drafts.map(game => <li key={game.id}>
                   <Link href={draftBuilderPath(game.id)}>
                     <span><strong>{game.title.trim() || "Игра без названия"}</strong>
-                      <small>{builderCityTitle(game.city, cities)}</small></span>
+                      <small>{builderCityTitle(game.city, cities)}</small>
+                      {game.reviewNote && <small>{game.reviewNote}</small>}
+                    </span>
                     <span className="builder-state" data-published={game.status === "published"}>{builderStatus[game.status]}</span>
                     <ArrowRight aria-hidden="true" />
                   </Link>

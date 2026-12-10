@@ -1,0 +1,72 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { StageAction, StageCompletionState } from "@/lib/live-game-room";
+
+const labels = {
+  complete: "Сдать локацию",
+  skip_code: "Слить один код",
+  surrender: "Сдаться",
+} as const;
+
+export function StageCompletionControls({ state, remaining, penalty, disabled, submit }: {
+  state: StageCompletionState; remaining: number | null; penalty: number; disabled: boolean;
+  submit: (action: StageAction) => Promise<boolean>;
+}) {
+  const [action, setAction] = useState<StageAction>("complete");
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const counted = Math.min(state.threshold, state.found + state.skipped);
+  const ready = counted >= state.threshold;
+  const availability = { complete: ready, skip_code: !ready && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
+  const minutes = Math.floor((remaining ?? 0) / 60);
+  const seconds = String((remaining ?? 0) % 60).padStart(2, "0");
+
+  function show(next: StageAction) {
+    setAction(next);
+    setFailed(false);
+    dialog.current?.showModal();
+  }
+
+  async function confirm() {
+    if (sending || disabled || (!availability[action] && !failed)) return;
+    setSending(true);
+    const finished = await submit(action);
+    setSending(false);
+    setFailed(!finished);
+    if (finished) dialog.current?.close();
+  }
+
+  return <section className="room-completion" aria-label="Сдача локации">
+    <dl>
+      <div><dt>Для сдачи</dt><dd>{counted} / {state.threshold}</dd></div>
+      {(state.skipRemaining > 0 || state.skipped > 0) && <>
+        <div><dt>Сливов использовано</dt><dd>{state.skipped}</dd></div>
+        <div><dt>Сливов осталось</dt><dd>{state.skipRemaining}</dd></div>
+      </>}
+      {penalty > 0 && <div><dt>Штраф экипажа</dt><dd>+{penalty / 60} мин</dd></div>}
+      {remaining !== null && remaining > 0 && !ready && <div><dt>Можно сдаться через</dt><dd>{minutes}:{seconds}</dd></div>}
+    </dl>
+    {!state.isLead ? <p className="form-note">Сдачу и сливы подтверждает назначенный игрок.</p>
+      : <div className="room-completion-actions">
+        <button type="button" className="button primary" disabled={disabled || !ready} onClick={() => show("complete")}>
+          {labels.complete}
+        </button>
+        {availability.skip_code && <button type="button" className="button secondary" disabled={disabled}
+          onClick={() => show("skip_code")}>{labels.skip_code}</button>}
+        {availability.surrender && <button type="button" className="button secondary" disabled={disabled}
+          onClick={() => show("surrender")}>{labels.surrender}</button>}
+      </div>}
+    <dialog ref={dialog} className="room-map-dialog" aria-label={labels[action]}
+      onCancel={event => { if (sending) event.preventDefault(); }}>
+      <h2>{labels[action]}?</h2>
+      <p>{action === "skip_code" ? `Один зачёт в порог. Штраф за слив +${state.skipPenaltySeconds / 60} мин, останется сливов: ${Math.max(0, state.skipRemaining - 1)}.`
+        : `Экипаж перейдёт дальше. Уже найденные коды ${action === "surrender" ? "и начисленные штрафы " : ""}сохранятся.`}</p>
+      {failed && <p className="form-note error" role="status">Подтверждение не получено. Повтор проверит тот же запрос.</p>}
+      <button type="button" className="button primary" disabled={sending || disabled || (!availability[action] && !failed)}
+        onClick={() => void confirm()}>{sending ? "Подтверждаем…" : "Подтвердить"}</button>
+      <button type="button" className="button secondary" disabled={sending} onClick={() => dialog.current?.close()}>Назад</button>
+    </dialog>
+  </section>;
+}

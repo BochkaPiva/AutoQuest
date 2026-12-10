@@ -15,12 +15,12 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
   const note = action === "revise_game" && typeof stage === "string" && /^[1-9]\d?$/.test(stage)
     ? `Этап ${stage}. ${reason}` : reason;
   if (!isGameId(target) || !isGameId(request) || typeof action !== "string" ||
-    !["approve", "reject", "approve_game", "revise_game", "restrict_player", "restore_player", "archive_game", "archive_draft"].includes(action)) {
+    !["approve", "reject", "approve_game", "revise_game", "reject_game", "restrict_player", "restore_player", "archive_game", "archive_draft"].includes(action)) {
     return { error: "Обнови страницу и повтори действие." };
   }
   if (!["approve", "approve_game"].includes(action) && (reason.length < 3 || note.length > 300))
     return { error: "Укажи причину до 300 символов." };
-  if ((action === "approve_game" || action === "revise_game") && (!Number.isSafeInteger(version) || version < 1))
+  if (["approve_game", "revise_game", "reject_game"].includes(action) && (!Number.isSafeInteger(version) || version < 1))
     return { error: "Открой текущую версию маршрута." };
   const session = await playerSession();
   if (!session) return { error: "Войди снова." };
@@ -30,11 +30,13 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
     : action === "approve_game" || action === "revise_game"
       ? await session.supabase.rpc("review_game_draft", { draft: target, review_version: version, approve: action === "approve_game",
         ...(action === "revise_game" ? { note } : {}) })
-      : await session.supabase.rpc("change_platform_moderation", { request_id: request, target, action, reason });
+      : action === "reject_game" ? await session.supabase.rpc("reject_game_draft", { draft: target, review_version: version, reason })
+        : await session.supabase.rpc("change_platform_moderation", { request_id: request, target, action, reason });
   if (result.error) {
     const messages: Record<string, Feedback> = {
       fresh_mfa_required: { error: "Подтверди второй фактор и повтори действие.", mfa: true },
       platform_forbidden: { error: "Действие доступно Командованию." },
+      city_review_forbidden: { error: "Решение может принять действующий комендант города для маршрута другого автора." },
       decision_already_made: { error: "Заявка уже рассмотрена." },
       name_taken: { error: "Название экипажа занято." },
       player_in_team: { error: "Игрок уже в другом экипаже." },

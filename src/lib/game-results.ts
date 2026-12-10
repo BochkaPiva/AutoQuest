@@ -1,4 +1,7 @@
-export type ResultStanding = { teamId: string; name: string; place: number; elapsedSeconds: number };
+export type ResultStanding = {
+  teamId: string; name: string; place: number; elapsedSeconds: number;
+  skippedCodes?: number; surrenderedStages?: number; stagePenaltySeconds?: number;
+};
 export type ResultContribution = {
   teamId: string; team: string; startedAt: string; timeZone: string;
   members: { id: string; nickname: string | null; codes: number; bonuses: number }[];

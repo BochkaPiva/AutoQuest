@@ -42,6 +42,12 @@ export type Database = {
 "apply_to_team":
 { Args: { "team": string }; Returns: string
                            },
+"can_send_game_push":
+{ Args: { "device": string,"endpoint": string,"job": number,"lease": string }; Returns: boolean
+                           },
+"can_send_telegram_notice":
+{ Args: { "job": number,"lease": string }; Returns: boolean
+                           },
 "change_city_access":
 { Args: { "action": string,"city"?: string,"game"?: string,"invite"?: string,"nickname"?: string }; Returns: string
                            },
@@ -51,8 +57,14 @@ export type Database = {
 "city_admin_workspace":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"city_game_review":
+{ Args: { "city": string,"item"?: string,"page_offset"?: number,"reviewed"?: boolean }; Returns: Json
+                           },
 "city_role_history":
 { Args: { "city": string }; Returns: Json
+                           },
+"claim_game_push_jobs":
+{ Args: { "batch_size": number }; Returns: Json
                            },
 "claim_telegram_notice_jobs":
 { Args: { "batch_size"?: number }; Returns: {
@@ -83,6 +95,9 @@ export type Database = {
 "create_team":
 { Args: { "team_name": string }; Returns: undefined
                            },
+"detach_game_push_device":
+{ Args: { "device": string }; Returns: undefined
+                           },
 "dispatch_game_notice":
 { Args: { "game": string,"kind": string,"message": string,"request_id": string,"stage"?: number,"team"?: string,"telegram"?: boolean,"version": number }; Returns: string
                            },
@@ -94,6 +109,9 @@ export type Database = {
                            },
 "entry_documents":
 { Args: { "p_kind"?: string }; Returns: Json
+                           },
+"finish_game_push_job":
+{ Args: { "device": string,"endpoint": string,"job": number,"lease": string,"outcome": string }; Returns: undefined
                            },
 "finish_telegram_city_welcome":
 { Args: { "p_city": string,"p_player": string }; Returns: undefined
@@ -152,6 +170,9 @@ export type Database = {
 "game_operation_workspace":
 { Args: { "game": string }; Returns: Json
                            },
+"game_push_enabled":
+{ Args: { "device": string,"game": string }; Returns: boolean
+                           },
 "game_result_contribution":
 { Args: { "game": string }; Returns: Json
                            },
@@ -164,8 +185,20 @@ export type Database = {
 "game_room":
 { Args: { "game": string }; Returns: Json
                            },
+"game_room_history":
+{ Args: { "game": string }; Returns: Json
+                           },
+"game_room_history_media":
+{ Args: { "game": string,"medium": string,"purpose": string,"stage": number }; Returns: Json
+                           },
 "game_roster_workspace":
 { Args: { "game": string }; Returns: Json
+                           },
+"game_sequenced_hint_media":
+{ Args: { "game": string,"hint": string,"medium": string,"stage": number }; Returns: Json
+                           },
+"game_stage_respond":
+{ Args: { "action": string,"game": string,"request_id": string,"stage": number }; Returns: Json
                            },
 "game_telegram_delivery":
 { Args: { "game": string }; Returns: Json
@@ -187,6 +220,9 @@ export type Database = {
                            },
 "open_game_room_hint":
 { Args: { "game": string,"stage": number }; Returns: boolean
+                           },
+"open_sequenced_stage_hint":
+{ Args: { "game": string,"hint": string,"stage": number }; Returns: boolean
                            },
 "operate_game":
 { Args: { "action": string,"game": string,"message"?: string,"version": number }; Returns: string
@@ -217,6 +253,9 @@ export type Database = {
                            },
 "player_telegram":
 { Args: { "p_action"?: string,"p_hash"?: string }; Returns: Json
+                           },
+"reject_game_draft":
+{ Args: { "draft": string,"reason": string,"review_version": number }; Returns: string
                            },
 "remember_telegram_identity":
 { Args: { "p_chat": number,"p_player": string,"p_subject": string }; Returns: boolean
@@ -251,6 +290,12 @@ export type Database = {
 "send_game_notice":
 { Args: { "game": string,"kind": string,"message": string,"stage"?: number,"team"?: string,"version": number }; Returns: string
                            },
+"set_game_push_preference":
+{ Args: { "device": string,"enabled": boolean,"game": string,"subscription_auth"?: string,"subscription_key"?: string,"subscription_url"?: string }; Returns: boolean
+                           },
+"set_game_telegram_preference":
+{ Args: { "enabled": boolean,"game": string }; Returns: Json
+                           },
 "submit_game_room_code":
 { Args: { "code": string,"game": string,"stage": number }; Returns: Json
                            },
@@ -259,6 +304,9 @@ export type Database = {
                            },
 "submit_game_roster":
 { Args: { "game": string,"guests": (string)[],"members": (string)[] }; Returns: undefined
+                           },
+"submit_game_roster_with_lead":
+{ Args: { "game": string,"guests": (string)[],"lead": string,"members": (string)[] }; Returns: undefined
                            },
 "submit_team_creation":
 { Args: { "motto"?: string,"name": string,"picture"?: string,"request_id": string }; Returns: string

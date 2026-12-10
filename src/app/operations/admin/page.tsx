@@ -5,6 +5,8 @@ import type { CityAdministration } from "@/lib/city-administration";
 import { OperationsNavigation } from "@/components/operations-navigation";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { AddCity, CityAccess, CityInvites, CityList, type CityEvent } from "./city-access";
+import { CityGameReview } from "./city-game-review";
+import { controlUrl } from "./control-shell";
 import { PlatformControl, type AdminQuery } from "./platform-control";
 import "./city-admin.css";
 
@@ -13,12 +15,16 @@ export const dynamic = "force-dynamic";
 const destination = "/operations/admin";
 
 export default async function AdministrationPage({ searchParams }: { searchParams: Promise<AdminQuery> }) {
-  const [query, player] = await Promise.all([searchParams, requirePlayer(destination)]);
+  const query = await searchParams;
+  const player = await requirePlayer(query.section === "game_review" ? controlUrl("game_review", query) : destination);
   const { city, view } = query;
   const { supabase } = player;
   const { data, error } = await supabase.rpc("city_admin_workspace");
   const workspace = data as CityAdministration | null;
   if (workspace?.owner && !error) return <PlatformControl workspace={workspace} owner={player} query={query} />;
+  if (query.section === "game_review" && city && workspace?.cities.some(item => item.slug === city)) {
+    return <CityGameReview city={city} supabase={supabase} query={query} />;
+  }
   const selected = workspace?.cities.find(item => item.slug === city) ?? workspace?.cities[0];
   const detail = Boolean(city && selected?.slug === city) || workspace?.cities.length === 1 && !workspace.owner;
   const inviting = Boolean(workspace?.invites.length) && !selected;

@@ -20,6 +20,7 @@ const errors: Record<string, string> = {
   too_few_members: "Для зачётной игры минимум половина состава должна быть из своей команды.",
   membership_changed: "Состав команды изменился. Откройте заявку снова.",
   player_already_registered: "Кто-то из участников уже заявлен за другой экипаж.",
+  invalid_stage_lead: "Выберите ответственного из подтверждённого состава.",
 };
 
 function message(error: { code: string; message: string }) {
@@ -32,6 +33,7 @@ export async function saveRoster(game: string, _state: RosterFeedback, form: For
   const members = form.getAll("members");
   const guests = form.getAll("guests").map((name) => isGameId(name) ? name.toLowerCase() : normalizeHandle(name));
   const intent = form.get("intent");
+  const stageLead = form.get("stageLead");
   if (intent !== "save" && intent !== "lock") return { error: "Выберите действие." };
   if (members.length + guests.length > 20 || !members.every(isGameId)
     || !guests.every((guest) => guest !== null)) return { error: "Проверьте состав и @ники гостей." };
@@ -39,7 +41,10 @@ export async function saveRoster(game: string, _state: RosterFeedback, form: For
   const supabase = await serverSupabase();
   const session = await supabase?.auth.getClaims();
   if (!supabase || !session?.data?.claims.sub) return { error: "Войдите снова, чтобы продолжить." };
-  const { error } = await supabase.rpc(intent === "lock" ? "submit_game_roster" : "edit_game_roster", { game, members, guests });
+  if (stageLead && !isGameId(stageLead)) return { error: errors.invalid_stage_lead };
+  const { error } = intent === "lock" && isGameId(stageLead)
+    ? await supabase.rpc("submit_game_roster_with_lead", { game, members, guests, lead: stageLead })
+    : await supabase.rpc(intent === "lock" ? "submit_game_roster" : "edit_game_roster", { game, members, guests });
   if (error) return { error: message(error) };
   refresh();
 

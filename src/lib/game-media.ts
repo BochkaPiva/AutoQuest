@@ -1,5 +1,5 @@
 export const gameMediaBucket = "game-stage-media";
-export const gameMediaSlots = ["task", "riddle", "hint"] as const;
+export const gameMediaSlots = ["task", "riddle", "hint", "intro"] as const;
 export type GameMediaSlot = (typeof gameMediaSlots)[number];
 export const gameMediaEmptyText = "［Вложение］";
 
@@ -27,7 +27,7 @@ const extensions: Record<string, GameMediaMime> = {
 export const gameMediaAccept = Object.keys(extensions).map(ext => `.${ext}`).join(",");
 
 export function isGameMediaSlot(value: unknown): value is GameMediaSlot {
-  return value === "task" || value === "riddle" || value === "hint";
+  return value === "task" || value === "riddle" || value === "hint" || value === "intro";
 }
 
 export function isGameMediaMime(value: unknown): value is GameMediaMime {

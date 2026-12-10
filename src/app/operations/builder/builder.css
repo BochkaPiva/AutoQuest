@@ -69,7 +69,7 @@
 .builder-section-row, .builder-actions, .builder-recovery { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
 .builder-section-row { justify-content: space-between; }
 .builder-codes { margin-block: 12px; display: grid; gap: 8px; }
-.builder-code { display: grid; grid-template-columns: minmax(76px, 1fr) minmax(55px, .45fr) auto auto 44px; gap: 6px; align-items: center; }
+.builder-code { display: grid; grid-template-columns: minmax(76px, 1fr) minmax(55px, .55fr) auto 44px; gap: 6px; align-items: center; }
 .builder-code input:not([type="checkbox"]) { font-variant-numeric: tabular-nums; font-weight: 680; letter-spacing: .09em; }
 .builder-preview > :is(p,label,section) { margin-top: 12px; }
 .builder-preview-stage { display: grid; gap: 12px; overflow-wrap: anywhere; }
@@ -94,7 +94,7 @@
   .builder-index-grid .builder-create { grid-row: 1; }
 }
 @media (max-width: 410px) {
-  .builder-code { grid-template-columns: minmax(70px, 1fr) minmax(51px, .45fr) auto auto 36px; gap: 4px; }
+  .builder-code { grid-template-columns: minmax(70px, 1fr) minmax(51px, .55fr) auto 36px; gap: 4px; }
   .builder-code .builder-icon { min-width: 36px; }
   .builder-code .builder-check { font-size: .75rem; }
   .builder-code input[type="checkbox"] { width: 16px; height: 16px; }
@@ -213,7 +213,18 @@ body:has(.builder-app) > .bottom-nav, .app-content:has(.builder-app) > .site-hea
 .builder-app .builder-field { color: var(--subtle); font-size: 13px; font-weight: 460; gap: 6px; }
 .builder-app :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; font-weight: 450; font-size: 14px; }
 .builder-app textarea { height: 100px; }
-.builder-app textarea.builder-answers { height: 52px; }
+.builder-riddle-answers { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.builder-riddle-answers legend { padding: 0; font-weight: 650; }
+.builder-riddle-answers p { margin: 0; }
+.builder-answer-row { display: flex; align-items: center; gap: .5rem; }
+.builder-answer-row input { flex: 1; min-width: 0; }
+.builder-riddle-answers > button { justify-self: start; }
+.builder-preview-intro { white-space: pre-wrap; overflow-wrap: anywhere; }
+.builder-preview-maps { display: flex; flex-wrap: wrap; gap: .5rem; }
+.builder-app .builder-completion { margin-bottom:18px; padding:14px; border:1px solid var(--line); border-radius:var(--radius-control); }
+.builder-completion :is(h3,p) { margin:0; }
+.builder-hint-fields { padding:14px; border:1px solid var(--line); border-radius:var(--radius-control); }
+.builder-hint-fields h3 { margin:0; }
 .builder-app [aria-invalid="true"] { border-color: var(--negative) !important; }
 .builder-app .builder-grid-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .builder-app .builder-grid-two :is(input[type="number"],select) { font-variant-numeric: tabular-nums; }
@@ -410,7 +421,7 @@ button.builder-file-open { cursor: pointer; }
   .builder-app { --builder-gutter: 16px; }
   .builder-app .builder-tabs { gap: 14px; }
   .builder-app .builder-stage-tabs { gap: 14px; }
-  .builder-app .builder-code { grid-template-columns: minmax(70px, 1fr) minmax(51px, .45fr) auto auto 44px; }
+  .builder-app .builder-code { grid-template-columns: minmax(70px, 1fr) minmax(51px, .55fr) auto 44px; }
   .builder-app .builder-code .builder-icon { min-width: 44px; }
 }
 .builder-bulk-codes { margin-block:12px; border-block:1px solid var(--line); padding-bottom:12px; }

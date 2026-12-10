@@ -1,6 +1,11 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { randomUUID } from "node:crypto";
+import { authCookieOptions } from "@/lib/config";
+import { gameNoticeDeliveryReady, queueGameNoticeDelivery } from "@/lib/game-notice-delivery";
+import { gamePushDeviceCookie, gamePushPublicKey, gamePushSubscription } from "@/lib/game-web-push";
 import { normalizeGameCode } from "@/lib/game-code";
 import { isGameId } from "@/lib/game-registration";
+import { validRiddleAnswer } from "@/lib/game-riddle";
 import { type RoomSubmissionReply } from "@/lib/live-game-room";
 import { serverSupabase } from "@/lib/supabase/server";
 
@@ -20,10 +25,11 @@ async function roomSession(context: RoomContext) {
   return { game, supabase, player: data.claims.sub };
 }
 
-export async function GET(_request: Request, context: RoomContext) {
+export async function GET(request: Request, context: RoomContext) {
   const session = await roomSession(context);
   if (session.failure) return session.failure;
-  const { data, error } = await session.supabase.rpc("game_room", { game: session.game });
+  const { data, error } = await session.supabase.rpc(new URL(request.url).searchParams.has("history")
+    ? "game_room_history" : "game_room", { game: session.game });
   if (error) return error.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
   return data ? reply(data) : reply({ error: "forbidden" }, 403);
 }
@@ -44,17 +50,58 @@ export async function POST(request: NextRequest, context: RoomContext) {
   if (body?.expectedPlayer !== undefined && body.expectedPlayer !== session.player) {
     return reply({ error: "sign_in" }, 401);
   }
+  if (body?.action === "push_device") {
+    if (!gamePushPublicKey()) return reply({ error: "unavailable" }, 503);
+    const response = new NextResponse(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
+    const device = request.cookies.get(gamePushDeviceCookie)?.value;
+    if (!device || !isGameId(device)) response.cookies.set(gamePushDeviceCookie, randomUUID(), { ...authCookieOptions, maxAge: 31536000 });
+    return response;
+  }
+  if (body?.action === "push_preference") {
+    if (typeof body.enabled !== "boolean") return reply({ error: "format" }, 422);
+    const subscription = body.enabled ? gamePushSubscription(body.subscription) : null;
+    if (body.enabled && !gamePushPublicKey()) return reply({ error: "unavailable" }, 503);
+    if (body.enabled && !subscription) return reply({ error: "format" }, 422);
+    const device = request.cookies.get(gamePushDeviceCookie)?.value;
+    if (!device || !isGameId(device)) return reply({ error: "push_device" }, 409);
+    const { data, error } = await session.supabase.rpc("set_game_push_preference", {
+      game: session.game, device, enabled: body.enabled,
+      subscription_url: subscription?.endpoint, subscription_key: subscription?.keys.p256dh,
+      subscription_auth: subscription?.keys.auth,
+    });
+    if (error || !data) return error && error.code !== "42501" ? reply({ error: "unavailable" }, 503) : reply({ error: "forbidden" }, 403);
+    return reply({ enabled: body.enabled });
+  }
+  if (body?.action === "telegram_preference") {
+    if (typeof body.enabled !== "boolean") return reply({ error: "format" }, 422);
+    if (body.enabled && !gameNoticeDeliveryReady()) return reply({ error: "unavailable" }, 503);
+    const { data, error } = await session.supabase.rpc("set_game_telegram_preference", { game: session.game, enabled: body.enabled });
+    if (error || !data) return error && error.code !== "42501" ? reply({ error: "unavailable" }, 503) : reply({ error: "forbidden" }, 403);
+    return reply(data);
+  }
   const stage = body?.stage;
   if (!Number.isInteger(stage) || stage < 1 || stage > 99) return reply({ result: "format", room: null });
   if (body?.action === "hint") {
-    const { data, error } = await session.supabase.rpc("open_game_room_hint", { game: session.game, stage });
+    const hint = body.hint;
+    if (hint !== undefined && !isGameId(hint)) return reply({ opened: false }, 422);
+    const { data, error } = hint
+      ? await session.supabase.rpc("open_sequenced_stage_hint", { game: session.game, stage, hint })
+      : await session.supabase.rpc("open_game_room_hint", { game: session.game, stage });
     if (error) return reply({ error: "unavailable" }, 503);
     return data ? reply({ opened: true }) : reply({ opened: false }, 409);
   }
+  if (body?.action === "complete" || body?.action === "skip_code" || body?.action === "surrender") {
+    if (!isGameId(body.requestId)) return reply({ result: "format", room: null });
+    const { data, error } = await session.supabase.rpc("game_stage_respond",
+      { game: session.game, stage, action: body.action, request_id: body.requestId });
+    if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
+    if ((data as { result?: string }).result === "ok" && body.action !== "skip_code") queueGameNoticeDelivery();
+    return reply(data);
+  }
   let submission;
   if (body?.action === "riddle") {
-    const answer = typeof body.answer === "string" ? body.answer.trim() : "";
-    if (!answer || answer.length > 120) return reply({ result: "format", room: null });
+    const answer = typeof body.answer === "string" ? body.answer : "";
+    if (!validRiddleAnswer(answer)) return reply({ result: "format", room: null });
     submission = await session.supabase.rpc("submit_game_room_riddle", { game: session.game, stage, answer });
   } else {
     const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
@@ -64,5 +111,7 @@ export async function POST(request: NextRequest, context: RoomContext) {
   const { data, error } = submission;
   if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
   const result = data as RoomSubmissionReply;
+  if (result.result === "point_opened" || (result.result === "accepted" &&
+    (result.room?.phase === "finished" || result.room?.stage?.position !== stage))) queueGameNoticeDelivery();
   return result.result === "forbidden" ? reply({ error: "forbidden" }, 403) : reply(result);
 }

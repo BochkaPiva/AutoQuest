@@ -1,4 +1,18 @@
-export type StagePoint = { label: string; lat: number; lng: number };
+import type { GameMedia } from "./game-media";
+
+export type StagePoint = {
+  label: string; lat: number; lng: number;
+  maps?: { gis: string | null; yandex: string | null };
+};
+export type StageAction = "complete" | "skip_code" | "surrender";
+export type StageCompletionState = {
+  threshold: number; found: number; skipped: number; skipRemaining: number; skipPenaltySeconds: number;
+  surrenderRemaining: number | null; isLead: boolean;
+};
+export type LiveStageHint = { id: string; position: number; remaining: number; text: string | null; media: GameMedia | null };
+export type StageActionResult = "ok" | "format" | "request_conflict" | "forbidden" | "unavailable" | "stage_changed"
+  | "waiting" | "ended" | "paused" | "disqualified" | "lead_required" | "threshold_required" | "threshold_met"
+  | "timer_required" | "skip_limit";
 
 export type LiveStage = {
   position: number;
@@ -12,7 +26,12 @@ export type LiveStage = {
   hintAt: string | null;
   hintRemaining: number | null;
   hint: string | null;
+  hints?: LiveStageHint[];
   riddle?: string | null;
+  intro?: string;
+  hasIntroMedia?: boolean;
+  completion?: StageCompletionState;
+  codeClasses?: { class: string; found: number; total: number }[];
   point?: StagePoint | null;
 };
 
@@ -23,6 +42,9 @@ export type LiveRoom = {
   runPhase?: "waiting" | "active" | "paused" | "stopped" | "expired";
   disqualificationReason?: string;
   timeAdjustment?: number;
+  stagePenaltySeconds?: number;
+  bonusEntryStage?: number;
+  telegramNotice?: { enabled: boolean; available: boolean } | null;
   incident?: { kind: "incident_unlock" | "incident_skip" | "incident_reinstate"; stage: number | null; reason: string } | null;
   revision: number;
   serverNow: number;
@@ -43,3 +65,4 @@ export type CodeVerdict = "accepted" | "bonus" | "duplicate" | "stage_changed" |
   | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused" | "riddle_required" | "disqualified";
 
 export type RoomSubmissionReply = { result: CodeVerdict | "point_opened" | "riddle_solved"; room: LiveRoom | null };
+export type StageActionReply = { result: StageActionResult; room: LiveRoom | null };
