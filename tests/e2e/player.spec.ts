@@ -57,6 +57,7 @@ test("игрок входит по коду, создаёт профиль и о
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
   await page.goto("/games");
+  await expect(page.getByRole("link", { name: "Конструктор игр" })).toHaveCount(0);
   const city = page.getByRole("combobox", { name: "Город" });
   await city.tap();
   await page.getByRole("option", { name: "Новосибирск" }).tap();

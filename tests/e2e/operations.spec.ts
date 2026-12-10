@@ -14,7 +14,18 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 test("конструктор сохраняет очередь правок и разрешает конфликт без перезагрузки", async ({ page, context }) => {
-  await page.goto("/operations/builder");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/games");
+  const builder = page.getByRole("link", { name: "Конструктор игр" });
+  await expect(builder).toBeVisible();
+  const mobileLink = (await builder.boundingBox())!;
+  expect(mobileLink.x + mobileLink.width).toBeLessThanOrEqual(320);
+  expect(mobileLink.height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(builder).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 851 });
+  await builder.click();
+  await expect(page.getByRole("heading", { name: "Конструктор игр" })).toBeVisible();
   await page.getByRole("button", { name: "Создать черновик" }).click();
   await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
   const draftUrl = page.url();

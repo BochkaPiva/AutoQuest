@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Route } from "lucide-react";
 import { SelectField } from "@/components/select-field";
 import { secondFactorUrl } from "@/lib/auth-destination";
 import type { CityAdministration } from "@/lib/city-administration";
@@ -148,7 +149,10 @@ export async function PlatformControl({ workspace, owner, query }: {
     : section === "games" ? "Каталог запусков по всем городам" : "История административных решений";
 
   return <ControlShell {...shell} detail={wanted ? { title: viewTitle, back: detailBack } : undefined}>
-    <div className="control-catalog-heading"><PageHeading title={controlPages[section].title} subtitle={data ? subtitle : undefined} /></div>
+    <div className="control-catalog-heading"><PageHeading title={controlPages[section].title} subtitle={data ? subtitle : undefined}
+      action={section === "games" && <Link href="/operations/builder" className="control-button is-primary">
+        <Route aria-hidden="true" />Конструктор игр
+      </Link>} /></div>
     {result.error || !data ? <Failure retry={back} authentication={result.error?.code === "42501"} /> : <>
       <div className="control-catalog-filters" data-journal={section === "history"}>{tabs && <nav className="control-tabs" aria-label="Статус рассмотрения">
         <Link href={controlUrl(section, { ...fields, tab: undefined })} aria-current={!tab ? "page" : undefined}>

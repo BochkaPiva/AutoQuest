@@ -121,7 +121,7 @@ export function CityAccess({ city, owner, view, history, request }: {
       {city.pending && <p className="city-awaiting">@{city.pending} · Ожидает ответа</p>}
     </section>
     <nav className="city-shortcuts" aria-label="Действия города">
-      <Link href="/operations/builder"><LayoutGrid size={18} />Игры города<ChevronRight size={17} /></Link>
+      <Link href="/operations/builder"><LayoutGrid size={18} aria-hidden="true" />Конструктор игр<ChevronRight size={17} aria-hidden="true" /></Link>
       <Link href={`?section=game_review&city=${city.slug}`}><ClipboardCheck size={18} />Модерация игр<ChevronRight size={17} /></Link>
       <Link href={`?city=${city.slug}&view=history`}><ShieldCheck size={18} />Журнал назначений<ChevronRight size={17} /></Link>
       <Link href={`?city=${city.slug}&view=assign`}><Plus size={18} />Назначить игрока<ChevronRight size={17} /></Link>

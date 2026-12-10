@@ -137,6 +137,12 @@
 .games-toolbar .skeleton-row { width: min(100%, 340px); }
 .games-toolbar .skeleton-row .skeleton-bone { flex: 1; height: 32px; }
 .games-frame > .section-heading { margin-bottom: var(--space-4); }
+.games-heading:has(.games-builder-link) { display: grid; grid-template-columns: 1fr auto auto; }
+.games-heading .games-builder-link { min-height: 44px; white-space: nowrap; }
+@media (max-width: 480px) {
+  .games-heading:has(.games-builder-link) { grid-template-columns: 1fr auto; row-gap: var(--space-2); }
+  .games-heading .games-builder-link { grid-column: 1 / -1; justify-self: start; }
+}
 .games-toolbar {
   display: flex;
   justify-content: space-between;
