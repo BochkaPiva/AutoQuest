@@ -19,10 +19,11 @@ type Props = {
   onValueChange?: (value: string) => void;
   disabled?: boolean;
   required?: boolean;
+  fitTrigger?: boolean;
 };
 
 export function SelectField({
-  id, name, label, ariaLabel, labelledBy, className, icon, options, value, defaultValue, onValueChange, disabled, required,
+  id, name, label, ariaLabel, labelledBy, className, icon, options, value, defaultValue, onValueChange, disabled, required, fitTrigger,
 }: Props) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -78,6 +79,7 @@ export function SelectField({
       </Select.Trigger>
       <Select.Portal container={dialog}>
         <Select.Content position="popper" sideOffset={6} collisionPadding={10} className={styles.menu}
+          data-fit-trigger={fitTrigger || undefined}
           aria-label={label ?? ariaLabel ?? selected?.label} aria-labelledby={labelledBy}>
           <Select.ScrollUpButton className={styles.scroll}><ChevronUp aria-hidden="true" /></Select.ScrollUpButton>
           <Select.Viewport className={styles.options}>

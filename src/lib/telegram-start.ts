@@ -4,6 +4,7 @@ import { adminSupabase } from "@/lib/supabase/admin";
 import { jsonObject } from "@/lib/supabase/json";
 import { tryTelegramCityWelcome } from "@/lib/telegram-city";
 import { deliverShum, deliverShumPicture, telegramBotEvent } from "@/lib/telegram-server";
+import { miniBotToken } from "@/lib/telegram-mini-server";
 
 export async function respondToTelegramStart(chat: string, update: number, date: string): Promise<number> {
   const admin = adminSupabase();
@@ -43,6 +44,11 @@ function sendStartReply(chat: string, context: Record<string, unknown>) {
   }
   if (context.state === "player" && typeof context.nickname === "string") {
     const game = context.game;
+    if (miniBotToken()) {
+      return deliverShum(chat, typeof game === "string" ? `На связи, @${context.nickname}. Твоя игра уже идёт.`
+        : `На связи, @${context.nickname}. Загляни в афишу.`,
+        { title: "Игры MADZONE", path: "/mini-app", webApp: true });
+    }
     if (typeof game === "string") {
       return deliverShum(chat, `На связи, @${context.nickname}. Твоя игра уже началась.`,
         { title: "Вернуться в игру", path: `/games/${game}/room` });

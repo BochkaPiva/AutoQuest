@@ -212,4 +212,5 @@ body:has(.notification-panel[open]:modal), body:has(.notification-panel[open]:mo
     transform: none; transition: none; animation: none;
   }
   .workspace-tab-slider { transition: none; }
+  .profile-copy .profile-icon[data-status="copied"] svg { animation: none; }
 }

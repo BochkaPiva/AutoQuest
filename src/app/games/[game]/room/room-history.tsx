@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { gameMediaEmptyText, type GameMedia } from "@/lib/game-media";
 import type { StagePoint } from "@/lib/live-game-room";
+import { useRoomUrl } from "./room-surface";
 
 type HistoryMediaSlot = "intro" | "riddle" | "task";
 type HistoryStage = {
@@ -14,8 +15,9 @@ type GameHistory = { intro: string | null; stages: HistoryStage[] };
 
 function Attachment({ game, stage, slot, label }: { game: string; stage: HistoryStage; slot: HistoryMediaSlot; label: string }) {
   const asset = stage.media[slot];
+  const url = useRoomUrl(`/api/games/${game}/media?stage=${stage.position}&slot=${slot}&file=${asset?.id ?? ""}&history=1`);
   return asset && <GameMediaPlayer key={asset.id} asset={asset} label={label}
-    url={`/api/games/${game}/media?stage=${stage.position}&slot=${slot}&file=${asset.id}&history=1`} />;
+    url={url} />;
 }
 
 function HistoryStageRow({ game, entry }: { game: string; entry: HistoryStage }) {
@@ -43,11 +45,12 @@ export function RoomHistory({ game, stage, phase, locked }: { game: string; stag
   const [attempt, setAttempt] = useState(0);
   const [history, setHistory] = useState<GameHistory | null>(null);
   const [failed, setFailed] = useState(false);
+  const endpoint = useRoomUrl(`/api/games/${game}/room?history=1`);
 
   useEffect(() => {
     if (!open) return;
     const request = new AbortController();
-    fetch(`/api/games/${game}/room?history=1`, { cache: "no-store",
+    fetch(endpoint, { cache: "no-store",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(6500)]) }).then(async response => {
       if (!response.ok) {
         if (!request.signal.aborted && (response.status === 401 || response.status === 403)) setHistory(null);
@@ -60,7 +63,7 @@ export function RoomHistory({ game, stage, phase, locked }: { game: string; stag
       }
     }).catch(() => { if (!request.signal.aborted) setFailed(true); });
     return () => request.abort();
-  }, [open, game, stage, phase, locked, attempt]);
+  }, [open, endpoint, stage, phase, locked, attempt]);
 
   const opening = history?.stages.find(entry => entry.media.intro);
   return <details className="room-notification-settings room-played-history" onToggle={event => setOpen(event.currentTarget.open)}>

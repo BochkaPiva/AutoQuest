@@ -1,0 +1,70 @@
+import { expect, test } from "@playwright/test";
+import { createServerClient } from "@supabase/ssr";
+
+test("рейтинг сохраняет сезон и город, выделяет экипаж и помещается на телефоне", async ({ page, context, baseURL }) => {
+  const cookies: { name: string; value: string }[] = [];
+  const auth = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    cookies: { getAll: () => cookies, setAll: (next) => { cookies.splice(0, cookies.length, ...next); } },
+  });
+  const login = await auth.auth.signInWithPassword({ email: "rating@example.test", password: "local-rating-only" });
+  if (login.error) throw login.error;
+  await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/rating");
+  const season = page.getByLabel(/^Выбрать сезон/);
+  const seasonOptions = page.getByRole("list", { name: "Сезоны" });
+  await season.press("Enter");
+  await expect(seasonOptions).toBeVisible();
+  await season.press("Escape");
+  await expect(seasonOptions).toBeHidden();
+  await expect(season).toBeFocused();
+  await season.click();
+  await seasonOptions.getByRole("link", { name: "Зима 2025/26" }).click();
+  await expect(page).toHaveURL(/\/rating\?season=2025-12-01/);
+
+  const table = page.getByRole("table", { name: "Командный зачёт" });
+  const own = table.getByRole("row", { name: /Северный патруль/ });
+  await expect(own).toContainText("Твой экипаж");
+  const tied = table.getByRole("row", { name: /Дежурный экипаж/ });
+  await expect(own.getByRole("cell").first()).toHaveText("1");
+  await expect(tied.getByRole("cell").first()).toHaveText("1");
+  const pinned = page.getByRole("region", { name: "Позиция твоего экипажа" });
+  await expect(pinned).toContainText("1 из 2");
+  await pinned.getByRole("button", { name: "Перейти к своей позиции" }).click();
+  await expect(own).toBeFocused();
+
+  const city = page.getByRole("button", { name: /^Город рейтинга/ });
+  await city.click();
+  const cities = page.getByRole("dialog", { name: "Город рейтинга" });
+  await expect(cities).toBeVisible();
+  const search = cities.getByRole("searchbox", { name: "Найти город" });
+  await search.fill("нет такого города");
+  await expect(cities.getByRole("status")).toHaveText("Город не найден");
+  await search.fill("новос");
+  await cities.getByRole("link", { name: "Новосибирск" }).click();
+  await expect(page).toHaveURL(/city=novosibirsk&season=2025-12-01/);
+  await expect(cities).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Пока нет результатов" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/rating\?season=2025-12-01$/);
+  await expect(own).toBeVisible();
+
+  const rules = page.getByRole("button", { name: "Правила зачёта" });
+  const rulesDialog = page.getByRole("dialog", { name: "Правила зачёта" });
+  for (const [width, theme] of [[320, "dark"], [390, "light"], [1440, "dark"]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await rules.click();
+    await expect(rulesDialog).toBeVisible();
+    await expect(rulesDialog).toHaveCSS("transition-property", "none");
+    const box = (await rulesDialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await rulesDialog.getByRole("button", { name: "Закрыть" }).click();
+    await expect(rules).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.getByRole("navigation", { name: "Навигация" }).getByRole("link", { name: "Игры" }).click();
+  await expect(page).toHaveURL(/\/games/);
+});

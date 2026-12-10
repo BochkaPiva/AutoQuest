@@ -17,6 +17,12 @@ export default function nextConfig(phase: string): NextConfig {
   return {
     poweredByHeader: false,
     assetPrefix: phase === PHASE_DEVELOPMENT_SERVER ? undefined : staticAssetOrigin(process.env.AUTOQUEST_ASSET_ORIGIN),
+    async headers() {
+      return [{
+        source: "/mini-app/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org" }],
+      }];
+    },
     async redirects() {
       if (!isMadzoneProduction()) return [];
       return [{

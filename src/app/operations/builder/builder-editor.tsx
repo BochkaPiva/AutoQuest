@@ -1,29 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { SelectField } from "@/components/select-field";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import Image from "next/image";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Eye, File, GripVertical,
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, ChevronRight, Clock3, Copy, Eye, File, GripVertical,
   LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Trash2, UserRound } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { builderHasQuota, builderStatus, cleanBuilderCode, codeClasses, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
   type BuilderCity, type BuilderCode, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import { checkBuilderDraft, publishBuilderDraft } from "./actions";
-import { AnnouncementFields, BuilderFeedback, CodeChecklist, StageFields, type StageTab } from "./builder-fields";
-import { GameCard } from "@/components/game-card";
+import { AnnouncementFields, BuilderFeedback, CodeChecklist, StageFields } from "./builder-fields";
+import { announcementSteps, FlowHeading, FlowPrompt, FlowSteps, stageSteps, type AnnouncementStep, type StageTab } from "./builder-flow";
 import { GamePreparation } from "@/components/game-preparation";
 import type { GameMediaSlot } from "@/lib/game-media";
-import { DraftPreview } from "./draft-preview";
+import { DraftRun } from "./draft-preview";
 import { useBuilderSave } from "./use-builder-save";
 
 type Panel = "announcement" | "route" | "stage" | "preview";
 type Dialog = "template" | "issues" | "publication" | "remove";
-const tabs: { value: StageTab; label: string }[] = [
-  { value: "task", label: "Задание" }, { value: "point", label: "Точка и загадка" },
-  { value: "codes", label: "Коды" }, { value: "hint", label: "Подсказка" },
-];
+const scheduleFields = ["startsAt", "registrationClosesAt", "meetingPoint", "durationMinutes"];
+
+function focusBuilderScreen(heading: string, top: number, field?: string) {
+  function visible(id: string) {
+    return [...document.querySelectorAll<HTMLElement>(`#${CSS.escape(id)}`)]
+      .find(element => element.getClientRects().length > 0);
+  }
+  const control = field && visible(field);
+  if (control) {
+    control.focus({ preventScroll: true });
+    control.scrollIntoView({ block: "nearest", behavior: "instant" });
+    return;
+  }
+  window.scrollTo({ top, behavior: "instant" });
+  visible(heading)?.focus({ preventScroll: true });
+}
 
 function stageType(stage: BuilderStage) {
   return stage.riddle || stage.media?.riddle || stage.answers.length ? "Локация с загадкой" : "Короткая остановка";
@@ -34,8 +45,8 @@ function stageCount(count: number) {
     count % 10 === 1 ? "этап" : count % 10 >= 2 && count % 10 <= 4 ? "этапа" : "этапов"}`;
 }
 
-export function BuilderEditor({ scenario, city, player, playerName, canManageCities }: {
-  scenario: BuilderDraft; city: BuilderCity; player: string; playerName: string; canManageCities: boolean;
+export function BuilderEditor({ scenario, city, player, playerName, canManageCities, festive }: {
+  scenario: BuilderDraft; city: BuilderCity; player: string; playerName: string; canManageCities: boolean; festive: boolean;
 }) {
   const initial = { ...emptyBuilderPayload, ...(scenario.payload ?? {}) };
   const [resolved, setResolved] = useState<Pick<BuilderDraft, "status" | "gameId" | "reviewNote">>();
@@ -44,6 +55,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [panel, setPanel] = useState<Panel>(initial.stages.length ? "route" : "announcement");
   const [selected, setSelected] = useState(initial.stages[0]?.id);
   const [tab, setTab] = useState<StageTab>("task");
+  const [announcementStep, setAnnouncementStep] = useState<AnnouncementStep>("details");
   const [stageMenu, setStageMenu] = useState(false);
   const [previewFrom, setPreviewFrom] = useState<Panel>("route");
   const [dragged, setDragged] = useState<string>();
@@ -58,7 +70,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [resolving, setResolving] = useState(false);
   const [manualSave, setManualSave] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const routeScroll = useRef(0);
+  const screenFocus = useRef<{ heading: string; top: number; field?: string }>(null);
   const openStatus = resolved?.status ?? scenario.status;
   const routeStatus = submitted && (openStatus === "draft" || openStatus === "changes_requested") ? "pending" : openStatus;
   const quotaBlocked = !scenario.quotaReserved && !builderHasQuota(city);
@@ -68,7 +82,10 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const stage = payload.stages.find(candidate => candidate.id === selected) ?? payload.stages[0];
   const stagePosition = stage ? payload.stages.indexOf(stage) : -1;
   const previewStage = stage;
-  const previewKey = previewStage ? JSON.stringify(previewStage) : "empty";
+  const announcementIndex = announcementSteps.findIndex(step => step.value === announcementStep);
+  const currentAnnouncement = announcementSteps[announcementIndex];
+  const stageStepIndex = stageSteps.findIndex(step => step.value === tab);
+  const currentStageStep = stageSteps[stageStepIndex];
   const title = payload.title.trim() || "Игра без названия";
   const count = stageCount(payload.stages.length);
   const problems = useMemo(() => validateBuilder(payload), [payload]);
@@ -86,8 +103,6 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     }
     return { duplicates, used };
   }, [payload.stages]);
-  const stageUploadFailed = uploadErrors.some(key => (previewStage && key.startsWith(`${previewStage.id}/`)) ||
-    (stagePosition === 0 && key === `${scenario.id}/intro`));
   const setUploadBusy = useCallback((key: string, active: boolean) => {
     setUploads(current => active ? [...new Set([...current, key])] : current.filter(value => value !== key));
   }, []);
@@ -113,12 +128,34 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         setPanel(state.panel);
         setSelected(state.selected);
         setTab(state.tab);
+        setAnnouncementStep(state.announcementStep ?? "details");
         setPreviewFrom(state.previewFrom);
       }
     }
+    const restored = requestAnimationFrame(restoreScreen);
     window.addEventListener("popstate", restoreScreen);
-    return () => window.removeEventListener("popstate", restoreScreen);
+    return () => {
+      cancelAnimationFrame(restored);
+      window.removeEventListener("popstate", restoreScreen);
+    };
   }, [scenario.id]);
+
+  useEffect(() => {
+    const footer = dock.current;
+    if (!footer) return;
+    const observer = new ResizeObserver(() => {
+      footer.parentElement?.style.setProperty("--builder-dock-height", `${footer.offsetHeight}px`);
+    });
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const target = screenFocus.current;
+    if (!target) return;
+    screenFocus.current = null;
+    focusBuilderScreen(target.heading, target.top, target.field);
+  }, [panel, selected, tab, announcementStep]);
 
   function update(patch: Partial<BuilderPayload>) {
     draft.edit(value => ({ ...value, ...patch }));
@@ -143,27 +180,29 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     setIssues([]);
   }
 
-  function navigate(next: Panel, id = selected, section = tab, origin = previewFrom) {
-    const desktop = matchMedia("(min-width: 900px)").matches;
-    if (!desktop && panel === "route" && next !== "route") routeScroll.current = window.scrollY;
-    const current = { draft: scenario.id, panel, selected, tab, previewFrom };
+  function navigate(next: Panel, id = selected, section = tab, origin = previewFrom, nextAnnouncement = announcementStep, field?: string) {
+    if (panel === "route" && next !== "route") routeScroll.current = window.scrollY;
+    const current = { draft: scenario.id, panel, selected, tab, previewFrom, announcementStep };
     window.history.replaceState({ madzoneBuilder: current }, "");
-    const target = { draft: scenario.id, panel: next, selected: id, tab: section, previewFrom: origin };
-    const method = next === panel ? "replaceState" : "pushState";
+    const target = { draft: scenario.id, panel: next, selected: id, tab: section, previewFrom: origin, announcementStep: nextAnnouncement };
+    const changed = next !== panel || id !== selected || section !== tab || nextAnnouncement !== announcementStep;
+    const method = changed ? "pushState" : "replaceState";
     window.history[method]({ madzoneBuilder: target }, "");
+    const heading = next === "stage" ? "builder-stage-step" : next === "preview" ? "builder-run-heading"
+      : next === "route" ? "builder-route-title" : "builder-announcement-step";
+    const top = next === "route" ? routeScroll.current : 0;
+    if (changed) screenFocus.current = { heading, top, field };
+    else if (field) requestAnimationFrame(() => focusBuilderScreen(heading, top, field));
     setPanel(next);
     setSelected(id);
     setTab(section);
+    setAnnouncementStep(nextAnnouncement);
     setPreviewFrom(origin);
     setStageMenu(false);
-    if (next !== panel) requestAnimationFrame(() => {
-      window.scrollTo({ top: next === "route" && !desktop ? routeScroll.current : 0, behavior: "instant" });
-      if (!desktop) {
-        const target = next === "stage" ? "#builder-active-stage" : next === "preview" ? "#builder-preview-title"
-          : next === "route" ? '.builder-stage-open[aria-current="step"], #stages' : ".builder-title h1";
-        document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
-      }
-    });
+  }
+
+  function openAnnouncement(step: AnnouncementStep, field?: string) {
+    navigate("announcement", selected, tab, previewFrom, step, field);
   }
 
   function openStage(id: string, section: StageTab = "task") {
@@ -239,15 +278,12 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   function focusIssue(issue: BuilderIssue) {
     modal.current?.close();
     if (issue.step) {
-      const section = ["stage-codes", "stage-completion"].includes(issue.field) ? "codes" : issue.field === "stage-hint" ? "hint"
+      const section = issue.field === "stage-completion" ? "completion" : issue.field === "stage-codes" ? "codes" : issue.field === "stage-hint" ? "hint"
         : ["stage-point", "stage-answer", "stage-solution"].includes(issue.field) ? "point" : "task";
-      openStage(issue.step, section);
-    } else navigate(issue.field === "stages" ? "route" : "announcement");
-    requestAnimationFrame(() => {
-      const target = document.getElementById(issue.step ? `${issue.step}-${issue.field}` : issue.field);
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    });
+      navigate("stage", issue.step, section, previewFrom, announcementStep, `${issue.step}-${issue.field}`);
+    } else if (issue.field === "stages") navigate("route", selected, tab, previewFrom, announcementStep, "stages");
+    else openAnnouncement(scheduleFields.includes(issue.field) ? "schedule" : ["minPlayers", "maxPlayers"].includes(issue.field)
+      ? "options" : issue.field === "intro" ? "intro" : "details", issue.field);
   }
 
   async function checkRoute(publish: boolean) {
@@ -284,10 +320,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     } finally { setChecking(false); }
   }
 
-  async function change(publish: boolean, afterSave?: Panel) {
+  async function change(publish: boolean) {
     setError("");
     setAnnouncement("");
-    if (afterSave) navigate(afterSave);
     if (publish) setPublishing(true);
     else setManualSave(true);
     try {
@@ -338,7 +373,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
 
   const handleLeave = () => ((!dirty || draft.localSaved) && !uploads.length && !uploadErrors.length) ||
     window.confirm("В редакторе остались правки или вложения без копии. Выйти?");
-  const pageTitle = panel === "stage" ? "Маршрут" : panel === "preview" ? "Предпросмотр" : "Конструктор";
+  const pageTitle = panel === "stage" ? "Маршрут" : panel === "preview" ? "Прогон" : "Конструктор";
   const date = payload.startsAt ? new Date(payload.startsAt + ":00Z") : undefined;
   const displayDate = date && !Number.isNaN(date.valueOf())
     ? new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", timeZone: "UTC" }).format(date) : undefined;
@@ -355,7 +390,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const canSend = nowOnline && !["conflict", "locked", "forbidden", "sign_in", "invalid", "invalid_media"].includes(draft.status);
   const canResolve = draft.status === "conflict" || draft.status === "locked";
   const reviewNote = resolved ? resolved.reviewNote : scenario.reviewNote;
-  const openPreview = () => navigate("preview", previewStage?.id, tab, panel);
+  const openPreview = () => { if (panel !== "preview") navigate("preview", selected, tab, panel); };
   const closePreview = () => navigate(previewFrom);
   const guard = (event: { preventDefault(): void }) => { if (!handleLeave()) event.preventDefault(); };
 
@@ -397,9 +432,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       <nav className="builder-tabs" aria-label="Разделы черновика">
         <button type="button" aria-pressed={panel === "announcement"} onClick={() => navigate("announcement")}>Анонс</button>
         <button type="button" aria-pressed={panel === "route" || panel === "stage"} onClick={() => navigate("route")}>Маршрут · {payload.stages.length}</button>
-        <button type="button" aria-pressed={panel === "preview"} onClick={openPreview}>
-          <span className="builder-desktop-count">Предпросмотр</span><span className="builder-mobile-state">Прогон</span>
-        </button>
+        <button type="button" aria-pressed={panel === "preview"} onClick={openPreview}>Прогон</button>
       </nav>
     </div>
 
@@ -427,8 +460,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
 
     <div className="builder-workspace" data-panel={panel}>
       <aside className="builder-sidebar" aria-labelledby="builder-stage-list">
-        <div className="builder-section-row"><h2 id="builder-stage-list"><span className="builder-desktop-count">Маршрут</span>
-          <span className="builder-mobile-state">Этапы</span></h2><span className="builder-muted">{count}</span></div>
+        {panel === "route" && <FlowHeading id="builder-route-title" title="Собери маршрут" scene="route"
+          tip="Добавь этапы в порядке прохождения. Порядок можно изменить в меню этапа или перетаскиванием на компьютере." />}
+        <div className="builder-section-row"><h2 id="builder-stage-list">Этапы</h2><span className="builder-muted">{count}</span></div>
         <ol className="builder-stage-list" id="stages" tabIndex={-1}>
           {payload.stages.map((value, index) => {
             const invalid = stageIssues.has(value.id) || uploadErrors.some(key => key.startsWith(`${value.id}/`));
@@ -461,38 +495,52 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         {!readOnly && <button className="builder-secondary builder-add-button" type="button"
           disabled={busy || payload.stages.length >= 99} onClick={() => setDialog("template")}><Plus />Добавить этап</button>}
         {payload.stages.some(stage => stage.codes.length > 0) && <CodeChecklist stages={payload.stages} id={scenario.id} label="Скачать коды маршрута" />}
-        <div className="builder-mobile-route-status">
-          <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
-            <span>{status}</span>{announcement && <small>{announcement}</small>}
-          </div>
-          {!readOnly && dirty && canSend && <button className="builder-text" type="button" disabled={busy || manualSave}
-            onClick={() => void change(false)}>Сохранить</button>}
-        </div>
-        {!readOnly && <p className="builder-muted builder-route-help"><span className="builder-desktop-count">Перетащи этапы, чтобы изменить порядок.</span>
-          <span className="builder-mobile-state">Открой этап, чтобы изменить задание, точку, коды и подсказку.</span></p>}
       </aside>
 
       <div className="builder-content builder-announcement-content" hidden={panel !== "announcement"}>
+        <FlowSteps label="Шаги анонса" steps={announcementSteps} active={announcementStep} onChange={openAnnouncement} />
+        <FlowHeading id="builder-announcement-step" title={currentAnnouncement.title} scene={announcementStep}
+          festive={festive && announcementStep === "intro"}
+          progress={`Анонс · ${announcementIndex + 1} из ${announcementSteps.length}`} tip={currentAnnouncement.tip} />
         <fieldset className="builder-fields-box" disabled={readOnly || busy}>
-          <AnnouncementFields payload={payload} update={update} city={city.name} timeZone={city.timeZone}
+          <AnnouncementFields step={announcementStep} payload={payload} update={update} city={city.name} timeZone={city.timeZone}
             draft={scenario.id} readOnly={readOnly} setUploadBusy={setUploadBusy} setUploadError={setUploadError} />
         </fieldset>
+        {announcementStep !== "card" && <FlowPrompt key={announcementStep} scene={announcementStep} tip={currentAnnouncement.tip} />}
+        {announcementStep === "card" && <section className="builder-card-review builder-flow-body" aria-label="Предпросмотр афиши">
+          <article className="builder-card" aria-label={title}>
+            <div className="builder-card-cover">
+              <Image src="/images/announcement-night.webp" alt="" fill sizes="(max-width: 899px) 100vw, 780px" />
+            </div>
+            <div className="builder-card-copy">
+              <p>{payload.ranked ? "Зачётный автоквест" : "Автоквест"} · {city.name}</p>
+              <h3>{title}</h3>
+              {(displayDate || payload.durationMinutes > 0) && <ul>
+                {displayDate && <li><CalendarDays />{displayDate}, {payload.startsAt.split("T")[1]}</li>}
+                {payload.durationMinutes > 0 && <li><Clock3 />{payload.durationMinutes} мин</li>}
+              </ul>}
+              {payload.summary.trim() && <p className="builder-card-summary">{payload.summary.trim()}</p>}
+            </div>
+          </article>
+          <dl className="builder-card-facts">
+            {payload.meetingPoint.trim() && <div><dt>Точка сбора</dt><dd>{payload.meetingPoint}</dd></div>}
+            <div><dt>Размер экипажа</dt><dd>{payload.minPlayers === payload.maxPlayers ? payload.minPlayers
+              : `${payload.minPlayers}–${payload.maxPlayers}`}</dd></div>
+            <div><dt>Этапов</dt><dd>{payload.stages.length}</dd></div>
+          </dl>
+          <GamePreparation territory={payload.territory} equipment={payload.equipment} />
+          <FlowPrompt scene={announcementStep} tip={currentAnnouncement.tip} />
+        </section>}
       </div>
-      <aside className="builder-announcement-preview" hidden={panel !== "announcement"}>
-        <h2 className="builder-eyebrow">Предпросмотр анонса</h2>
-        <GameCard title={title} image="/images/announcement-night.webp" date={displayDate} location={city.name}
-          time={payload.startsAt.split("T")[1]} summary={payload.summary.trim()} action="Подать заявку" />
-        <GamePreparation territory={payload.territory} equipment={payload.equipment} />
-      </aside>
 
-      <div className="builder-content builder-stage-content">
+      <div className="builder-content builder-stage-content" hidden={panel !== "stage"}>
         {previewStage ? <>
           <div className="builder-stage-heading">
             <p className="builder-eyebrow">Этап {String(payload.stages.indexOf(previewStage) + 1).padStart(2, "0")}
               <span className="builder-mobile-state"> / {String(payload.stages.length).padStart(2, "0")}</span></p>
             <h2 id="builder-active-stage" tabIndex={-1}>{previewStage.title || "Этап без названия"}</h2>
             <p className="builder-muted builder-mobile-state">{stageType(previewStage)}</p>
-            <button type="button" className="builder-text builder-stage-preview" onClick={openPreview}><Eye size={16} />Предпросмотр</button>
+            <button type="button" className="builder-text builder-stage-preview" onClick={openPreview}><Eye size={16} />Прогон этапа</button>
             {!readOnly && <div className="builder-stage-menu">
               <button type="button" className="builder-icon" aria-label="Действия с этапом" aria-expanded={stageMenu}
                 onClick={() => setStageMenu(!stageMenu)}><MoreHorizontal /></button>
@@ -510,10 +558,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
               </div>}
             </div>}
           </div>
-          <nav className="builder-tabs builder-stage-tabs" aria-label="Разделы этапа">
-            {tabs.map(({ value, label }) => <button key={value} type="button" aria-pressed={tab === value}
-              onClick={() => navigate(panel, previewStage.id, value)}>{label}</button>)}
-          </nav>
+          <FlowSteps label="Шаги этапа" steps={stageSteps} active={tab} onChange={value => openStage(previewStage.id, value)} />
+          <FlowHeading id="builder-stage-step" title={currentStageStep.title} scene={tab}
+            progress={`Настройка · ${stageStepIndex + 1} из ${stageSteps.length}`} tip={currentStageStep.tip} />
           {payload.stages.filter(value => value.id === previewStage.id ||
             [...uploads, ...uploadErrors].some(key => key.startsWith(`${value.id}/`))).map(value => (
             <fieldset key={value.id} className="builder-fields-box" hidden={value.id !== previewStage.id} disabled={readOnly || busy}>
@@ -523,49 +570,51 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
                 setUploadBusy={setUploadBusy} setUploadError={setUploadError} duplicates={duplicates} />
             </fieldset>
           ))}
+          <FlowPrompt key={`${previewStage.id}/${tab}/prompt`} scene={tab} tip={currentStageStep.tip} />
         </> : <p className="builder-muted">Добавь этап, чтобы начать собирать маршрут.</p>}
       </div>
 
-      <aside className="builder-preview">
-        <div className="builder-section-row builder-preview-title">
-          <h2>Предпросмотр</h2>
-          {panel !== "preview" && previewStage && <button className="builder-icon" type="button" onClick={openPreview}
-            aria-label="Открыть тестовый прогон"><Eye /></button>}
-        </div>
-        <p className="builder-eyebrow">{panel === "preview" ? "Тестовый режим" : "Адаптивный вид игрока"}</p>
-        {panel === "preview" && payload.stages.length > 1 && <SelectField className="builder-field builder-preview-select"
-          label="Этап" value={previewStage?.id ?? ""} onValueChange={value => navigate("preview", value)}
-          options={payload.stages.map((stage, index) => ({ value: stage.id, label: `${index + 1}. ${stage.title || "Без названия"}` }))} />}
-        {stageUploadFailed ? <p className="builder-warning"><AlertTriangle size={18} />Вложение ещё не загружено. Повтори загрузку в редакторе.</p>
-          : <DraftPreview key={previewKey} draft={scenario.id} stage={previewStage} duration={Math.max(0, payload.durationMinutes * 60)}
-              intro={payload.intro} introMedia={payload.introMedia}
-              position={previewStage ? payload.stages.indexOf(previewStage) + 1 : 0} total={payload.stages.length} />}
-        <p className="builder-muted">Тестовый прогон не влияет на игру и статистику.</p>
-      </aside>
+      {panel === "preview" && <DraftRun draft={scenario.id} payload={payload} uploads={[...uploads, ...uploadErrors]}
+        startAt={previewFrom === "stage" ? stagePosition : 0} />}
     </div>
 
-    <div className="builder-dock">
+    <div className="builder-dock" ref={dock}>
       <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
         <span>{status}</span>{announcement && announcement !== status && <small>{announcement}</small>}
       </div>
       <div className="builder-dock-actions">
         {panel === "preview" ? <button className="builder-secondary" type="button" onClick={closePreview}><ArrowLeft />К редактору</button>
-          : readOnly && gameId ? <>
+          : panel === "announcement" ? <>
+            {announcementIndex > 0 && <button type="button" aria-label="Назад по шагам" className="builder-secondary builder-step-back"
+              onClick={() => openAnnouncement(announcementSteps[announcementIndex - 1].value)}><ArrowLeft /><span>Назад</span></button>}
+            <button type="button" className="builder-primary" onClick={() => {
+              const next = announcementSteps[announcementIndex + 1];
+              if (next) openAnnouncement(next.value);
+              else navigate("route");
+            }}>{announcementStep === "card" ? "К маршруту" : "Далее"}<ArrowRight /></button>
+          </> : panel === "stage" ? <>
+            <button type="button" className="builder-secondary builder-step-back" aria-label={stageStepIndex ? "Назад по шагам" : "К этапам"}
+              onClick={() => {
+                if (stageStepIndex && stage) openStage(stage.id, stageSteps[stageStepIndex - 1].value);
+                else navigate("route");
+              }}><ArrowLeft /><span>{stageStepIndex ? "Назад" : "К этапам"}</span></button>
+            <button type="button" className="builder-primary" onClick={() => {
+              const next = stageSteps[stageStepIndex + 1];
+              if (next && stage) openStage(stage.id, next.value);
+              else navigate("route");
+            }}>{tab === "hint" ? "К маршруту" : "Далее"}<ArrowRight /></button>
+          </> : readOnly && gameId ? <>
             <WorkspaceLink className="builder-secondary" href={`/operations/${gameId}`} onNavigate={guard}>Пульт игры</WorkspaceLink>
             <Link className="builder-primary" href={`/games/${gameId}`}>Открыть анонс<ArrowRight /></Link>
-          </> : readOnly ? <button className="builder-secondary" type="button" onClick={openPreview}><Eye />Предпросмотр</button> : <>
-            {panel !== "announcement" && <button type="button" disabled={busy || !canSend} className="builder-secondary builder-check-route"
-              onClick={() => void checkRoute(false)}><Check />Проверить</button>}
-            <button type="button" disabled={busy || manualSave || !dirty || !canSend} className="builder-secondary builder-save-draft"
-              onClick={() => void change(false)}>Сохранить</button>
-            {panel === "stage" && <button type="button" disabled={busy} className="builder-primary builder-save-stage"
-              onClick={() => void change(false, "route")}><Check />Готово</button>}
-            {panel === "announcement"
-              ? <button type="button" className="builder-primary" onClick={() => navigate("route")}><ArrowRight />К маршруту</button>
-              : <button type="button" disabled={busy || !canSend || quotaBlocked || Boolean(uploads.length || uploadErrors.length)} className="builder-primary builder-publish"
-                  onClick={() => void checkRoute(true)}><ArrowRight />На согласование</button>}
+          </> : readOnly ? <button className="builder-secondary" type="button" onClick={openPreview}><Eye />Прогон</button> : <>
+            <button type="button" disabled={busy || !canSend} className="builder-secondary"
+              onClick={() => void checkRoute(false)}><Check />Проверить</button>
+            <button type="button" disabled={busy || !canSend || quotaBlocked || Boolean(uploads.length || uploadErrors.length)} className="builder-primary"
+              onClick={() => void checkRoute(true)}>На согласование<ArrowRight /></button>
           </>}
       </div>
+      {!readOnly && panel !== "preview" && dirty && canSend && <button type="button" disabled={busy || manualSave}
+        className="builder-text builder-save-draft" onClick={() => void change(false)}>Сохранить</button>}
     </div>
 
     <dialog ref={modal} className="builder-dialog" aria-labelledby="builder-dialog-title" onClose={() => setDialog(undefined)}

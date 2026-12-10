@@ -6,6 +6,11 @@ values ('d1150000-0000-4000-8000-000000000001', 'incident-dispatch@example.com',
        ('d1150000-0000-4000-8000-000000000002', 'incident-north@example.com', now()),
        ('d1150000-0000-4000-8000-000000000003', 'incident-south@example.com', now());
 
+insert into madzone.entry_acceptances(player_id, kind, version)
+select u.id, d.kind, d.version from auth.users u cross join madzone.entry_documents d
+where u.email in ('incident-dispatch@example.com', 'incident-north@example.com', 'incident-south@example.com')
+  and d.is_current and d.kind in ('rules', 'consent');
+
 insert into public.profiles (id, nickname, home_city)
 values ('d1150000-0000-4000-8000-000000000001', 'incident_dispatch', 'omsk'),
        ('d1150000-0000-4000-8000-000000000002', 'incident_north', 'omsk'),

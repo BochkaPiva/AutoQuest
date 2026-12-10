@@ -8,6 +8,8 @@ import { isGameId } from "@/lib/game-registration";
 import { validRiddleAnswer } from "@/lib/game-riddle";
 import { type RoomSubmissionReply } from "@/lib/live-game-room";
 import { serverSupabase } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database";
+import { miniRoomRpc, readMiniSession, type MiniRpcAction } from "@/lib/telegram-mini-server";
 
 type RoomContext = { params: Promise<{ game: string }> };
 
@@ -15,20 +17,34 @@ function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-async function roomSession(context: RoomContext) {
+type GameRpc = Pick<Database["public"]["Functions"], Exclude<MiniRpcAction, "enter"> | "set_game_push_preference">;
+type RoomRpc = <Name extends keyof GameRpc>(name: Name, args: GameRpc[Name]["Args"]) =>
+  PromiseLike<{ data: unknown; error: { code: string } | null }>;
+
+async function roomSession(request: Request, context: RoomContext) {
   const { game } = await context.params;
   if (!isGameId(game)) return { failure: reply({ error: "not_found" }, 404) };
+  if (new URL(request.url).searchParams.get("mini") === "1") {
+    const mini = await readMiniSession();
+    if (!mini) return { failure: reply({ error: "sign_in" }, 401) };
+    const rpc: RoomRpc = (name, args) => name === "set_game_push_preference"
+      ? Promise.resolve({ data: null, error: { code: "42501" } }) : miniRoomRpc(mini, game, name, args);
+    return { game, player: mini.player, mini: true, rpc };
+  }
   const supabase = await serverSupabase();
   if (!supabase) return { failure: reply({ error: "unavailable" }, 503) };
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub || data.claims.is_anonymous === true) return { failure: reply({ error: "sign_in" }, 401) };
-  return { game, supabase, player: data.claims.sub };
+  const rpc: RoomRpc = (name, args) => supabase.rpc(name, args);
+  return { game, player: data.claims.sub, mini: false, rpc };
 }
 
 export async function GET(request: Request, context: RoomContext) {
-  const session = await roomSession(context);
+  const session = await roomSession(request, context);
   if (session.failure) return session.failure;
-  const { data, error } = await session.supabase.rpc(new URL(request.url).searchParams.has("history")
+  const expected = request.headers.get("x-madzone-player");
+  if (expected !== null && expected !== session.player) return reply({ error: "sign_in" }, 401);
+  const { data, error } = await session.rpc(new URL(request.url).searchParams.has("history")
     ? "game_room_history" : "game_room", { game: session.game });
   if (error) return error.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
   return data ? reply(data) : reply({ error: "forbidden" }, 403);
@@ -43,13 +59,15 @@ export async function POST(request: NextRequest, context: RoomContext) {
   if (!sameOrigin) return reply({ error: "forbidden" }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return reply({ error: "format" }, 415);
 
-  const session = await roomSession(context);
+  const session = await roomSession(request, context);
   if (session.failure) return session.failure;
 
   const body = await request.json().catch(() => null);
   if (body?.expectedPlayer !== undefined && body.expectedPlayer !== session.player) {
     return reply({ error: "sign_in" }, 401);
   }
+  if (session.mini && (body?.action === "push_device" || body?.action === "push_preference"))
+    return reply({ error: "forbidden" }, 403);
   if (body?.action === "push_device") {
     if (!gamePushPublicKey()) return reply({ error: "unavailable" }, 503);
     const response = new NextResponse(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
@@ -64,7 +82,7 @@ export async function POST(request: NextRequest, context: RoomContext) {
     if (body.enabled && !subscription) return reply({ error: "format" }, 422);
     const device = request.cookies.get(gamePushDeviceCookie)?.value;
     if (!device || !isGameId(device)) return reply({ error: "push_device" }, 409);
-    const { data, error } = await session.supabase.rpc("set_game_push_preference", {
+    const { data, error } = await session.rpc("set_game_push_preference", {
       game: session.game, device, enabled: body.enabled,
       subscription_url: subscription?.endpoint, subscription_key: subscription?.keys.p256dh,
       subscription_auth: subscription?.keys.auth,
@@ -75,7 +93,7 @@ export async function POST(request: NextRequest, context: RoomContext) {
   if (body?.action === "telegram_preference") {
     if (typeof body.enabled !== "boolean") return reply({ error: "format" }, 422);
     if (body.enabled && !gameNoticeDeliveryReady()) return reply({ error: "unavailable" }, 503);
-    const { data, error } = await session.supabase.rpc("set_game_telegram_preference", { game: session.game, enabled: body.enabled });
+    const { data, error } = await session.rpc("set_game_telegram_preference", { game: session.game, enabled: body.enabled });
     if (error || !data) return error && error.code !== "42501" ? reply({ error: "unavailable" }, 503) : reply({ error: "forbidden" }, 403);
     return reply(data);
   }
@@ -85,14 +103,14 @@ export async function POST(request: NextRequest, context: RoomContext) {
     const hint = body.hint;
     if (hint !== undefined && !isGameId(hint)) return reply({ opened: false }, 422);
     const { data, error } = hint
-      ? await session.supabase.rpc("open_sequenced_stage_hint", { game: session.game, stage, hint })
-      : await session.supabase.rpc("open_game_room_hint", { game: session.game, stage });
+      ? await session.rpc("open_sequenced_stage_hint", { game: session.game, stage, hint })
+      : await session.rpc("open_game_room_hint", { game: session.game, stage });
     if (error) return reply({ error: "unavailable" }, 503);
     return data ? reply({ opened: true }) : reply({ opened: false }, 409);
   }
   if (body?.action === "complete" || body?.action === "skip_code" || body?.action === "surrender") {
     if (!isGameId(body.requestId)) return reply({ result: "format", room: null });
-    const { data, error } = await session.supabase.rpc("game_stage_respond",
+    const { data, error } = await session.rpc("game_stage_respond",
       { game: session.game, stage, action: body.action, request_id: body.requestId });
     if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
     if ((data as { result?: string }).result === "ok" && body.action !== "skip_code") queueGameNoticeDelivery();
@@ -102,11 +120,11 @@ export async function POST(request: NextRequest, context: RoomContext) {
   if (body?.action === "riddle") {
     const answer = typeof body.answer === "string" ? body.answer : "";
     if (!validRiddleAnswer(answer)) return reply({ result: "format", room: null });
-    submission = await session.supabase.rpc("submit_game_room_riddle", { game: session.game, stage, answer });
+    submission = await session.rpc("submit_game_room_riddle", { game: session.game, stage, answer });
   } else {
     const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
     if (!code) return reply({ result: "format", room: null });
-    submission = await session.supabase.rpc("submit_game_room_code", { game: session.game, stage, code });
+    submission = await session.rpc("submit_game_room_code", { game: session.game, stage, code });
   }
   const { data, error } = submission;
   if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);

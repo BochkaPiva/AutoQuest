@@ -1,0 +1,9 @@
+.player-panel.notice-inbox-card { overflow: hidden; padding: 0; align-self: start; scroll-margin-block: 20px; }
+.notice-inbox-content { padding: clamp(16px, 3vw, 24px); }
+.notice-inbox-content small { color: var(--color-text-muted); }
+.notice-inbox-content h2 { margin: 7px 0; }
+.notice-inbox-content p { margin-bottom: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.notice-settings { display: grid; align-content: start; align-self: start; gap: 12px; scroll-margin-block: 20px; }
+.notice-settings p { margin: 0; }
+.notice-settings label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-block: 8px; border-bottom: 1px solid var(--color-border); }
+.notice-settings input { flex: 0 0 18px; width: 18px; height: 18px; accent-color: var(--action); }

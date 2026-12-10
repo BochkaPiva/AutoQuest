@@ -18,6 +18,8 @@ import { StageCompletionControls } from "./stage-completion";
 import { StageHint } from "./stage-hints";
 import { RoomHistory } from "./room-history";
 import { RoomPushSettings } from "./room-push-settings";
+import { MiniRoomContext } from "./room-surface";
+import { inMiniApp } from "@/lib/telegram-mini";
 import "./room-unlocks.css";
 
 const feedback: Record<RoomSubmissionReply["result"], string> = {
@@ -303,11 +305,12 @@ function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, op
   );
 }
 
-export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pushPublicKey, pushEnabled }: {
+export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pushPublicKey, pushEnabled, miniApp = false }: {
   game: string; player: string; initial: LiveRoom; telegramDeliveryReady: boolean;
-  pushPublicKey: string | null; pushEnabled: boolean;
+  pushPublicKey: string | null; pushEnabled: boolean; miniApp?: boolean;
 }) {
-  const endpoint = `/api/games/${game}/room`;
+  const roomPath = `/api/games/${game}/room`;
+  const endpoint = miniApp ? inMiniApp(roomPath) : roomPath;
   const [room, setRoom] = useState(initial);
   const [now, setNow] = useState(initial.serverNow);
   const [connection, setConnection] = useState<Connection>("online");
@@ -328,13 +331,13 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
   const nextRetry = useRef(0);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
+    if (!miniApp && "serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/room-offline-worker.js", { scope: "/games/", updateViaCache: "none" }).catch(() => {});
     }
-  }, []);
+  }, [miniApp]);
 
-  useEffect(() => { writeOfflineRoom(game, player, room); }, [game, player, room]);
-  useEffect(() => { if (connection === "denied") writeOfflineRoom(game, player, null); }, [game, player, connection]);
+  useEffect(() => { if (!miniApp) writeOfflineRoom(game, player, room); }, [game, player, room, miniApp]);
+  useEffect(() => { if (!miniApp && connection === "denied") writeOfflineRoom(game, player, null); }, [game, player, connection, miniApp]);
   useEffect(() => {
     let active = true;
     void readRoomCodeReceipts(game, player).then(items => {
@@ -373,6 +376,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       const start = Date.now();
       try {
         const request = await fetch(endpoint, { cache: "no-store",
+          headers: miniApp ? { "x-madzone-player": player } : undefined,
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5500)]) });
         if (request.status === 401 || request.status === 403) {
           accessRevoked.current = true;
@@ -414,7 +418,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       window.removeEventListener("online", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [endpoint, initial.serverNow]);
+  }, [endpoint, initial.serverNow, miniApp, player]);
 
   async function actOnStage(stage: number, action: StageAction) {
     if (submitting.current || accessRevoked.current || !navigator.onLine) return false;
@@ -460,7 +464,8 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
     const isRiddle = kind === "riddle";
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isRiddle ? { action: "riddle", stage, answer: value } : { code: value, stage, expectedPlayer: player }),
+        body: JSON.stringify(isRiddle ? { action: "riddle", stage, answer: value, expectedPlayer: player }
+          : { code: value, stage, expectedPlayer: player }),
         signal: AbortSignal.timeout(6500) });
       if (response.status === 401 || response.status === 403) {
         accessRevoked.current = true;
@@ -600,14 +605,16 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
   async function openHint(stage: number, hint?: string) {
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "hint", stage, hint }), signal: AbortSignal.timeout(6500) });
+        body: JSON.stringify({ action: "hint", stage, hint, expectedPlayer: player }), signal: AbortSignal.timeout(6500) });
       return response.ok;
     } catch { return false; }
   }
   return (
+    <MiniRoomContext.Provider value={miniApp}>
     <section className="game-screen live-room" aria-label={`Игровая комната · ${room.teamName}`}>
       <header className="game-header">
-        <WorkspaceLink href={`/games/${game}`} className="icon-button" aria-label="К анонсу игры"><Icon name="back" /></WorkspaceLink>
+        {miniApp ? <Link href="/mini-app/games" className="icon-button" aria-label="К афише"><Icon name="back" /></Link>
+          : <WorkspaceLink href={`/games/${game}`} className="icon-button" aria-label="К анонсу игры"><Icon name="back" /></WorkspaceLink>}
         <p><strong data-workspace-heading>{room.title}</strong><small>Игровая комната</small></p>
         <span className="room-connection" data-status={connection}>
           {connection === "online" ? "Онлайн" : connection === "offline" ? "Нет связи" : "Доступ закрыт"}
@@ -626,7 +633,8 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
           disabled={telegramPending || connection === "offline" ||
             (!room.telegramNotice.enabled && (!telegramDeliveryReady || !room.telegramNotice.available))}
           onChange={event => void changeTelegramPreference(event.target.checked)} />ШУМ в Telegram</label>
-        {!room.telegramNotice.available && <Link href="/account/shum">Проверить подключение ШУМа</Link>}
+        {!room.telegramNotice.available && <Link href="/account/shum" target={miniApp ? "_blank" : undefined}
+          rel={miniApp ? "noopener noreferrer" : undefined}>Проверить подключение ШУМа</Link>}
         {telegramError && <p className="form-note error" role="status">{telegramError}</p>}
         </>}
       </details>}
@@ -649,12 +657,15 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       </div>
       {connection === "denied" ? <div className="game-panel">
         <h1>Доступ к комнате закрыт</h1>
-        <Link href={`/games/${game}/roster`} className="back-link">К стартовому составу</Link>
+        <Link href={miniApp ? "/mini-app/games" : `/games/${game}/roster`} className="back-link">
+          {miniApp ? "К афише" : "К стартовому составу"}
+        </Link>
       </div> : room.phase === "disqualified" ? <div className="game-panel">
         <TaskCard title="Команда дисквалифицирована">
           {room.disqualificationReason && <p>{room.disqualificationReason}</p>}
         </TaskCard>
-        <Link className="button secondary" href={`/games/${game}/results`}>Итоги игры</Link>
+        <Link className="button secondary" href={`/games/${game}/results`} target={miniApp ? "_blank" : undefined}
+          rel={miniApp ? "noopener noreferrer" : undefined}>Итоги игры</Link>
       </div> : room.phase === "waiting" ? (
         <div className="game-panel"><h1>Ожидание старта</h1>
           <p>{beforeStart > 0 ? `По расписанию через ${beforeStart} сек` : "Организатор скоро запустит игру."}</p>
@@ -677,7 +688,8 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
               pending={pending} expired={room.runPhase !== "active" || seconds === 0} offline={connection === "offline"}
               submit={value => submit(value, bonusEntryStage, "code")} />
           </details>}
-          <Link className="button secondary" href={`/games/${game}/results`}>
+          <Link className="button secondary" href={`/games/${game}/results`} target={miniApp ? "_blank" : undefined}
+            rel={miniApp ? "noopener noreferrer" : undefined}>
             <Icon name="rating" />Итоги игры<Icon name="arrow" />
           </Link>
         </div>
@@ -719,5 +731,6 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
         <button type="button" className="text-button" onClick={() => setShumSignal(false)}>Скрыть</button>
       </div>}
     </section>
+    </MiniRoomContext.Provider>
   );
 }

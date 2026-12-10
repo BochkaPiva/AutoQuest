@@ -32,7 +32,9 @@ export default async function GameDraft({ params }: { params: Promise<{ draft: s
     <h1>Подтверди второй фактор</h1>
     <Link href={secondFactorUrl(draftBuilderPath(draft))} className="button primary">Подтвердить вход</Link>
   </main>;
-  return <BuilderEditor key={`${userId}/${draft}`} scenario={scenario} city={city} player={userId}
+  const today = new Date();
+  const festive = today.getUTCMonth() === 11 || today.getUTCMonth() === 0 && today.getUTCDate() <= 8;
+  return <BuilderEditor key={`${userId}/${draft}`} scenario={scenario} city={city} player={userId} festive={festive}
     playerName={profile?.display_name || profile?.nickname || "Профиль"}
     canManageCities={Boolean(cityAccess?.hasAdminRole || cityAccess?.invites.length)} />;
 }

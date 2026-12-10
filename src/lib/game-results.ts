@@ -25,7 +25,12 @@ export type SeasonRanking = {
   seasonLabel: string;
   seasons?: string[];
   cities: { slug: string; name: string }[];
-  standings: { place: number; team: string; points: number; games: number; wins: number }[];
+  total?: number;
+  own?: { teamId: string; team: string; place: number; points: number } | null;
+  standings: {
+    place: number; team: string; points: number; games: number; wins: number;
+    teamId?: string; hasPicture?: boolean; motto?: string | null;
+  }[];
 };
 
 export function timeOnRoute(seconds: number) {

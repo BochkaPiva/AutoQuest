@@ -172,6 +172,8 @@ test("конструктор сохраняет очередь правок и �
   await second.goto(draftUrl);
   await second.getByLabel("Название игры", { exact: true }).fill("Версия другой вкладки");
   await expect(second.getByRole("status").getByText("Сохранено", { exact: true })).toBeVisible();
+  await second.close();
+  await page.bringToFront();
   const restoredTimeOrigin = await page.evaluate(() => performance.timeOrigin);
   await title.fill("Правки первой вкладки");
   await expect(page.getByRole("status").getByText("Изменилась версия на сервере")).toBeVisible();
@@ -182,8 +184,35 @@ test("конструктор сохраняет очередь правок и �
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(restoredTimeOrigin);
   await page.getByLabel("Территория игры").fill("Центр Омска");
   await page.getByLabel("Что взять с собой").fill("Фонарь\nЗапас батареек");
+  const dock = page.locator(".builder-dock");
+  const initialDockBottom = (await dock.boundingBox())!.y + (await dock.boundingBox())!.height;
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => {
+    const box = (await dock.boundingBox())!;
+    return box.y + box.height;
+  }).toBeCloseTo(initialDockBottom, 0);
+  await dock.getByRole("button", { name: "Далее" }).click();
+  await expect(page.getByRole("heading", { name: "Назначь старт и сбор" })).toBeFocused();
+  await page.getByLabel("Начало игры").fill("2029-03-03T22:00");
+  await page.getByLabel("Длительность, мин").fill("300");
+  await page.getByLabel("Точка сбора", { exact: true }).fill("Парковка у вокзала");
+  await page.getByText("Что писать в точке сбора?", { exact: true }).click();
+  await expect(page.getByText("Этот текст появится в анонсе.", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Когда закрыть заявки")).toHaveCount(0);
+  await page.getByLabel("Закрыть заявки до старта").check();
+  await page.getByLabel("Когда закрыть заявки").fill("2029-03-03T21:15");
+  await page.getByLabel("Начало игры").fill("2029-03-03T23:00");
+  await expect(page.getByLabel("Когда закрыть заявки")).toHaveValue("2029-03-03T21:15");
+  await page.getByLabel("Закрыть заявки до старта").uncheck();
+  await expect(page.getByRole("status").getByText("Сохранено", { exact: true })).toBeVisible();
+  expect((await (await page.request.get(endpoint)).json()).payload.registrationClosesAt).toBe("2029-03-03T23:00");
+  await dock.getByRole("button", { name: "Далее" }).click();
   await page.getByLabel("Принимать бонусы с пройденных этапов до конца игры").check();
+  await page.getByRole("button", { name: "Карточка", exact: true }).click();
   await expect(page.getByRole("region", { name: "Подготовка к игре" })).toContainText("Центр Омска");
+  await expect(page.getByRole("region", { name: "Предпросмотр афиши" })).toContainText("300 мин");
+  await page.goBack();
+  await expect(page.getByLabel("Принимать бонусы с пройденных этапов до конца игры")).toBeChecked();
 
   await page.getByRole("button", { name: "Маршрут · 0" }).click();
   await page.getByRole("button", { name: "Добавить этап" }).click();
@@ -221,6 +250,7 @@ test("конструктор сохраняет очередь правок и �
   await page.getByRole("combobox", { name: "Класс кода 4" }).click();
   await expect(page.getByRole("option")).toHaveText(["A", "B", "G", "E", "N", "ABG"]);
   await page.getByRole("option", { name: "ABG", exact: true }).click();
+  await page.getByRole("button", { name: "Сдача", exact: true }).click();
   await page.getByLabel(/^Порог основных кодов/).fill("2");
   await page.getByLabel("Доступно сливов").fill("1");
   await page.getByLabel("Штраф за слив, мин").fill("3");
@@ -235,7 +265,7 @@ test("конструктор сохраняет очередь правок и �
   await page.getByLabel("Текст подсказки").nth(1).fill("Посмотри на стойку");
   await expect(page.getByRole("status").getByText("Сохранено", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Предпросмотр", exact: true }).first().click();
+  await page.getByRole("button", { name: "Прогон этапа", exact: true }).click();
   const preview = page.getByRole("region", { name: "Что видит игрок" });
   await expect(preview.getByText("Приватное доказательство решения")).toHaveCount(0);
   await expect(preview.getByRole("link", { name: "2ГИС" })).toHaveCount(0);
@@ -249,6 +279,7 @@ test("конструктор сохраняет очередь правок и �
   await preview.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(preview.getByRole("link", { name: "2ГИС" })).toHaveAttribute("href", "https://2gis.ru/omsk");
   await expect(preview.getByRole("link", { name: "Яндекс Карты" })).toHaveCount(0);
+  await preview.getByRole("button", { name: "К поиску кодов" }).click();
   await expect(preview.getByRole("button", { name: /Подсказка 1/ })).toHaveCount(0);
   await preview.getByRole("button", { name: /Подсказка 2/ }).click();
   await expect(preview.getByText("Посмотри на стойку")).toBeVisible();
@@ -259,6 +290,8 @@ test("конструктор сохраняет очередь правок и �
   await expect(preview.getByText("Сливов использовано: 1. Штраф +3 мин.")).toBeVisible();
   await preview.getByRole("button", { name: "Сдать локацию" }).click();
   await expect(preview.getByText("Этап пройден")).toBeVisible();
+  await preview.getByRole("button", { name: "Завершить прогон" }).click();
+  await expect(page.getByRole("heading", { name: "Прогон завершён" })).toBeVisible();
   await page.getByLabel("К редактору", { exact: true }).click();
   await page.getByRole("button", { name: "Действия с этапом" }).click();
   await page.getByRole("button", { name: "Дублировать этап" }).click();
@@ -269,6 +302,18 @@ test("конструктор сохраняет очередь правок и �
   expect(copy.codes.map((code: { difficulty: string }) => code.difficulty)).toEqual(["A", "A", "A", "ABG"]);
   expect(new Set([...original.codes, ...copy.codes].map((code: { value: string }) => code.value)).size).toBe(8);
   expect(copy.reviewSolution).toBe("Приватное доказательство решения");
+  await page.getByRole("button", { name: "Прогон этапа", exact: true }).click();
+  await page.getByRole("button", { name: "Начать прогон с начала" }).click();
+  await preview.getByRole("textbox", { name: "Ответ" }).fill("Вокзал");
+  await preview.getByRole("button", { name: "Проверить ответ" }).click();
+  await preview.getByRole("button", { name: "К поиску кодов" }).click();
+  await preview.getByRole("textbox", { name: "Код" }).fill("TEST1");
+  await preview.getByRole("button", { name: "Проверить код" }).click();
+  await preview.getByRole("button", { name: "Слить один код" }).click();
+  await preview.getByRole("button", { name: "Сдать локацию" }).click();
+  await preview.getByRole("button", { name: "Следующий этап" }).click();
+  await expect(preview.getByRole("heading", { name: "Площадка у радиовышки · копия" })).toBeVisible();
+  await expect(preview.getByRole("textbox", { name: "Ответ" })).toHaveValue("");
 });
 
 test("пульт обновляет данные в фоне и сохраняет ввод при потере связи", async ({ page, context }) => {

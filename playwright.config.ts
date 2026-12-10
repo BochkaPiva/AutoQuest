@@ -1,7 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:3462";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3462";
+const site = new URL(baseURL);
 const supabase = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? baseURL);
+if (!["localhost", "127.0.0.1"].includes(site.hostname)) {
+  throw new Error("Run Playwright against a local MADZONE server.");
+}
 if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !["localhost", "127.0.0.1"].includes(supabase.hostname)) {
   throw new Error("Point NEXT_PUBLIC_SUPABASE_URL at local Supabase before running E2E tests.");
 }
@@ -15,9 +19,10 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm start -- --hostname 127.0.0.1 --port 3462",
+    command: `npm start -- --hostname 127.0.0.1 --port ${site.port || "3462"}`,
     url: `${baseURL}/api/health`,
     env: { TELEGRAM_LOGIN_ENABLED: "false", LEGACY_EMAIL_SIGN_IN_ENABLED: "true" },
     stdout: "pipe",
+    reuseExistingServer: Boolean(process.env.PLAYWRIGHT_BASE_URL),
   },
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { Icon } from "@/components/icons";
 import type { LiveStageHint } from "@/lib/live-game-room";
+import { useRoomUrl } from "./room-surface";
 
 export function StageHint({ game, stage, hint, remaining, offline, open }: {
   game: string; stage: number; hint: LiveStageHint; remaining: number; offline: boolean; open: () => Promise<boolean>;
@@ -14,6 +15,7 @@ export function StageHint({ game, stage, hint, remaining, offline, open }: {
   const ready = hint.remaining === 0;
   const label = `Подсказка ${hint.position}`;
   const id = `hint-${hint.id}`;
+  const mediaUrl = useRoomUrl(`/api/games/${game}/media?stage=${stage}&slot=hint&hint=${hint.id}&file=${hint.media?.id ?? ""}`);
 
   async function toggle() {
     if (expanded) { setExpanded(false); return; }
@@ -33,7 +35,7 @@ export function StageHint({ game, stage, hint, remaining, offline, open }: {
     <div id={id} hidden={!expanded || !ready}>
       {expanded && ready && hint.text && <p className="room-riddle-text">{hint.text}</p>}
       {expanded && ready && hint.media && <GameMediaPlayer asset={hint.media} label={label}
-        url={`/api/games/${game}/media?stage=${stage}&slot=hint&hint=${hint.id}&file=${hint.media.id}`} />}
+        url={mediaUrl} />}
     </div>
     {failed && <p className="form-note error" role="status">Не удалось открыть подсказку. Проверьте связь и этап.</p>}
   </div>;

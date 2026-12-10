@@ -1,12 +1,15 @@
 "use client";
 
-import { Check, Lightbulb, MapPin } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, ArrowRight, Check, Lightbulb, MapPin, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { GameTimer, StageSegments } from "@/components/game-parts";
-import { builderMapUrl, cleanBuilderCode, type BuilderMediaAsset, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
+import { SelectField } from "@/components/select-field";
+import { builderCodeClass, builderMapUrl, cleanBuilderCode, codeClasses, legacyCodeClasses,
+  type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
 import { draftMediaUrl } from "@/lib/game-media";
 import { riddleMatches, validRiddleAnswer } from "@/lib/game-riddle";
+import { FlowHeading, ShumGuide } from "./builder-flow";
 
 function PreviewClock({ duration }: { duration: number }) {
   const [remaining, setRemaining] = useState(duration);
@@ -78,8 +81,9 @@ function CompletionPreview({ rule, found, total, closeStage }: {
   </section>;
 }
 
-export function DraftPreview({ draft, stage, intro, introMedia, duration, position, total }: {
-  draft: string; stage?: BuilderStage; intro?: string; introMedia?: BuilderMediaAsset; duration: number; position: number; total: number;
+export function DraftPreview({ draft, stage, intro, introMedia, duration, position, total, onNext }: {
+  draft: string; stage: BuilderStage; intro?: string; introMedia?: BuilderMediaAsset;
+  duration?: number; position: number; total: number; onNext?: () => void;
 }) {
   const [pointOpened, setPointOpened] = useState(false);
   const [found, setFound] = useState<string[]>([]);
@@ -87,21 +91,37 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
   const [feedback, setFeedback] = useState("");
   const [continueFromIntro, setContinueFromIntro] = useState(false);
   const [closed, setClosed] = useState(false);
-  if (!stage) return <p className="builder-muted">Выбери этап для предпросмотра.</p>;
+  const [continueToCodes, setContinueToCodes] = useState(false);
+  const pointHeading = useRef<HTMLHeadingElement>(null);
   const answers = stage.answers ?? [];
   const unlocked = pointOpened || (!stage.riddle?.trim() && !stage.media?.riddle && !answers.length);
   const showIntro = position === 1 && (intro?.trim() || introMedia) && !continueFromIntro && !pointOpened;
   const required = stage.codes.filter(code => !code.isBonus && code.value.length === 5);
+  const bonuses = stage.codes.filter(code => code.isBonus && code.value.length === 5);
   const progress = required.filter(code => found.includes(cleanBuilderCode(code.value))).length;
   const complete = stage.completion ? closed : required.length > 0 && progress === required.length;
   const primaryMedia = stage.media?.[unlocked ? "task" : "riddle"];
   const gis = builderMapUrl("gisUrl", stage.gisUrl);
   const yandex = builderMapUrl("yandexUrl", stage.yandexUrl);
+  const hasPoint = Boolean(stage.pointLabel || gis || yandex || stage.latitude !== null && stage.longitude !== null);
+  const showPoint = unlocked && hasPoint && !continueToCodes && (!showIntro || pointOpened);
+  useEffect(() => {
+    if (showPoint) pointHeading.current?.focus({ preventScroll: true });
+  }, [showPoint]);
+  const point = <>
+    {stage.pointLabel && <p className="builder-preview-point"><MapPin aria-hidden="true" />{stage.pointLabel}</p>}
+    {stage.latitude !== null && stage.longitude !== null &&
+      <p className="builder-muted">{stage.latitude}, {stage.longitude}</p>}
+    {(gis || yandex) && <div className="builder-preview-maps">
+      {gis && <a className="builder-secondary" href={gis} target="_blank" rel="noopener noreferrer">2ГИС</a>}
+      {yandex && <a className="builder-secondary" href={yandex} target="_blank" rel="noopener noreferrer">Яндекс Карты</a>}
+    </div>}
+  </>;
   return <section className="builder-preview-stage" aria-label="Что видит игрок">
-    <PreviewClock key={duration} duration={duration} />
+    {duration !== undefined && <PreviewClock key={duration} duration={duration} />}
     <div className="builder-preview-progress">
       <div className="builder-section-row"><span>Этап {String(position).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
-        <span className="builder-badge">{unlocked ? "Поиск кодов" : "Загадка"}</span></div>
+        <span className="builder-badge">{unlocked ? showIntro ? "Вступление" : showPoint ? "Локация" : "Поиск кодов" : "Загадка"}</span></div>
       <StageSegments completed={complete ? position : position - 1} current={position} total={total} label="Маршрут тестового прогона" />
     </div>
     {showIntro && <div>
@@ -112,22 +132,38 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
         {stage.pointLabel ? "К локации" : "К заданию"}
       </button>}
     </div>}
-    {(!showIntro || !unlocked) && <>
+    {showPoint && <div className="builder-run-point builder-flow-body">
+      <h3 ref={pointHeading} tabIndex={-1}>Точка открыта</h3>
+      {point}
+      <button type="button" className="builder-primary" onClick={() => setContinueToCodes(true)}>К поиску кодов<ArrowRight /></button>
+    </div>}
+    <div hidden={showPoint || Boolean(showIntro && unlocked)} className="builder-run-task">
     <h3>{stage.title || "Этап без названия"}</h3>
     {!unlocked ? (stage.riddle && <p>{stage.riddle}</p>) : <>
-      {stage.pointLabel && <p className="builder-preview-point"><MapPin aria-hidden="true" />{stage.pointLabel}</p>}
-      {(gis || yandex) && <div className="builder-preview-maps">
-        {gis && <a className="builder-secondary" href={gis} target="_blank" rel="noopener noreferrer">2ГИС</a>}
-        {yandex && <a className="builder-secondary" href={yandex} target="_blank" rel="noopener noreferrer">Яндекс Карты</a>}
-      </div>}
+      {hasPoint && <details className="builder-field-hint"><summary><MapPin size={16} aria-hidden="true" />Локация</summary><div>{point}</div></details>}
       {(stage.task || !primaryMedia) && <p>{stage.task || "Задание ещё пустое."}</p>}
       <p className="builder-preview-count">{progress} / {required.length} обязательных</p>
+      {bonuses.length > 0 && <p className="builder-preview-count">
+        {bonuses.filter(code => found.includes(cleanBuilderCode(code.value))).length} / {bonuses.length} бонусных
+      </p>}
+      <ul className="room-code-classes" aria-label="Основные коды по классам">
+        {[...codeClasses, ...legacyCodeClasses].map(difficulty => {
+          const codes = required.filter(code => builderCodeClass(code) === difficulty);
+          return codes.length > 0 && <li key={difficulty}><strong>{difficulty}</strong> {codes.filter(code =>
+            found.includes(cleanBuilderCode(code.value))).length} / {codes.length}</li>;
+        })}
+      </ul>
     </>}
     {primaryMedia && <GameMediaPlayer key={primaryMedia.id} asset={primaryMedia}
       url={draftMediaUrl(draft, primaryMedia.id)} label={unlocked ? "Задание" : "Загадка"} />}
     {unlocked && !complete && stage.completion && <CompletionPreview rule={stage.completion} found={progress}
       total={required.length} closeStage={() => setClosed(true)} />}
-    {complete ? <p className="builder-success"><Check aria-hidden="true" />Этап пройден</p>
+    {complete ? <>
+      <p className="builder-success" role="status"><Check aria-hidden="true" />Этап пройден</p>
+      {onNext && <button className="builder-primary" type="button" onClick={onNext}>
+        {position < total ? "Следующий этап" : "Завершить прогон"}<ArrowRight />
+      </button>}
+    </>
       : <form onSubmit={event => {
         event.preventDefault();
         if (!unlocked) {
@@ -152,6 +188,57 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
       .filter(({ hint }) => hint.phase === (unlocked ? "search" : "riddle") && (hint.text.trim() || hint.media))
       .sort((a, b) => a.hint.delaySeconds - b.hint.delaySeconds).map(({ hint, index }) => <PreviewHint key={hint.id}
         draft={draft} label={`Подсказка ${index + 1}`} text={hint.text} delay={hint.delaySeconds} media={hint.media} />)}
+    </div>
+  </section>;
+}
+
+export function DraftRun({ draft, payload, startAt, uploads }: {
+  draft: string; payload: BuilderPayload; startAt: number; uploads: string[];
+}) {
+  const [position, setPosition] = useState(Math.max(0, startAt));
+  const [run, setRun] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const stage = payload.stages[position];
+  const total = payload.stages.length;
+  const content = useRef<HTMLDivElement>(null);
+  const failed = stage && uploads.some(key => key.startsWith(`${stage.id}/`) || position === 0 && key === `${draft}/intro`);
+
+  function move(next: number, reset = false) {
+    if (reset) setRun(value => value + 1);
+    setFinished(next >= total);
+    if (next < total) setPosition(next);
+    requestAnimationFrame(() => {
+      content.current?.scrollIntoView({ block: "start" });
+      content.current?.focus({ preventScroll: true });
+    });
+  }
+
+  return <section className="builder-run" aria-labelledby="builder-run-heading">
+    <FlowHeading id="builder-run-heading" title="Пройди игру как экипаж" scene="run"
+      tip="Введи ответы и коды из черновика. Тестовые попытки не попадут в игру и статистику." />
+    {total === 0 ? <p className="builder-muted">Добавь первый этап в маршрут, чтобы начать прогон.</p> : <>
+      <div className="builder-run-tools">
+        <SelectField className="builder-field" label="Перейти к этапу" value={stage?.id ?? ""} fitTrigger
+          onValueChange={value => move(payload.stages.findIndex(item => item.id === value))}
+          options={payload.stages.map((item, index) => ({ value: item.id, label: `${index + 1}. ${item.title || "Без названия"}` }))} />
+        <button className="builder-icon builder-restart" type="button" aria-label="Начать прогон с начала" title="Начать прогон с начала"
+          onClick={() => move(0, true)}><RotateCcw aria-hidden="true" /></button>
+      </div>
+      <div className="builder-run-screen builder-flow-body" ref={content} tabIndex={-1} aria-label="Тестовая игровая комната">
+        {finished ? <section className="builder-run-finish">
+          <Check aria-hidden="true" />
+          <h3>Прогон завершён</h3>
+          <p>Можно вернуться к маршруту или пройти игру ещё раз.</p>
+          <ShumGuide scene="finish" tip="Маршрут пройден. Теперь можно показать его коменданту." />
+          <button type="button" className="builder-primary" onClick={() => move(0, true)}>Повторить прогон</button>
+        </section> : <>
+          <PreviewClock key={run} duration={Math.max(0, payload.durationMinutes * 60)} />
+          {failed ? <p className="builder-warning"><AlertTriangle size={18} />Вложение ещё не готово. Проверь загрузку в редакторе.</p>
+            : stage && <DraftPreview key={`${run}/${stage.id}`} draft={draft} stage={stage}
+              intro={payload.intro} introMedia={payload.introMedia} position={position + 1} total={total}
+              onNext={() => move(position + 1)} />}
+        </>}
+      </div>
     </>}
   </section>;
 }

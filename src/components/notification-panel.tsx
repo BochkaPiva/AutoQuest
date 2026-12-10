@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Bell, ChevronRight, Inbox, Settings, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import type { PlayerNotice } from "@/lib/command-notifications";
 import type { CrewInviteNotification } from "@/lib/player-notifications";
+import { NoticeLink } from "./notice-link";
 
 export function NotificationPanel({ className }: { className: string }) {
   const title = useId();
@@ -17,6 +19,7 @@ export function NotificationPanel({ className }: { className: string }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [invites, setInvites] = useState<CrewInviteNotification[]>([]);
+  const [notices, setNotices] = useState<PlayerNotice[]>([]);
 
   function load() {
     request.current?.abort();
@@ -27,9 +30,10 @@ export function NotificationPanel({ className }: { className: string }) {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5200)]) })
       .then(async response => {
         if (!response.ok) throw new Error("notifications");
-        const data = await response.json() as { invites: CrewInviteNotification[] };
+        const data = await response.json() as { invites: CrewInviteNotification[]; notices: PlayerNotice[] };
         if (controller.signal.aborted) return;
         setInvites(data.invites);
+        setNotices(data.notices ?? []);
         setState("ready");
       }).catch(() => { if (!controller.signal.aborted) setState("error"); });
   }
@@ -104,7 +108,7 @@ export function NotificationPanel({ className }: { className: string }) {
         <header>
           <h2 id={title} tabIndex={-1} ref={heading}>Уведомления</h2>
           <div className="notification-actions">
-            <Link href="/account/shum" onNavigate={followLink} aria-label="Настройки уведомлений" title="Настройки уведомлений">
+            <Link href="/account/notifications#notice-settings" onNavigate={followLink} aria-label="Настройки уведомлений" title="Настройки уведомлений">
               <Settings aria-hidden="true" />
             </Link>
             <button type="button" aria-label="Закрыть уведомления" title="Закрыть уведомления" onClick={() => panel.current?.close()}>
@@ -116,11 +120,16 @@ export function NotificationPanel({ className }: { className: string }) {
           {state === "loading" && <p role="status">Загружаем уведомления…</p>}
           {state === "error" && <div role="status"><p>Не удалось загрузить уведомления.</p>
             <button type="button" className="button secondary" onClick={load}>Повторить</button></div>}
-          {state === "ready" && (invites.length ? <>
+          {state === "ready" && (invites.length || notices.length ? <>
             <ul>{invites.map(invite => <li key={invite.id}>
               <Link href="/team#crew-invites" onNavigate={followLink}><span><small>Приглашение</small><strong>{invite.teamName} приглашает тебя</strong></span>
                 <ChevronRight aria-hidden="true" />
               </Link>
+            </li>)}{notices.map(notice => <li key={notice.id}>
+              <NoticeLink notice={notice.id} href={`/account/notifications#notice-${notice.id}`} onNavigate={followLink}>
+                <span><small>{notice.read ? "Командование" : "Новое сообщение"}</small><strong>{notice.title}</strong></span>
+                <ChevronRight aria-hidden="true" />
+              </NoticeLink>
             </li>)}</ul>
             <Link className="section-guide" href="/account/notifications" onNavigate={followLink}>Все уведомления</Link>
           </> : <p className="notification-empty" role="status"><Inbox aria-hidden="true" />Новых уведомлений нет</p>)}

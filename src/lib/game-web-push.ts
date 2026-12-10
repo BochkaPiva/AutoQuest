@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import webPush, { type PushSubscription } from "web-push";
 import { telegramServiceClient } from "@/lib/telegram-server";
+import { noticeHeading } from "@/lib/notification-copy";
 
 export const gamePushDeviceCookie = "madzone-game-push";
 
@@ -38,10 +39,28 @@ export function gamePushSubscription(value: unknown): PushSubscription | null {
 
 type PushJob = { audit: string; device: string; lease: string; game: string; expires: number; title: string; kind: string; subscription: unknown };
 
-export async function deliverGamePushBatch(headings: Readonly<Record<string, string>>) {
+export async function sendNoticePush(subscription: PushSubscription, { title, body, path, key, expires }: {
+  title: string; body: string; path: string; key: string; expires: number;
+}) {
   const vapid = vapidDetails();
+  if (!vapid) return "retry";
+  const ttl = expires - Math.ceil(Date.now() / 1000);
+  if (ttl <= 0) return "cancelled";
+  const topic = createHash("sha256").update(key).digest("base64url").slice(0, 32);
+  const payload = JSON.stringify({ title, body, path, tag: topic });
+  try {
+    await webPush.sendNotification(subscription, payload, { vapidDetails: vapid, TTL: ttl, timeout: 5000, topic });
+    return "sent";
+  } catch (error) {
+    const status = error instanceof webPush.WebPushError ? error.statusCode : null;
+    return status === 404 || status === 410 ? "gone"
+      : status === null || status === 429 || status >= 500 ? "retry" : "failed";
+  }
+}
+
+export async function deliverGamePushBatch() {
   const client = telegramServiceClient();
-  if (!vapid || !client) return false;
+  if (!gamePushPublicKey() || !client) return false;
   const { data, error } = await client.rpc("claim_game_push_jobs", { batch_size: 12 }).abortSignal(AbortSignal.timeout(3500));
   if (error || !Array.isArray(data)) return false;
   const jobs = data as PushJob[];
@@ -54,20 +73,10 @@ export async function deliverGamePushBatch(headings: Readonly<Record<string, str
         const { data: allowed, error: authorizationError } = await client.rpc("can_send_game_push", args)
           .abortSignal(AbortSignal.timeout(3500));
         outcome = authorizationError ? "retry" : "cancelled";
-        const ttl = job.expires - Math.ceil(Date.now() / 1000);
-        if (allowed && ttl > 0) {
-          const topic = createHash("sha256").update(job.audit).digest("base64url").slice(0, 32);
-          const payload = JSON.stringify({ title: headings[job.kind] ?? "Событие игры", body: job.title,
-            path: `/games/${job.game}/${job.kind === "results_confirmed" ? "results" : "room"}`, tag: topic });
-          try {
-            await webPush.sendNotification(subscription, payload, { vapidDetails: vapid, TTL: ttl, timeout: 5000, topic });
-            outcome = "sent";
-          } catch (error) {
-            const status = error instanceof webPush.WebPushError ? error.statusCode : null;
-            outcome = status === 404 || status === 410 ? "gone"
-              : status === null || status === 429 || status >= 500 ? "retry" : "failed";
-          }
-        }
+        if (allowed) outcome = await sendNoticePush(subscription, {
+          title: noticeHeading(job.kind, job.audit), body: job.title,
+          path: `/games/${job.game}/${job.kind === "results_confirmed" ? "results" : "room"}`, key: job.audit, expires: job.expires,
+        });
       }
       await client.rpc("finish_game_push_job", { ...args, outcome }).abortSignal(AbortSignal.timeout(3500));
     }));

@@ -35,6 +35,7 @@
   color: var(--ink);
   box-shadow: var(--shadow-float);
 }
+.menu[data-fit-trigger] { width: var(--radix-select-trigger-width); }
 .options { padding: 4px; }
 .option {
   display: flex;
@@ -53,3 +54,17 @@
 .option[data-disabled] { color: var(--subtle); opacity: .7; cursor: default; }
 .option svg, .scroll svg { width: 16px; height: 16px; flex: none; }
 .scroll { display: grid; place-items: center; min-height: 20px; color: var(--subtle); background: var(--surface); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .trigger { transition: border-color var(--duration-fast) var(--ease-standard); }
+  .chevron { transition: transform var(--duration-fast) var(--ease-standard); }
+  .menu {
+    --select-entry-offset: -5px;
+    transform-origin: var(--radix-select-content-transform-origin);
+  }
+  .menu[data-side="top"] { --select-entry-offset: 5px; }
+  .menu[data-state="open"] { animation: select-enter 190ms var(--ease-standard) both; }
+  @keyframes select-enter {
+    from { opacity: 0; transform: translateY(var(--select-entry-offset)) scale(.98); }
+  }
+}

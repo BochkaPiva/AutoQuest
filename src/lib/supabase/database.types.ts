@@ -42,6 +42,9 @@ export type Database = {
 "apply_to_team":
 { Args: { "team": string }; Returns: string
                            },
+"can_send_command_notice_job":
+{ Args: { "p_id": string,"p_lease": string }; Returns: boolean
+                           },
 "can_send_game_push":
 { Args: { "device": string,"endpoint": string,"job": number,"lease": string }; Returns: boolean
                            },
@@ -62,6 +65,9 @@ export type Database = {
                            },
 "city_role_history":
 { Args: { "city": string }; Returns: Json
+                           },
+"claim_command_notice_jobs":
+{ Args: { "p_channel": string,"p_size"?: number }; Returns: Json
                            },
 "claim_game_push_jobs":
 { Args: { "batch_size": number }; Returns: Json
@@ -89,6 +95,9 @@ export type Database = {
 "command_launches":
 { Args: { "city"?: string }; Returns: Json
                            },
+"command_notice_workspace":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "complete_player_profile":
 { Args: { "p_acceptances": Json,"p_city": string,"p_name": string,"p_nickname": string }; Returns: undefined
                            },
@@ -112,6 +121,9 @@ export type Database = {
                            },
 "entry_documents":
 { Args: { "p_kind"?: string }; Returns: Json
+                           },
+"finish_command_notice_job":
+{ Args: { "p_delay"?: number,"p_id": string,"p_lease": string,"p_status": string }; Returns: undefined
                            },
 "finish_game_push_job":
 { Args: { "device": string,"endpoint": string,"job": number,"lease": string,"outcome": string }; Returns: undefined
@@ -215,6 +227,9 @@ export type Database = {
 "manage_team":
 { Args: { "action": string,"motto"?: string,"picture"?: string,"player"?: string,"request_id": string,"team": string }; Returns: string
                            },
+"mark_player_notice_read":
+{ Args: { "notice": string }; Returns: undefined
+                           },
 "moderate_team_creation":
 { Args: { "approve": boolean,"reason"?: string,"request_id": string }; Returns: string
                            },
@@ -251,11 +266,20 @@ export type Database = {
 "player_handle_available":
 { Args: { "p_handle": string }; Returns: boolean
                            },
+"player_notice_feed":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"player_notice_preferences":
+{ Args: { "device"?: string }; Returns: Json
+                           },
 "player_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "player_telegram":
 { Args: { "p_action"?: string,"p_hash"?: string }; Returns: Json
+                           },
+"preview_command_notice":
+{ Args: { "p_body"?: string,"p_city"?: string,"p_game"?: string,"p_push"?: boolean,"p_scope": string,"p_telegram"?: boolean,"p_title"?: string }; Returns: Json
                            },
 "reject_game_draft":
 { Args: { "draft": string,"reason": string,"review_version": number }; Returns: string
@@ -290,6 +314,9 @@ export type Database = {
 "season_team_ranking":
 { Args: { "city"?: string,"season_start"?: string }; Returns: Json
                            },
+"send_command_notice":
+{ Args: { "notice": string }; Returns: Json
+                           },
 "send_game_notice":
 { Args: { "game": string,"kind": string,"message": string,"stage"?: number,"team"?: string,"version": number }; Returns: string
                            },
@@ -298,6 +325,9 @@ export type Database = {
                            },
 "set_game_telegram_preference":
 { Args: { "enabled": boolean,"game": string }; Returns: Json
+                           },
+"set_player_notice_preference":
+{ Args: { "channel": string,"device"?: string,"enabled": boolean,"subscription_auth"?: string,"subscription_key"?: string,"subscription_url"?: string }; Returns: boolean
                            },
 "submit_game_room_code":
 { Args: { "code": string,"game": string,"stage": number }; Returns: Json

@@ -29,8 +29,8 @@ async function mediaRequest(url: string, data: object, signal: AbortSignal): Pro
   return reply;
 }
 
-export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setBusy, setFailed }: {
-  draft: string; stage: string; slot: GameMediaSlot; asset?: BuilderMediaAsset; readOnly: boolean;
+export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setBusy, setFailed, jobKey }: {
+  draft: string; stage: string; slot: GameMediaSlot; asset?: BuilderMediaAsset; readOnly: boolean; jobKey?: string;
   change: (slot: GameMediaSlot, value?: BuilderMediaAsset) => void; setBusy: (key: string, active: boolean) => void;
   setFailed: (key: string, active: boolean) => void;
 }) {
@@ -46,7 +46,7 @@ export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setB
   const [opened, setOpened] = useState(false);
   const [menu, setMenu] = useState(false);
   const [pickedName, setPickedName] = useState("");
-  const key = `${stage}/${slot}`;
+  const key = jobKey ?? `${stage}/${slot}`;
   const title = slot === "task" ? "Вложения" : label;
   const type = asset?.mime.split("/")[0];
   const MediaIcon = type === "audio" ? Headphones : type === "video" ? Video : ImageIcon;

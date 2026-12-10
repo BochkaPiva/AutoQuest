@@ -2,14 +2,9 @@ import "server-only";
 import { after } from "next/server";
 import { deliverGamePushBatch, gamePushPublicKey } from "@/lib/game-web-push";
 import { deliverShum, telegramBotEvent, telegramBotReady, telegramServiceClient } from "@/lib/telegram-server";
+import { noticeHeading } from "@/lib/notification-copy";
 
-const headings = {
-  hint: "Подсказка организатора", message: "Сообщение организатора", start: "Игра началась", pause: "Игра на паузе",
-  resume: "Игра продолжилась", finish: "Игра завершена", riddle_solved: "Локация открыта", stage_opened: "Открыт новый этап",
-  team_finished: "Экипаж на финише", results_confirmed: "Итоги утверждены",
-  incident_skip: "Маршрут обновлён", incident_reinstate: "Экипаж возвращён в игру",
-} as const;
-type NoticeJob = { job: string; lease: string; chat: string; game: string; message: string; kind: keyof typeof headings };
+type NoticeJob = { job: string; lease: string; chat: string; game: string; message: string; kind: string };
 
 export function gameNoticeDeliveryReady() {
   return process.env.TELEGRAM_GAME_NOTICES_ENABLED === "true" && telegramBotReady();
@@ -19,12 +14,12 @@ export function queueGameNoticeDelivery() {
   if (gameNoticeDeliveryReady() || gamePushPublicKey()) after(async () => { await deliverGameNoticeBatch(); });
 }
 
-export async function deliverGameNoticeBatch() {
+export async function deliverGameNoticeBatch(): Promise<boolean | null> {
   const deliveries = [];
   if (gameNoticeDeliveryReady()) deliveries.push(deliverTelegramBatch());
-  if (gamePushPublicKey()) deliveries.push(deliverGamePushBatch(headings));
+  if (gamePushPublicKey()) deliveries.push(deliverGamePushBatch());
   const results = await Promise.allSettled(deliveries);
-  return results.length > 0 && results.every(result => result.status === "fulfilled" && result.value);
+  return results.length ? results.every(result => result.status === "fulfilled" && result.value) : null;
 }
 
 async function deliverTelegramBatch() {
@@ -39,7 +34,7 @@ async function deliverTelegramBatch() {
     await Promise.all(jobs.slice(offset, offset + 4).map(async job => {
       const { data: allowed, error: authorizationError } = await client.rpc("can_send_telegram_notice",
         { job: job.job, lease: job.lease }).abortSignal(AbortSignal.timeout(3500));
-      const heading = headings[job.kind] ?? "Событие игры";
+      const heading = noticeHeading(job.kind, job.job);
       const results = job.kind === "results_confirmed";
       const delivery = authorizationError ? { status: "retry" as const } : !allowed ? { status: "cancelled" as const }
         : await deliverShum(job.chat, `${heading}\n\n${job.message}`,

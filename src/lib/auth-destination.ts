@@ -2,7 +2,7 @@ import { isGameId } from "./game-registration";
 
 export function authDestination(value: unknown): string {
   if (value === "/games" || value === "/account" || value === "/team" || value === "/operations" || value === "/demo" || value === "/rating") return value;
-  if (value === "/operations/builder" || value === "/operations/admin") return value;
+  if (value === "/operations/builder" || value === "/operations/admin" || value === "/operations/admin/notifications") return value;
   if (typeof value === "string" && /^\/how-to-play(?:\/(?:start|codes|stages|results|safety))?$/.test(value)) return value;
   if (typeof value === "string" && /^\/operations\/admin\?city=[a-z0-9-]{1,63}(?:&view=(?:assign|history))?$/.test(value)) return value;
   if (typeof value === "string" && value.startsWith("/operations/admin?section=")) {

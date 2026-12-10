@@ -7,7 +7,7 @@ import { siteOrigin, supabaseConfig } from "@/lib/config";
 
 type BotResult = "sent" | "blocked" | "retry";
 export type BotDelivery = { status: "sent" | "unavailable" | "retry" | "failed" | "uncertain"; delay?: number };
-type ShumLink = { title: string; path: string };
+type ShumLink = { title: string; path: string; webApp?: boolean };
 type BotEvent = {
   p_action: "claim" | "delivered" | "blocked" | "reachable" | "oidc_reserve" | "oidc_delivered";
   p_hash?: string;
@@ -48,7 +48,9 @@ export async function deliverShum(chat: string, text: string, link: ShumLink, ph
   const chatId = Number(chat);
   if (!token || !origin?.startsWith("https://") || !Number.isSafeInteger(chatId) || chatId <= 0) return { status: "failed" };
   try {
-    const replyMarkup = { inline_keyboard: [[{ text: link.title, url: new URL(link.path, origin).href }]] };
+    const url = new URL(link.path, origin).href;
+    const action = link.webApp ? { text: link.title, web_app: { url } } : { text: link.title, url };
+    const replyMarkup = { inline_keyboard: [[action]] };
     const method = photo ? "sendPhoto" : "sendMessage";
     let payload: FormData | string;
     if (photo) {

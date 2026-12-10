@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Flag, Inbox, LayoutGrid, LogOut, MapPin, MoreHorizontal, NotebookText, Route, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { ArrowLeft, Bell, ChevronRight, Flag, Inbox, LayoutGrid, LogOut, MapPin, MoreHorizontal, NotebookText, Route, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { commandNotificationsPath } from "@/lib/command-notifications";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import type { CSSProperties, ReactNode } from "react";
 import { ControlViewport } from "./control-interactions";
@@ -70,6 +71,7 @@ export function ControlShell({ section, requests, reviews, detail, children }: {
 export function ControlMenu() {
   return <><PageHeading title="Командование" subtitle="Владелец платформы" />
     <nav className="control-menu" aria-label="Меню Командования">
+      <Link href={commandNotificationsPath}><Bell aria-hidden="true" /><strong>Уведомления</strong><ChevronRight aria-hidden="true" /></Link>
       <WorkspaceLink href="/operations/builder"><Route aria-hidden="true" /><strong>Конструктор игр</strong><ChevronRight aria-hidden="true" /></WorkspaceLink>
       {[...platform, ...governance].map(item => {
         const { title, icon: Icon } = controlPages[item];

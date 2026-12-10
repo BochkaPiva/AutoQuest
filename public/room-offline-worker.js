@@ -26,13 +26,13 @@ self.addEventListener("fetch", event => {
   }
 });
 
-const gameNoticePath = /^\/games\/[\da-f-]{36}\/(room|results)$/i;
+const allowedNoticePath = /^\/(?:games(?:\/[\da-f-]{36}(?:\/(?:room|results))?)?|account\/notifications)$/i;
 
 self.addEventListener("push", event => {
   let notice;
   try { notice = event.data?.json(); } catch { return; }
   if (!notice || typeof notice.title !== "string" || typeof notice.body !== "string" ||
-    typeof notice.tag !== "string" || typeof notice.path !== "string" || !gameNoticePath.test(notice.path)) return;
+    typeof notice.tag !== "string" || typeof notice.path !== "string" || !allowedNoticePath.test(notice.path)) return;
   event.waitUntil(self.registration.showNotification(notice.title, {
     body: notice.body, tag: notice.tag, icon: "/icon-192.png", data: { path: notice.path },
   }));
@@ -41,7 +41,7 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const path = event.notification.data?.path;
-  if (typeof path !== "string" || !gameNoticePath.test(path)) return;
+  if (typeof path !== "string" || !allowedNoticePath.test(path)) return;
   const url = new URL(path, self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
     const existing = clients.find(client => client.url === url);
