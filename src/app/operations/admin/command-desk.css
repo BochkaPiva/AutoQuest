@@ -353,15 +353,11 @@ body:has(.control):has(> .bottom-nav) > .app-content { overflow: visible; }
   .control-dialog, .control .city-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 12px); margin: auto 0 0;
     border-radius: 16px 16px 0 0; padding: 12px 18px calc(25px + env(safe-area-inset-bottom)); }
   .control-dialog::before { content: ""; width: 34px; height: 4px; border-radius: 3px; background: var(--subtle); opacity: .55; display: block; margin: 0 auto 9px; }
+  .control-dialog[data-confirmation] { width: min(455px, calc(100% - 32px)); margin: auto; border-radius: 18px; padding: 18px; }
+  .control-dialog[data-confirmation]::before { content: none; }
   .control-dialog-head h2 { font-size: 21px; }
   .control-dialog-actions .control-button { flex: 1; min-height: 46px; }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .control-dialog[open] { animation: control-reveal 180ms var(--ease-standard) both; }
-  @media (max-width: 899px) { .control-dialog[open] { animation-duration: 240ms; } }
-}
-@keyframes control-reveal { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
 :root[data-theme="light"] .control-brand img { filter: brightness(.12); }
 @media (prefers-color-scheme: light) { :root[data-theme="system"] .control-brand img { filter: brightness(.12); } }

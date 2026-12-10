@@ -72,7 +72,7 @@ export function CityDecision({ action, label, slug, name, request, destination, 
     revoke_operator: "Игрок потеряет доступ к пульту этого запуска.",
   }[action];
 
-  return <><ControlDialog title={info.title} trigger={label} danger={danger} primary={action === "appoint_self"}>
+  return <><ControlDialog title={info.title} trigger={label} danger={danger} confirmation={danger} primary={action === "appoint_self"}>
     <form ref={form} action={submit} className="control-form" aria-busy={pending} onReset={event => event.preventDefault()}>
       <p>{name}{player && ` · @${player}`}</p>
       <input type="hidden" name="action" value={action} /><input type="hidden" name="city" value={slug} />

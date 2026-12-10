@@ -229,7 +229,7 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
           photoSheet.current?.close();
         }}>Удалить фото</button>}
     </PlayerDialog>
-    <PlayerDialog title="Есть несохранённые изменения" dialog={unsavedSheet}>
+    <PlayerDialog title="Есть несохранённые изменения" dialog={unsavedSheet} confirmation>
       <button type="button" className="player-button player-button-primary player-button-wide"
         onClick={() => unsavedSheet.current?.close()}>Продолжить редактирование</button>
       <button type="button" className="player-button player-button-secondary player-button-wide" onClick={() => {

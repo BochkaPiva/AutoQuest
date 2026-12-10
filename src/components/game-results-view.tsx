@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceLink } from "./workspace-transition";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import { timeOnRoute, type GameResults, type ResultContribution } from "@/lib/game-results";
@@ -23,7 +24,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
     day: "numeric", month: "long", timeZone: contribution.timeZone,
   }).format(new Date(contribution.startedAt));
   return <main className="frame results-frame" id="main" data-view={view}>
-    <Link href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />Итоги игры</Link>
+    <WorkspaceLink href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />Итоги игры</WorkspaceLink>
     <header className="results-title">
       <div><h1>{title}</h1><p>{view === "contribution" ? contribution?.team : date ? `Итоги · ${date}` : "Итоги игры"}</p></div>
       {results.state === "confirmed" && <Link className="button secondary results-to-games" href="/games"><ArrowRight />К афише</Link>}

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { GameResultsView } from "@/components/game-results-view";
 import { isGameId } from "@/lib/game-registration";
@@ -15,7 +15,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ game: 
     supabase.rpc("game_results_workspace", { game }), supabase.rpc("game_result_contribution", { game }),
   ]);
   if (error) return <main id="main" className="frame"><h1>Итоги игры</h1><p role="alert">Не удалось загрузить итоги.</p>
-    <Link className="back-link" href={`/games/${game}/room`}>В игровую комнату</Link></main>;
+    <WorkspaceLink className="back-link" href={`/games/${game}/room`}>В игровую комнату</WorkspaceLink></main>;
   if (!data) notFound();
   return <GameResultsView results={data as GameResults} back={`/games/${game}/room`}
     contribution={personal.data as ResultContribution | null}

@@ -36,11 +36,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <PlayerSection title="Рабочие режимы" className="player-mode-section">
         <div className="player-stack">
           {Boolean(workspace?.cities.length) &&
-            <PlayerRow href="/operations/builder" icon={CalendarDays} title="Режим организатора" detail="Создание и проведение игр" />}
+            <PlayerRow workspace href="/operations/builder" icon={CalendarDays} title="Конструктор игр" detail="Создание и проведение игр" />}
           {Array.isArray(operators.data) && operators.data.length > 0 &&
-            <PlayerRow href="/operations" icon={Flag} title="Пульт организатора" detail="Управление текущими играми" />}
+            <PlayerRow workspace href="/operations" icon={Flag} title="Диспетчерская" detail="Управление текущими играми" />}
           {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
-            <PlayerRow href="/operations/admin" icon={SettingsIcon}
+            <PlayerRow workspace href="/operations/admin" icon={SettingsIcon}
               title={administration?.owner ? "Командование" : "Управление городами"} detail="Города и права доступа" />}
           <PlayerRow href="/account/security" icon={LockKeyhole} title="Двухфакторная защита" detail="Защита аккаунта" />
         </div>

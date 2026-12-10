@@ -11,7 +11,7 @@ export function SignOutButton() {
   return <div>
     <button type="button" className="player-button player-button-secondary" aria-haspopup="dialog"
       onClick={() => dialog.current?.showModal()}>Выйти из аккаунта</button>
-    <PlayerDialog title="Выйти из аккаунта" dialog={dialog}>
+    <PlayerDialog title="Выйти из аккаунта" dialog={dialog} confirmation>
       <p>Ты сможешь войти снова. Игровые данные сохранятся.</p>
       <form action={signOut} onSubmit={clearOfflineRoomSessions}><ConfirmSignOut /></form>
     </PlayerDialog>

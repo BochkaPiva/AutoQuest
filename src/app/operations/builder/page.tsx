@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { SelectField } from "@/components/select-field";
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
+import { Brand } from "@/components/brand";
+import { ThemeControl } from "@/components/theme-control";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { builderCityTitle, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { createBuilderDraft } from "./actions";
@@ -16,7 +19,13 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
   const drafts = workspace?.drafts ?? [];
   const canCreate = cities.filter(city => city.remaining !== 0);
   return <main className="frame builder builder-index" id="main">
-    <Link className="builder-back" href="/operations"><ArrowLeft aria-hidden="true" />Пульт организатора</Link>
+    <div className="workspace-library-top">
+      <Brand linked={false} />
+      <div className="workspace-library-tools">
+        <ThemeControl />
+        <WorkspaceLink className="button primary workspace-exit" href="/games" resume><ArrowLeft aria-hidden="true" />На платформу</WorkspaceLink>
+      </div>
+    </div>
     <h1>Конструктор игр</h1>
     {error ? <p className="builder-feedback" role="alert">Не удалось загрузить конструктор. <Link href="/operations/builder">Обновить</Link></p>
       : cities.length === 0 ? <p className="builder-feedback">Картографу требуется допуск хотя бы к одному городу.</p>

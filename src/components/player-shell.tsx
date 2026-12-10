@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronLeft, Settings } from "lucide-react";
+import { ChevronLeft, Settings } from "lucide-react";
+import { NotificationPanel } from "./notification-panel";
 
 export const playerSections = [
   { href: "/games", icon: "game", label: "Игры" },
@@ -28,7 +29,7 @@ export function PlayerHeader() {
     {pathname === "/account" ? <PlayerBrand /> :
       <Link className="player-shell-back" href="/account"><ChevronLeft aria-hidden="true" />Профиль</Link>}
     <div className="player-shell-actions">
-      <Link className="player-shell-icon" aria-label="Уведомления" href="/account/notifications"><Bell aria-hidden="true" /></Link>
+      <NotificationPanel className="player-shell-icon" />
       <Link className="player-shell-icon" aria-label="Настройки" href="/account/settings"><Settings aria-hidden="true" /></Link>
     </div>
   </header>;

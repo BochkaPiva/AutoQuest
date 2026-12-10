@@ -24,7 +24,7 @@ export function ModerationForm({ request, target, action, label, title = label, 
     } catch { return { error: "Ответ не получен. Проверь текущее состояние перед повтором." }; }
   }, {});
   return <>
-    <ControlDialog title={title} trigger={label} danger={danger} primary={["approve", "approve_game", "restore_player"].includes(action)}>
+    <ControlDialog title={title} trigger={label} danger={danger} confirmation primary={["approve", "approve_game", "restore_player"].includes(action)}>
       <form ref={form} action={submit} className="control-form" aria-busy={pending} onReset={event => event.preventDefault()}>
         {context && <p>{context}</p>}
         <input type="hidden" name="request" value={request} /><input type="hidden" name="target" value={target} />

@@ -353,15 +353,12 @@ body:has(.player-dialog[open]) { overflow: hidden; }
   color: var(--v2-text);
   font: 400 14px/21px var(--v2-font);
 }
-.player-dialog[open] { animation: player-dialog-in 280ms var(--v2-ease); }
-.player-dialog::backdrop { background: rgb(7 8 10 / .74); }
 .player-dialog-content { padding: 0 20px max(20px, env(safe-area-inset-bottom)); }
 .player-dialog-handle { height: 24px; display: grid; place-items: start center; padding-top: 10px; touch-action: none; }
 .player-dialog-handle::before { content: ""; width: 32px; height: 4px; border-radius: 4px; background: #777b83; }
 .player-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
 .player-dialog-content > p { margin-bottom: 12px; }
 .player-dialog-content > .player-button + .player-button { margin-top: 8px; }
-@keyframes player-dialog-in { from { transform: translateY(24px); opacity: .7; } to { transform: none; opacity: 1; } }
 
 @media (hover: hover) {
   :is(a, button).player-row:hover, .player-shum-row:hover, .player-shell-icon:hover { background-color: var(--v2-raised); }
@@ -426,5 +423,4 @@ body:has(.player-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .bottom-nav-v2 .bottom-nav-slider:not([hidden]), .player-button { transition: none; }
   .player-button:active:not(:disabled), .player-shell-icon:active { transform: none; }
-  .player-dialog[open] { animation: none; }
 }

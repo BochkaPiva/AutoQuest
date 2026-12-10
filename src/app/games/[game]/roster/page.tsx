@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
@@ -65,8 +66,8 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
           {workspace.assignment && !roster?.lockedAt && <p className="roster-assignment"><Icon name="check" />
             <span>Вы в составе «{workspace.assignment.teamName}»{workspace.assignment.isGuest ? " · Гость" : ""}</span></p>}
           {workspace.assignment && (
-            <Link href={`/games/${gameId}${game.hasRoom ? "/room" : ""}`} className="button primary roster-login">
-              {game.hasRoom ? "Игровая комната" : "К игре"} <Icon name="arrow" /></Link>
+            <WorkspaceLink href={`/games/${gameId}${game.hasRoom ? "/room" : ""}`} className="button primary roster-login">
+              {game.hasRoom ? "Игровая комната" : "К игре"} <Icon name="arrow" /></WorkspaceLink>
           )}
           {workspace.guestInvites.map((invite) => (
             <article key={invite.teamId} className="crew-invite">

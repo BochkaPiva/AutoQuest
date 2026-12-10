@@ -13,10 +13,88 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
 });
 
+test("рабочее пространство раскрывается после проверки доступа и возвращает фильтр афиши", async ({ page, context }) => {
+  const access = "**/api/workspace-access?*";
+  const shift = page.locator(".workspace-shift");
+  await page.goto("/games");
+  await page.getByRole("button", { name: "Завершённые" }).click();
+  await expect(page).toHaveURL(/\/games\?status=finished$/);
+  const builder = page.getByRole("link", { name: "Организовать игру" });
+
+  let deny!: () => void;
+  const pendingAccess = new Promise<void>(resolve => { deny = resolve; });
+  await page.route(access, async route => {
+    await pendingAccess;
+    await route.fulfill({ status: 403 });
+  });
+  await builder.click();
+  await expect(shift).toBeVisible();
+  await expect(page.getByText("Проверяем доступ…")).toBeVisible();
+  await expect(shift).toBeHidden();
+  deny();
+  await expect(page.getByText("У тебя нет доступа к этому пространству.")).toBeVisible();
+  await expect(builder).toBeFocused();
+  await expect(page).toHaveURL(/\/games\?status=finished$/);
+  await page.unroute(access);
+
+  const allowed = page.waitForResponse(response => response.url().includes("/api/workspace-access?") && response.status() === 204);
+  await builder.click();
+  await allowed;
+  await expect(page.getByRole("heading", { name: "Конструктор игр" })).toBeVisible();
+  await expect(shift).toBeHidden();
+  await page.getByRole("link", { name: "На платформу" }).click();
+  await expect(page).toHaveURL(/\/games\?status=finished$/);
+  await expect(shift).toBeHidden();
+  await expect(page.getByRole("button", { name: "Завершённые" })).toHaveAttribute("aria-pressed", "true");
+
+  await context.setOffline(true);
+  await builder.click();
+  await expect(page.getByText("Нет связи. Повтори переход после подключения.")).toBeVisible();
+  await expect(shift).toBeHidden();
+  await context.setOffline(false);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    const cover = document.querySelector(".workspace-shift")!;
+    const changes = new MutationObserver(() => document.body.setAttribute("data-shift-played", ""));
+    changes.observe(cover, { attributeFilter: ["hidden"] });
+  });
+  await builder.click();
+  await expect(page.getByRole("heading", { name: "Конструктор игр" })).toBeVisible();
+  await expect(page.locator("body[data-shift-played]")).toHaveCount(0);
+});
+
+test("панель уведомлений остаётся поверх текущего экрана", async ({ page }) => {
+  for (const width of [393, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/account");
+    const opener = page.getByRole("button", { name: "Уведомления", exact: true });
+    await opener.click();
+    const panel = page.getByRole("dialog", { name: "Уведомления" });
+    await expect(panel).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(panel.getByRole("status")).toHaveText("Новых уведомлений нет");
+    const settings = panel.getByRole("link", { name: "Настройки уведомлений" });
+    const close = panel.getByRole("button", { name: "Закрыть уведомления" });
+    await page.keyboard.press("Tab");
+    await expect(settings).toBeFocused();
+    const settingsBox = (await settings.boundingBox())!;
+    const closeBox = (await close.boundingBox())!;
+    expect(settingsBox.x + settingsBox.width).toBeLessThan(closeBox.x);
+    await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    expect(await panel.evaluate(dialog => dialog.matches(":modal"))).toBe(width < 900);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});
+
 test("конструктор сохраняет очередь правок и разрешает конфликт без перезагрузки", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/games");
-  const builder = page.getByRole("link", { name: "Конструктор игр" });
+  const builder = page.getByRole("link", { name: "Организовать игру" });
   await expect(builder).toBeVisible();
   const mobileLink = (await builder.boundingBox())!;
   expect(mobileLink.x + mobileLink.width).toBeLessThanOrEqual(320);

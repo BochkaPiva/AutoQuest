@@ -2,18 +2,20 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ArrowRight, Clock3, Eye, Flag, Inbox, LayoutGrid, LockKeyhole, MapPin, NotebookText, UserRound, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { EntityMark, gameType, StatusLabel } from "./command-desk";
 import { CopyHandle } from "./control-interactions";
 import { controlUrl } from "./control-shell";
 import { eventTitle, handle, journalDate, journalZone, together, when, type ControlDetail, type ControlRow, type Decision } from "./control-data";
 import { ModerationForm } from "./moderation-form";
 
-export function DetailLine({ icon: Icon, title, sub, children, href }: {
-  icon?: typeof UserRound; title: string; sub?: string | null; children?: ReactNode; href?: string;
+export function DetailLine({ icon: Icon, title, sub, children, href, workspace }: {
+  icon?: typeof UserRound; title: string; sub?: string | null; children?: ReactNode; href?: string; workspace?: boolean;
 }) {
   const contents = <>{Icon && <Icon aria-hidden="true" />}<span><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
     {(children || href) && <span>{children ?? <ArrowRight />}</span>}</>;
-  return href ? <Link className="control-detail-line" href={href}>{contents}</Link> : <div className="control-detail-line">{contents}</div>;
+  const RowLink = workspace ? WorkspaceLink : Link;
+  return href ? <RowLink className="control-detail-line" href={href}>{contents}</RowLink> : <div className="control-detail-line">{contents}</div>;
 }
 
 export function Notice({ title, children, tone }: { title: string; children?: ReactNode; tone?: "success" | "danger" }) {
@@ -106,7 +108,7 @@ export function GameDetail({ row, detail, ownNickname, destination }: { row: Con
     <section><h3>Рабочие экраны</h3>
       <DetailLine icon={Eye} title="Анонс" sub="Просмотр" href={published && row.gameId ? `/games/${row.gameId}` : undefined}>{published ? null : "Недоступен"}</DetailLine>
       <DetailLine icon={Flag} title="Конструктор" sub="Версия маршрута" href={builder}>{builder ? null : "Недоступен"}</DetailLine>
-      <DetailLine icon={detail.operator ? LayoutGrid : LockKeyhole} title="Пульт диспетчера" href={row.gameId && detail.operator && published ? `/operations/${row.gameId}` : undefined}>
+      <DetailLine workspace icon={detail.operator ? LayoutGrid : LockKeyhole} title="Пульт диспетчера" href={row.gameId && detail.operator && published ? `/operations/${row.gameId}` : undefined}>
         {detail.operator && published ? null : "Недоступен"}</DetailLine>
       <DetailLine icon={finished ? LayoutGrid : LockKeyhole} title="Итоги" sub="После завершения"
         href={row.gameId && finished && detail.operator ? `/operations/${row.gameId}/results` : undefined}>{finished && detail.operator ? null : "Недоступны"}</DetailLine>

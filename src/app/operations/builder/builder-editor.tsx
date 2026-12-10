@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { SelectField } from "@/components/select-field";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Eye, File, GripVertical,
   LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Settings, Trash2, UserRound } from "lucide-react";
@@ -363,19 +364,19 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         <Image src="/brand/monogram.webp" alt="" width={40} height={30} />
       </Link>
       <Link href="/operations/builder" aria-current="true" onNavigate={guard}><LayoutGrid />Игры</Link>
-      <Link href="/operations" onNavigate={guard}><Route />Пульт</Link>
-      {canManageCities && <Link href="/operations/admin" onNavigate={guard}><MapPin />Города</Link>}
-      <Link href="/account" onNavigate={guard}><UserRound />Профиль</Link>
-      <Link className="builder-rail-settings" href="/account/settings" onNavigate={guard}><Settings />Настройки</Link>
+      <WorkspaceLink href="/operations" onNavigate={guard}><Route />Диспетчерская</WorkspaceLink>
+      {canManageCities && <WorkspaceLink href="/operations/admin" onNavigate={guard}><MapPin />Города</WorkspaceLink>}
+      <WorkspaceLink href="/account" onNavigate={guard}><UserRound />Профиль</WorkspaceLink>
+      <WorkspaceLink className="builder-rail-settings" href="/account/settings" onNavigate={guard}><Settings />Настройки</WorkspaceLink>
     </nav>
 
     <header className="builder-top">
       <div className="builder-breadcrumb"><span>MADZONE</span><span aria-hidden="true">/</span>
         <Link href="/operations/builder" onNavigate={guard}>Конструктор</Link><span aria-hidden="true">/</span><span>{title}</span>
       </div>
-      <Link className="builder-avatar" href="/account" aria-label={`Профиль · ${playerName}`} onNavigate={guard}>
+      <WorkspaceLink className="builder-avatar" href="/account" aria-label={`Профиль · ${playerName}`} onNavigate={guard}>
         {playerName.split(/[\s_-]+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("")}
-      </Link>
+      </WorkspaceLink>
       <div className="builder-mobile-top">
         {panel === "stage" || panel === "preview"
           ? <button className="builder-icon" type="button" aria-label={panel === "stage" ? "К этапам" : "К редактору"}
@@ -548,7 +549,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       <div className="builder-dock-actions">
         {panel === "preview" ? <button className="builder-secondary" type="button" onClick={closePreview}><ArrowLeft />К редактору</button>
           : readOnly && gameId ? <>
-            <Link className="builder-secondary" href={`/operations/${gameId}`}>Пульт игры</Link>
+            <WorkspaceLink className="builder-secondary" href={`/operations/${gameId}`} onNavigate={guard}>Пульт игры</WorkspaceLink>
             <Link className="builder-primary" href={`/games/${gameId}`}>Открыть анонс<ArrowRight /></Link>
           </> : readOnly ? <button className="builder-secondary" type="button" onClick={openPreview}><Eye />Предпросмотр</button> : <>
             {panel !== "announcement" && <button type="button" disabled={busy || !canSend} className="builder-secondary builder-check-route"
@@ -566,6 +567,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     </div>
 
     <dialog ref={modal} className="builder-dialog" aria-labelledby="builder-dialog-title" onClose={() => setDialog(undefined)}
+      data-confirmation={dialog === "publication" || dialog === "remove" || undefined}
       onCancel={event => { if (publishing) event.preventDefault(); }}>
       {dialog === "template" && <>
         <h2 id="builder-dialog-title">Новый этап</h2>

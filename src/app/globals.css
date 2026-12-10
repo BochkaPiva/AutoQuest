@@ -6,6 +6,7 @@
 @import "./entry.css";
 @import "./profile.css";
 @import "./player-v2.css";
+@import "./workspace-motion.css";
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -328,7 +329,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   .frame { width: calc(100% - 32px); }
   .brand img { width: clamp(111px, 33vw, 146px); height: auto; }
   .header-actions { gap: 8px; }
-  .nav-guide, .header-profile, .header-player-tools { display: none; }
+  .nav-guide, .header-profile { display: none; }
   .hero { grid-template-columns: 1fr; min-height: 0; margin-top: 11px; border-radius: 13px; }
   .hero-copy { padding: 28px clamp(19px, 5vw, 34px); }
   .hero-category { margin-bottom: 14px; }

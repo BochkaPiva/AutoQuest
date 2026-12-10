@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { ThemeControl } from "@/components/theme-control";
@@ -81,12 +82,12 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
           <p>Соблюдайте правила дорожного движения. Открывайте задания и вводите коды на остановке или передайте телефон штурману. Используйте только доступные участникам площадки.</p>
           {details?.lateBonuses && <p>Бонусные коды с открытых этапов можно вводить до завершения игры.</p>}
         </details>
-        <Link className="button primary announcement-action"
+        <WorkspaceLink className="button primary announcement-action"
           href={demo ? "/demo" : game?.phase === "finished" && !canSeeResults ? "/games"
             : `/games/${gameId}/${game?.phase === "finished" ? "results" : game?.hasRoom && game.phase === "live" ? "room" : "roster"}`}>
           {demo ? "Начать демо" : game?.phase === "finished" ? (canSeeResults ? "Итоги игры" : "К афише") : game?.hasRoom && game.phase === "live" ? "Игровая комната"
             : game?.registrationOpen ? "Подать заявку" : "Стартовый состав"}<Icon name="arrow" />
-        </Link>
+        </WorkspaceLink>
       </div>
     </main>
   );

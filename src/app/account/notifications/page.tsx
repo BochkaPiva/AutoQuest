@@ -1,15 +1,13 @@
 import Link from "next/link";
 import { requirePlayer } from "@/lib/supabase/profile-session";
-
-type CrewInvite = { id: string; teamName: string };
+import { playerNotifications } from "@/lib/player-notifications";
 
 export const metadata = { title: "Уведомления" };
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
   const { supabase } = await requirePlayer("/account/notifications");
-  const { data, error } = await supabase.rpc("team_workspace");
-  const invites = (data as { invites?: CrewInvite[] } | null)?.invites ?? [];
+  const { invites, error } = await playerNotifications(supabase);
   return <main className="player-page" id="main">
     <h1>Уведомления</h1>
     <div className="player-two-columns">

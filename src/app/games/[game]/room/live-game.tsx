@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type Ref } from "react";
 import { CodeInput, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
@@ -606,8 +607,8 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
   return (
     <section className="game-screen live-room" aria-label={`Игровая комната · ${room.teamName}`}>
       <header className="game-header">
-        <Link href={`/games/${game}`} className="icon-button" aria-label="К анонсу игры"><Icon name="back" /></Link>
-        <p><strong>{room.title}</strong><small>Игровая комната</small></p>
+        <WorkspaceLink href={`/games/${game}`} className="icon-button" aria-label="К анонсу игры"><Icon name="back" /></WorkspaceLink>
+        <p><strong data-workspace-heading>{room.title}</strong><small>Игровая комната</small></p>
         <span className="room-connection" data-status={connection}>
           {connection === "online" ? "Онлайн" : connection === "offline" ? "Нет связи" : "Доступ закрыт"}
         </span>

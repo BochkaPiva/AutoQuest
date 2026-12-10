@@ -109,7 +109,7 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
         <p>Отключение Telegram не удаляет аккаунт.</p>
         <button className={secondary} type="button" aria-haspopup="dialog"
           onClick={() => disconnect.current?.showModal()}>Отключить Telegram</button>
-        <PlayerDialog title="Отключить Telegram" dialog={disconnect}>
+        <PlayerDialog title="Отключить Telegram" dialog={disconnect} confirmation>
           <p>Уведомления через бота перестанут приходить. Аккаунт сохранится.</p>
           <form action={action} aria-busy={pending}>
             <button className="player-button player-button-danger player-button-wide" name="intent" value="disconnect"

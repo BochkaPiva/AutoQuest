@@ -1,0 +1,207 @@
+.workspace-shift {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+}
+.workspace-shift[hidden] { display: none; }
+.workspace-shift canvas { display: block; width: 100%; height: 100%; }
+.workspace-shift-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.workspace-shift-mark img { width: min(64vw, 284px); height: auto; }
+:root[data-mz-shifting] { overflow: hidden; overscroll-behavior: none; }
+[data-mz-shifting] .app-content { overscroll-behavior: none; }
+[data-workspace-press] { scale: .97; transition: scale 72ms var(--ease-standard); }
+[data-mz-shifting] :is(.bottom-nav-slider, .workspace-tab-slider) { transition: none; }
+.workspace-notice {
+  position: fixed;
+  z-index: 1001;
+  inset: max(12px, env(safe-area-inset-top)) 16px auto;
+  margin-inline: auto;
+  width: min(420px, calc(100% - 32px));
+  min-height: 48px;
+  padding: 8px 12px 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+.workspace-notice[data-error] { border-color: color-mix(in srgb, var(--negative) 42%, var(--line)); }
+.workspace-notice .icon-button { min-width: 44px; min-height: 44px; font-size: 23px; }
+.workspace-notice button.icon-button { border: 0; background: transparent; color: inherit; }
+.workspace-notice .icon-button:hover { background: var(--control-hover); }
+.workspace-exit { white-space: nowrap; }
+.workspace-kicker { color: var(--subtle); font-size: .79rem; font-weight: 650; }
+.workspace-library-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.workspace-library-top .brand { min-width: 0; }
+.workspace-library-top .brand img { max-width: 100%; height: auto; }
+.workspace-library-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+#main :is(h1,[data-workspace-heading])[tabindex="-1"]:focus { outline: none; }
+
+button:is(.header-utility, .player-shell-icon) {
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+.notification-panel {
+  position: fixed;
+  inset: var(--notice-top, 64px) var(--notice-right, 16px) auto auto;
+  z-index: 20;
+  width: min(420px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - var(--notice-top, 64px) - max(16px, env(safe-area-inset-bottom)));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  transform: translateY(-10px) scale(.98);
+  transform-origin: calc(100% - var(--notice-origin, 22px)) 0;
+  transition: opacity 180ms ease, transform 180ms var(--ease-standard), display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+.notification-panel[open] {
+  display: flex;
+  opacity: 1;
+  transform: none;
+  transition-duration: 240ms;
+}
+@starting-style {
+  .notification-panel[open] { opacity: 0; transform: translateY(-10px) scale(.98); }
+}
+.notification-panel::backdrop { background: rgb(7 8 10 / .38); }
+.notification-content { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+.notification-content > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 16px;
+  gap: 8px;
+}
+.notification-content h2 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.notification-content h2:focus { outline: none; }
+.notification-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.notification-actions > :is(a, button) {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background-color: transparent;
+  color: var(--subtle);
+  cursor: pointer;
+}
+.notification-actions svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.notification-actions > :is(a, button):focus-visible {
+  outline: 1px solid var(--subtle);
+  outline-offset: -5px;
+  color: var(--ink);
+}
+.notification-actions > :is(a, button):active { background: var(--control); }
+@media (hover: hover) {
+  .notification-actions > :is(a, button):hover { background: var(--control); color: var(--ink); }
+}
+.notification-items { overflow: auto; overscroll-behavior: contain; padding: 0 16px 12px; }
+.notification-items > p { margin: 0; color: var(--subtle); }
+.notification-items .notification-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 43px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: .88rem;
+}
+.notification-empty svg { width: 16px; height: 16px; stroke-width: 1.65; }
+.notification-items ul { padding: 0; margin: 0 0 12px; list-style-type: none; }
+.notification-items li { border-bottom: 1px solid var(--line); }
+.notification-items li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; min-height: 48px; }
+.notification-items li small { display: block; color: var(--subtle); }
+.notification-items li a svg { width: 16px; flex: none; color: var(--subtle); }
+.notification-items li a:hover strong { color: var(--accent); }
+.notification-items .section-guide { display: inline-flex; align-items: center; min-height: 44px; }
+body:has(.notification-panel[open]:modal), body:has(.notification-panel[open]:modal) > .app-content { overflow: hidden; }
+
+:is(.player-dialog, .control-dialog) {
+  --dialog-from: translateY(20px);
+  opacity: 0;
+  transform: var(--dialog-from);
+  transition: opacity 180ms ease, transform 180ms var(--ease-standard), display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+:is(.player-dialog, .control-dialog)[open] { opacity: 1; transform: none; transition-duration: 220ms; }
+.player-dialog::backdrop { background: rgb(7 8 10 / .56); }
+.player-dialog[data-confirmation] {
+  --dialog-from: scale(.96);
+  inset: 0;
+  width: min(440px, calc(100vw - 32px));
+  height: fit-content;
+  margin: auto;
+  border-radius: 20px;
+}
+.player-dialog[data-confirmation] .player-dialog-content { padding: 16px 20px 20px; }
+.theme-control[open] .theme-options { animation: workspace-popover-in 170ms var(--ease-standard); transform-origin: right top; }
+.player-profile-grid .profile-copy .profile-icon svg { width: 18px; height: 18px; }
+.profile-copy .profile-icon[data-status="copied"] svg { animation: workspace-copy-in 160ms var(--ease-standard); }
+@keyframes workspace-copy-in { from { opacity: .4; scale: .86; } }
+@keyframes workspace-popover-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.control-dialog[data-confirmation] { --dialog-from: scale(.96); }
+@starting-style {
+  :is(.player-dialog, .control-dialog)[open] { opacity: 0; transform: var(--dialog-from); }
+}
+@media (min-width: 900px) {
+  :is(.player-dialog, .control-dialog) { --dialog-from: scale(.96); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .builder-dialog[open] { animation: workspace-dialog-in 220ms var(--ease-standard); --dialog-from: scale(.96); }
+  @media (max-width: 899px) {
+    .builder-dialog[open]:not([data-confirmation]) { --dialog-from: translateY(20px); }
+  }
+}
+@keyframes workspace-dialog-in {
+  from { opacity: 0; transform: var(--dialog-from); }
+}
+
+@media (max-width: 899px) {
+  .notification-panel { inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); width: auto; }
+  .control .control-bottom {
+    height: calc(76px + env(safe-area-inset-bottom));
+    padding: 5px 12px calc(9px + env(safe-area-inset-bottom));
+    isolation: isolate;
+  }
+  .control .control-bottom a { position: relative; font-weight: 450; }
+  .control .control-bottom a[aria-current="page"] { font-weight: 650; }
+  .workspace-tab-slider {
+    position: absolute;
+    inset: 6px auto calc(9px + env(safe-area-inset-bottom)) 12px;
+    width: calc((100% - 24px) / 4);
+    border-radius: 18px;
+    background: light-dark(#e2e4e9, #ffffff12);
+    z-index: -1;
+    transform: translateX(calc(var(--active-tab) * 100%));
+    transition: transform 280ms cubic-bezier(.22, 1, .36, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.notification-panel, .player-dialog, .control-dialog), :is(.notification-panel, .player-dialog, .control-dialog)[open], .theme-control[open] .theme-options {
+    transform: none; transition: none; animation: none;
+  }
+  .workspace-tab-slider { transition: none; }
+}

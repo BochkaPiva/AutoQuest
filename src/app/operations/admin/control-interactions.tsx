@@ -93,13 +93,13 @@ export function CopyHandle({ value }: { value: string }) {
   }}>{message === "Ник скопирован" ? <Check /> : <Copy />}</button><span role="status">{message}</span></span>;
 }
 
-export function ControlDialog({ title, trigger, children, danger = false, primary = false, onClose }: {
-  title: string; trigger: ReactNode; children: ReactNode; danger?: boolean; primary?: boolean; onClose?: () => void;
+export function ControlDialog({ title, trigger, children, danger = false, primary = false, confirmation = false, onClose }: {
+  title: string; trigger: ReactNode; children: ReactNode; danger?: boolean; primary?: boolean; confirmation?: boolean; onClose?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   function close() { ref.current?.close(); }
   return <><button type="button" className={`control-button ${danger ? "is-danger" : primary ? "is-primary" : ""}`} onClick={() => ref.current?.showModal()}>{trigger}</button>
-    <dialog ref={ref} className="control-dialog" aria-label={title} onClose={onClose}
+    <dialog ref={ref} className="control-dialog" data-confirmation={confirmation || undefined} aria-label={title} onClose={onClose}
       onCancel={event => { if (ref.current?.querySelector('[aria-busy="true"]')) event.preventDefault(); }}>
       <div className="control-dialog-head"><h2>{title}</h2><button className="control-icon" type="button" aria-label="Закрыть"
         onClick={() => { if (!ref.current?.querySelector('[aria-busy="true"]')) close(); }}><X /></button></div>

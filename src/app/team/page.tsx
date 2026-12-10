@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
 import { PlayerCard } from "@/components/player-card";
 import { ThemeControl } from "@/components/theme-control";
+import { NotificationPanel } from "@/components/notification-panel";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerHandle } from "@/lib/player-identity";
 import { teamPictureUrl, type TeamCreation, type TeamProfile } from "@/lib/team-moderation";
@@ -36,8 +37,14 @@ type CrewDetails = {
   outgoing: { id: string; nickname: string | null }[];
 };
 
+function CrewMobileTools({ cover }: { cover?: boolean }) {
+  return <div className={cover ? "crew-cover-theme mobile-theme" : "mobile-theme"}>
+    <div className="header-player-tools"><NotificationPanel className="header-utility" /><ThemeControl /></div>
+  </div>;
+}
+
 function CrewHeader() {
-  return <header className="crew-heading"><h1>Команда</h1><span className="mobile-theme"><ThemeControl /></span></header>;
+  return <header className="crew-heading"><h1>Команда</h1><CrewMobileTools /></header>;
 }
 
 function CrewSheet({ team, details, profile }: { team: Crew; details: CrewDetails | null; profile: TeamProfile | null }) {
@@ -51,7 +58,7 @@ function CrewSheet({ team, details, profile }: { team: Crew; details: CrewDetail
         <Image src="/images/crew-night.webp" alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 94vw, 1190px" preload />
         <div className="crew-cover-heading"><p>Основной экипаж{details?.city ? ` · ${details.city}` : ""}</p>
           <h1>{team.name}</h1><p className="crew-cover-role">{crewRole} · {team.members.length} в составе</p></div>
-        <span className="crew-cover-theme mobile-theme"><ThemeControl /></span>
+        <CrewMobileTools cover />
       </div>
       <section className="crew-identity" aria-label="Ваш экипаж">
         <span className="crew-crest" aria-hidden="true">{profile?.hasPicture
@@ -112,7 +119,7 @@ function CrewEmpty({ workspace, canJoin, creation }: { workspace: Workspace; can
     <>
       <div className="crew-empty-top">
         <Link href="/games" aria-label="MADZONE, афиша игр"><Image src="/brand/monogram.webp" alt="" width={58} height={34} /></Link>
-        <span className="mobile-theme"><ThemeControl /></span>
+        <CrewMobileTools />
       </div>
       <section className="crew-empty" aria-labelledby="crew-empty-title">
         <Image className="crew-shum" src="/images/shum.webp" alt="" width={310} height={249} preload />

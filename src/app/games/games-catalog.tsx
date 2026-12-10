@@ -3,6 +3,7 @@
 import { SelectField } from "@/components/select-field";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { GameCard } from "@/components/game-card";
 import { useDemoSession } from "@/lib/demo-session";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
@@ -23,9 +24,15 @@ export function GamesCatalog({ announcements, cities, defaultCity, unavailable }
   const finished = Boolean(session && (session.index >= demoTasks.length || session.deadline <= openedAt));
   const active = Boolean(session && !finished);
   const phase = finished ? "finished" : active ? "live" : "upcoming";
-  const [picked, setPicked] = useState<(typeof filters)[number]["id"] | null>(null);
-  const filter = picked ?? phase;
-  const [city, setCity] = useState(defaultCity);
+  const search = useSearchParams();
+  const filter = filters.find(item => item.id === search.get("status"))?.id ?? phase;
+  const selectedCity = search.get("city");
+  const city = selectedCity === "" || cities.some(item => item.slug === selectedCity) ? selectedCity ?? defaultCity : defaultCity;
+  function choose(name: "status" | "city", value: string) {
+    const url = new URL(location.href);
+    url.searchParams.set(name, value);
+    window.history.replaceState(null, "", url);
+  }
   const visibleGames = announcements.filter((game) =>
     (game.phase ?? "upcoming") === filter && (!city || game.city.slug === city),
   );
@@ -34,11 +41,11 @@ export function GamesCatalog({ announcements, cities, defaultCity, unavailable }
     <div className="games-toolbar">
       <div className="game-filters" role="group" aria-label="Статус игры">
         {filters.map((item) => <button key={item.id} type="button" aria-pressed={filter === item.id}
-          aria-controls="game-catalog-results" onClick={() => setPicked(item.id)}><span>{item.label}</span></button>)}
+          aria-controls="game-catalog-results" onClick={() => choose("status", item.id)}><span>{item.label}</span></button>)}
       </div>
       {cities.length > 1 && <div className="game-city-filter">
         <label htmlFor="game-city">Город</label>
-        <SelectField id="game-city" ariaLabel="Город" value={city} onValueChange={setCity}
+        <SelectField id="game-city" ariaLabel="Город" value={city} onValueChange={value => choose("city", value)}
           options={[{ value: "", label: "Все города" }, ...cities.map(({ slug, name }) => ({ value: slug, label: name }))]} />
       </div>}
     </div>

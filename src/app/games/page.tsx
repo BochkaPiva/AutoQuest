@@ -5,6 +5,7 @@ import { type Announcement } from "@/lib/game-registration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import type { PlayerCity } from "@/lib/player-identity";
 import { requirePlayer } from "@/lib/supabase/profile-session";
+import { WorkspaceLink } from "@/components/workspace-transition";
 import { GamesCatalog } from "./games-catalog";
 
 export const metadata: Metadata = { title: "Игры" };
@@ -23,9 +24,9 @@ export default async function GamesPage() {
     <header className="section-heading games-heading">
       <h1>Игры</h1>
       <Link href="/how-to-play" className="section-guide">Как играть</Link>
-      {canBuild && <Link href="/operations/builder" className="button primary games-builder-link">
-        <Route aria-hidden="true" />Конструктор игр
-      </Link>}
+      {canBuild && <WorkspaceLink href="/operations/builder" className="button primary games-builder-link">
+        <Route aria-hidden="true" />Организовать игру
+      </WorkspaceLink>}
     </header>
     {(reply.error || citiesReply.error) && <form className="games-load-error" action="/games">
       <p className="form-note error" role="alert">{reply.error ? "Не удалось загрузить афишу." : "Не удалось загрузить список городов."}</p>

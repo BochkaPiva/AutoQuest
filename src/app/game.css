@@ -529,13 +529,11 @@
     font-weight: 640;
   }
   .bottom-nav a svg { width: 24px; height: 24px; }
-  .bottom-nav a > span:first-of-type:not(.bottom-nav-pending) { white-space: nowrap; }
+  .bottom-nav a > span:first-of-type { white-space: nowrap; }
   .bottom-nav a[aria-current="page"] { color: var(--accent); }
   .bottom-nav a[aria-current="page"][data-section="game"] svg { stroke-width: 2.2; }
   .bottom-nav a[aria-current="page"][data-section="game"] svg path:last-child { fill: color-mix(in srgb, currentColor 28%, transparent); }
   .bottom-nav a:focus-visible { outline-offset: -3px; }
-  .bottom-nav a:has(.bottom-nav-pending) { color: var(--accent); }
-  .bottom-nav-pending { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: currentColor; top: 3px; }
   .game-card { min-height: clamp(352px, 106vw, 445px); max-width: none; }
   .game-panel { padding: var(--space-3); }
   .game-filters button span { padding-inline: var(--space-2); }

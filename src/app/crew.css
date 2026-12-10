@@ -28,6 +28,7 @@
 }
 .crew-hero .crew-heading { padding: clamp(12px, 4vw, 24px) var(--space-4); }
 .crew-hero .theme-control summary { color-scheme: dark; }
+.crew-cover-theme .header-utility { color: #f2f3f5; }
 .crew-hero .theme-options, .announcement-hero .theme-options { color-scheme: dark; }
 .crew-hero :focus-visible, .announcement-hero :focus-visible { outline-color: var(--action); }
 .crew-identity {
