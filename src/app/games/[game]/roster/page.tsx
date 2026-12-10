@@ -3,7 +3,6 @@ import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
-import { ThemeControl } from "@/components/theme-control";
 import { gameDate, gameTime, guestLabels, isGameId, type Announcement, type RosterWorkspace } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerHandle } from "@/lib/player-identity";
@@ -36,7 +35,6 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
       <header className="roster-top">
         <Link href={game ? `/games/${gameId}` : "/games"} className="back-link"><Icon name="back" />
           <span><strong>Заявка на игру</strong><small>{game?.title ?? "Игры"}</small></span></Link>
-        <span className="mobile-theme"><ThemeControl /></span>
       </header>
       <div className="roster-intro">
         <h1>{roster?.lockedAt && game ? game.title : "Стартовый состав"}</h1>

@@ -25,6 +25,7 @@ const errors: Record<string, string> = {
   builder_invalid_hints: "Проверь содержимое подсказок, шаг показа и задержку.",
   builder_invalid_preparation: "Проверь длину описания территории и списка снаряжения.",
   builder_invalid_review_solution: "Разбор загадки должен быть не длиннее 2500 символов.",
+  builder_allowance_used: "Свободных допусков нет. Уже отправленные игры учитываются в резерве.",
   builder_invalid_code: "Используй пять латинских букв или цифр в каждом коде.",
   builder_duplicate_code: "Одинаковый код может встречаться в маршруте только один раз.",
   builder_required_code: "Добавь обязательный код на каждом этапе.",

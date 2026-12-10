@@ -66,7 +66,10 @@ export type BuilderPayload = {
   stages: BuilderStage[];
 };
 
-export type BuilderCity = { slug: string; name: string; timeZone: string; remaining?: number | null };
+export type BuilderCity = { slug: string; name: string; timeZone: string; remaining?: number | null; reserved?: number; requiresMfa?: boolean };
+export function builderHasQuota(city: BuilderCity) {
+  return city.remaining == null || city.remaining > (city.reserved ?? 0);
+}
 export type BuilderSummary = {
   id: string;
   title: string;
@@ -81,7 +84,7 @@ export const builderStatus = {
   draft: "Черновик", published: "Опубликована", pending: "На согласовании",
   changes_requested: "На доработке", rejected: "Отклонена", archived: "В архиве",
 } as const;
-export type BuilderDraft = BuilderSummary & { payload: BuilderPayload; canDecide?: boolean };
+export type BuilderDraft = BuilderSummary & { payload: BuilderPayload; canDecide?: boolean; quotaReserved?: boolean };
 export type BuilderWorkspace = { cities: BuilderCity[]; drafts: BuilderSummary[]; draft: BuilderDraft | null };
 export type BuilderIssue = { field: string; message: string; step?: string };
 

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { isCanonicalAuthRequest, serverSupabase } from "@/lib/supabase/server";
 import { authCookieOptions, siteOrigin } from "@/lib/config";
-import { authDestination, authDestinationCookie, securityEmailIntentCookie, signInUrl } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination, authDestinationCookie, securityEmailIntentCookie, signInUrl } from "@/lib/auth-destination";
 import { telegramLinkIntentCookie } from "@/lib/telegram-connection";
 import { clearEmailAttempt, readEmailAttempt, writeEmailAttempt } from "@/lib/supabase/email-attempt";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
@@ -36,7 +36,7 @@ export async function emailLogin(previous: LoginState, form: FormData): Promise<
         : error.status === 429 ? "Слишком много попыток. Попробуйте чуть позже."
         : "Код неверный или устарел. Проверьте его или запросите новый." };
     await clearEmailAttempt();
-    redirect(await destinationAfterSignIn(supabase, form.get("next")));
+    redirect(authArrivalUrl(await destinationAfterSignIn(supabase, form.get("next"))), "replace");
   }
 
   if (intent !== "send" && intent !== "resend") return { ...previous, error: "Выберите действие." };

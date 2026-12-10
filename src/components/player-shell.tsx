@@ -30,7 +30,7 @@ export function PlayerHeader() {
       <Link className="player-shell-back" href="/account"><ChevronLeft aria-hidden="true" />Профиль</Link>}
     <div className="player-shell-actions">
       <NotificationPanel className="player-shell-icon" />
-      <Link className="player-shell-icon" aria-label="Настройки" href="/account/settings"><Settings aria-hidden="true" /></Link>
+      {pathname === "/account" && <Link className="player-shell-icon" aria-label="Настройки" href="/account/settings"><Settings aria-hidden="true" /></Link>}
     </div>
   </header>;
 }

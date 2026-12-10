@@ -7,8 +7,8 @@ import "./security.css";
 export const metadata = { title: "Безопасность" };
 export const dynamic = "force-dynamic";
 
-export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next: destination } = await searchParams;
+export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ next?: string; arrival?: string }> }) {
+  const { next: destination, arrival } = await searchParams;
   const requested = authDestination(destination ?? "/account/settings");
   const next = requested === "/account/security" ? "/account/settings" : requested;
   const { supabase } = await requirePlayer("/account/security");
@@ -18,7 +18,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     <header className="security-top"><Link href={next}>← <span>Двухфакторная защита</span></Link></header>
     <section className="security-shell">
       {error ? <p className="form-note error" role="alert">Не удалось загрузить настройки безопасности. <Link href={secondFactorUrl(next)}>Обновить</Link></p>
-        : <SecurityForm next={next} factors={factors} />}
+        : <SecurityForm next={next} factors={factors} arrival={arrival === "1"} />}
     </section>
   </main>;
 }

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Settings, UserRound } from "lucide-react";
 import { Brand } from "./brand";
-import { ThemeControl } from "./theme-control";
 import { isEntryPath } from "@/lib/auth-destination";
 import { isProfileV2, PlayerHeader } from "./player-shell";
 import { workspaceFor } from "@/lib/workspace-path";
@@ -30,9 +29,8 @@ export function SiteHeader() {
         <Link className="nav-guide" href="/how-to-play" aria-current={guide ? "page" : undefined}>Как играть</Link>
         {playerTools && <div className="header-player-tools">
           <NotificationPanel className="header-utility" />
-          <Link className="header-utility" aria-label="Настройки" href="/account/settings"><Settings aria-hidden="true" /></Link>
+          {pathname === "/account" && <Link className="header-utility" aria-label="Настройки" href="/account/settings"><Settings aria-hidden="true" /></Link>}
         </div>}
-        <ThemeControl />
         <Link className="header-profile" href="/account" aria-label="Профиль"
           aria-current={profile ? "page" : undefined}><UserRound aria-hidden="true" /><span>Профиль</span></Link>
       </nav>

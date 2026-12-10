@@ -11,6 +11,8 @@ import { normalizeHandle, playerHandle } from "@/lib/player-identity";
 import { PlayerMark } from "@/components/player-mark";
 import { findPlayerByHandle } from "@/app/player-lookup";
 import { addManagedCity, changeCityAccess } from "./actions";
+import { auditLabel } from "./control-data";
+import { RoleFields, roleTerm } from "./role-fields";
 
 const securityUrl = secondFactorUrl("/operations/admin");
 type City = CityAdministration["cities"][number];
@@ -130,7 +132,7 @@ export function CityAccess({ city, owner, view, history, request }: {
     {view === "history" && <section className="city-history" aria-label="Журнал назначений">
       <h3>Журнал назначений</h3>
       {history === null ? <p className="form-note">Журнал недоступен.</p> : !history.length ? <p className="form-note">Записей пока нет.</p> :
-        <ul>{history.map(event => <li key={event.id}><strong>{event.action === "create_city" ? "Город добавлен" : cityActions[event.action]}</strong>
+        <ul>{history.map(event => <li key={event.id}><strong>{cityActions[event.action as CityAction] ?? auditLabel(event.action)}</strong>
           <small>{[event.actor && `@${event.actor}`, event.player && `@${event.player}`, event.at.slice(0, 10)].filter(Boolean).join(" · ")}</small></li>)}</ul>}
     </section>}
     <div className="city-access-counters">
@@ -141,7 +143,7 @@ export function CityAccess({ city, owner, view, history, request }: {
     {view !== "history" && <form className="city-access-form city-assignment-form" action={submit} aria-busy={pending}>
       <h3>Назначить игрока</h3>
       <input type="hidden" name="city" value={city.slug} />
-      {action === "grant_author" && <input type="hidden" name="invite" value={request} />}
+      <input type="hidden" name="request" value={request} />
       <SelectField label="Роль и действие" name="action" value={action} onValueChange={value => setAction(value as CityAction)} required
         options={[{ value: "", label: "Выберите действие" }, ...options.map(value => ({ value, label: cityActions[value] }))]} />
       {action && action !== "cancel_invite" && action !== "revoke_admin" && action !== "appoint_self" &&
@@ -153,13 +155,19 @@ export function CityAccess({ city, owner, view, history, request }: {
       {operator && <SelectField label="Игра" name="game" required
         options={[{ value: "", label: "Выберите игру" }, ...city.games.map(game => ({ value: game.id, label: game.title }))]} />}
       {action === "invite" && <p className="city-factor"><ShieldCheck size={18} />Назначение вступит в силу после принятия и подтверждения 2FA.</p>}
+      {(action === "grant_author" || action === "invite") && <RoleFields key={`${action}:${nickname}`}
+        limit={action === "grant_author" ? city.authorGrants?.find(grant => grant.nickname === normalizeHandle(nickname))?.remaining ?? 1 : undefined}
+        expiresAt={city.authorGrants?.find(grant => grant.nickname === normalizeHandle(nickname))?.expiresAt} />}
       <Feedback state={state} />
       {action && <button className="button primary" disabled={pending || action === "invite" && lookup?.nickname !== candidate}>{pending ? "Подтверждаем…" :
         action === "invite" ? "Отправить приглашение" : cityActions[action]}</button>}
     </form>}
     <div className="city-access-directory">
       {city.teams.length > 0 && <details><summary>Команды</summary><ul>{city.teams.map(team => <li key={team}>{team}</li>)}</ul></details>}
-      {city.authors.length > 0 && <details><summary>Картографы</summary><ul>{city.authors.map(author => <li key={author}>@{author}</li>)}</ul></details>}
+      {city.authors.length > 0 && <details><summary>Организаторы</summary><ul>{city.authors.map(author => {
+        const grant = city.authorGrants?.find(entry => entry.nickname === author);
+        return <li key={author}>@{author}{grant && ` · ${grant.remaining == null ? "Без лимита" : `Осталось игр ${grant.remaining}`} · ${roleTerm(grant.expiresAt)}`}</li>;
+      })}</ul></details>}
       {city.games.some(game => game.operators.length) && <details><summary>Диспетчеры игр</summary><ul>
         {city.games.filter(game => game.operators.length).map(game => <li key={game.id}>{game.title} · {game.operators.map(nick => `@${nick}`).join(", ")}</li>)}
       </ul></details>}

@@ -13,13 +13,14 @@ test("комната сохраняет коды без сети и подтве
   await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
 
   const viewport = page.viewportSize()!;
-  await page.setViewportSize({ ...viewport, height: 640 });
+  await page.setViewportSize({ ...viewport, height: 520 });
   await page.goto("/account");
   const nav = page.getByRole("navigation", { name: "Разделы MADZONE" });
   await expect(nav.getByRole("link", { name: "Профиль" })).toHaveAttribute("aria-current", "page");
   const labels = await nav.locator("a > span:first-of-type").evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
   expect(new Set(labels).size).toBe(1);
   const top = (await nav.boundingBox())!.y;
+  expect(await page.locator(".app-content").evaluate(elem => elem.scrollHeight)).toBeGreaterThan(top);
   await page.locator(".app-content").evaluate(elem => { elem.scrollTop = elem.scrollHeight; });
   await expect.poll(async () => (await nav.boundingBox())!.y).toBe(top);
   await expect.poll(() => page.locator(".app-content").evaluate(elem => elem.scrollTop)).toBeGreaterThan(0);

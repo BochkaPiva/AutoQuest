@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { EntityMark, gameType, StatusLabel } from "./command-desk";
 import { CopyHandle } from "./control-interactions";
+import { CityDecision } from "./control-city-actions";
+import { roleTerm } from "./role-fields";
 import { controlUrl } from "./control-shell";
 import { eventTitle, handle, journalDate, journalZone, together, when, type ControlDetail, type ControlRow, type Decision } from "./control-data";
 import { ModerationForm } from "./moderation-form";
@@ -26,13 +28,16 @@ function decisionLine(decision?: Decision, zone?: string) {
   return decision && together(decision.date ? when(decision.date, zone) : undefined, handle(decision.actor), decision.reason);
 }
 
-export function PlayerDetail({ row, detail, destination }: { row: ControlRow; detail: ControlDetail; destination: string }) {
+export function PlayerDetail({ row, detail, destination, cities, ownNickname }: {
+  row: ControlRow; detail: ControlDetail; destination: string; cities: { slug: string; name: string }[]; ownNickname: string | null;
+}) {
   const restricted = row.status === "restricted";
   const authors = detail.authors ?? [];
+  const owner = detail.owner ?? row.owner;
   const allowance = authors.some(author => author.remaining === null) ? "Без лимита" : authors.reduce((sum, author) => sum + (author.remaining ?? 0), 0);
   const scopes = [
     { title: "Игрок", scope: "Платформа · базовый доступ" },
-    ...(row.owner ? [{ title: "Владелец платформы", scope: "Все города · системная роль" }] : []),
+    ...(owner ? [{ title: "Главный администратор", scope: together("Все города", roleTerm(detail.ownerExpiresAt)) }] : []),
     ...(detail.commands ?? []).map(city => ({ title: "Комендант", scope: city })),
     ...authors.map(author => ({ title: "Организатор", scope: author.name })),
     ...((detail.operators ?? []) as { name: string; date: string; zone: string }[]).map(game => ({ title: "Диспетчер", scope: together(game.name, when(game.date, game.zone, "date")) })),
@@ -42,9 +47,20 @@ export function PlayerDetail({ row, detail, destination }: { row: ControlRow; de
       <p>{together(row.name, row.city)}</p></div><StatusLabel state={row.status} /></header>
     <section><h3>Экипаж</h3><DetailLine icon={UsersRound} title={row.team ?? "Без экипажа"} sub={row.team ? detail.crewRole : undefined}
       href={row.teamId ? controlUrl("teams", { item: row.teamId }) : undefined} /></section>
-    <section><h3>Полномочия</h3><div className="control-scopes">{scopes.map(({ title, scope }, index) => <div key={index}><strong>{title}</strong><small>{scope}</small></div>)}</div></section>
+    <section><h3>Полномочия</h3><div className="control-scopes">{scopes.map(({ title, scope }, index) => <div key={index}><strong>{title}</strong><small>{scope}</small></div>)}</div>
+      {row.nickname && <div className="control-actions">
+        {cities.length > 0 && <CityDecision action="grant_author" label="Назначить организатором" name={row.name ?? row.nickname}
+          player={row.nickname} cities={cities} destination={destination} request={randomUUID()} />}
+        {cities.length > 0 && <CityDecision action="invite" label="Назначить комендантом" name={row.name ?? row.nickname}
+          player={row.nickname} cities={cities} destination={destination} request={randomUUID()} />}
+        {row.nickname !== ownNickname && <CityDecision action="grant_owner" label={owner ? "Изменить срок администратора" : "Назначить главным админом"}
+          name={row.name ?? row.nickname} player={row.nickname} destination={destination} request={randomUUID()} expiresAt={detail.ownerExpiresAt} />}
+        {owner && row.nickname !== ownNickname && <CityDecision action="revoke_owner" label="Отозвать права администратора"
+          name={row.name ?? row.nickname} player={row.nickname} destination={destination} request={randomUUID()} />}
+      </div>}
+    </section>
     <section><h3>Допуски к новым играм</h3><DetailLine icon={Flag} title="Осталось допусков" sub="По действующим назначениям">{allowance}</DetailLine></section>
-    <section><h3>Доступ к платформе</h3>{row.owner ? <Notice title="Системный владелец">Действия с этим доступом недоступны.</Notice> : <>
+    <section><h3>Доступ к платформе</h3>{owner ? <Notice title="Главный администратор">Назначение можно изменить в полномочиях.</Notice> : <>
       {restricted && <Notice title="Доступ ограничен" tone="danger">{decisionLine(detail.decision, row.zone) || row.restriction}</Notice>}
       {!restricted && detail.protectedPlayer ? <Notice title="Полномочия действуют">Сначала передай полномочия этого игрока.</Notice>
         : <div className="control-actions"><ModerationForm request={randomUUID()} target={row.id} reason destination={destination} danger={!restricted}

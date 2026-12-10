@@ -74,6 +74,9 @@ export type Database = {
 "command_catalog":
 { Args: { "city"?: string,"item"?: string,"kind"?: string,"page_offset"?: number,"page_size"?: number,"search"?: string,"section": string,"since"?: string,"state"?: string,"until_date"?: string }; Returns: Json
                            },
+"command_change_role":
+{ Args: { "city"?: string,"games"?: number,"nickname": string,"request_id": string,"role_name": string,"term_until"?: string }; Returns: string
+                           },
 "command_city_summary":
 { Args: { "city": string }; Returns: Json
                            },

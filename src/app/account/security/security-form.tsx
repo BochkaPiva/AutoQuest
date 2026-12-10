@@ -6,10 +6,10 @@ import { Copy, QrCode, ShieldCheck } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import { setupTotp, verifyTotp, type SecurityState } from "./actions";
 
-export function SecurityForm({ factors, next }: { factors: { id: string; label: string }[]; next: string }) {
+export function SecurityForm({ factors, next, arrival }: { factors: { id: string; label: string }[]; next: string; arrival: boolean }) {
   const [state, submit, pending] = useActionState(async (previous: SecurityState, form: FormData) => {
     if (form.get("intent") === "setup") return setupTotp();
-    return { ...previous, ...await verifyTotp(next, form) };
+    return { ...previous, ...await verifyTotp(next, form, arrival) };
   }, {});
   const enrollment = state.enrollment;
   const [code, setCode] = useState("");

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { normalizeHandle } from "@/lib/player-identity";
-import { authDestination } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination } from "@/lib/auth-destination";
 import { siteOrigin } from "@/lib/config";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { jsonObject } from "@/lib/supabase/json";
@@ -47,7 +47,7 @@ export async function passwordEntry(next: string, method: "login" | "signup", _:
   if (error) return { error: error.status === 429 ? "Слишком много попыток. Попробуй чуть позже."
     : method === "signup" ? "Аккаунт создан. Войди по нику и паролю."
       : "Неверный ник или пароль." };
-  redirect(await destinationAfterSignIn(supabase, next));
+  redirect(authArrivalUrl(await destinationAfterSignIn(supabase, next)), "replace");
 }
 
 export async function requestPasswordRecovery(_: PasswordState, form: FormData): Promise<PasswordState> {

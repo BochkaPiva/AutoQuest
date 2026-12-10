@@ -191,7 +191,7 @@ body:has(.work-shell) > .bottom-nav, .app-content:has(.work-shell) > .site-heade
   padding-inline:var(--work-edge); border-bottom:1px solid var(--line); color:var(--subtle);
 }
 .work-desktop span { padding-inline:8px; }
-.work-top-settings,.work-back { display:grid; place-items:center; width:44px; height:44px; flex:none; }
+.work-top-exit,.work-back { display:grid; place-items:center; width:44px; height:44px; flex:none; }
 .work-back,.work-mobile { display:none; }
 .ops-frame.work-shell { max-width:none; padding:0; }
 .work-shell .ops-console,.work-shell .ops-workspace { display:block; }

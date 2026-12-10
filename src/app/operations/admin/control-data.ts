@@ -12,6 +12,7 @@ export type ControlRow = {
 export type Catalog = { rows: ControlRow[]; total: number; pending: number; reviewed: number };
 export type Decision = { action?: string; date: string | null; actor: string | null; reason: string | null };
 export type ControlDetail = {
+  owner?: boolean; ownerExpiresAt?: string | null;
   crewRole?: string; commands?: string[]; authors?: { name: string; remaining: number | null }[];
   operators?: { name: string; date: string; zone: string }[] | string[]; phase?: string; operator?: boolean;
   protectedPlayer?: boolean; runExists?: boolean;
@@ -28,6 +29,8 @@ export const auditLabels: Record<string, string> = {
   invite: "Приглашён комендант", appoint_self: "Комендант назначен", accept: "Комендант назначен", decline: "Приглашение отклонено",
   cancel_invite: "Приглашение отозвано", revoke_admin: "Права коменданта отозваны", create_city: "Город добавлен",
   grant_author: "Выдан допуск организатора", grant_one_game: "Выдан допуск на одну игру", revoke_author: "Допуск организатора отозван",
+  set_author_role: "Изменены срок и лимит организатора", set_commander_term: "Назначение коменданта обновлено",
+  set_platform_admin: "Назначен главный администратор", revoke_platform_admin: "Отозваны права главного администратора",
   grant_operator: "Назначен диспетчер", revoke_operator: "Допуск диспетчера отозван",
   grant_captain: "Выдан допуск капитана", revoke_captain: "Допуск капитана отозван",
   restrict_player: "Доступ ограничен", restore_player: "Доступ восстановлен", archive_game: "Игра в архиве", archive_draft: "Черновик в архиве",

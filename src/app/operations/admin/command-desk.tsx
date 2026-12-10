@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, Flag, Inbox, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, Check, ChevronRight, Flag, Inbox, MapPin, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { PlayerMark } from "@/components/player-mark";
 import { avatarUrl } from "@/lib/player-card";
@@ -46,51 +46,61 @@ export function CityTable({ cities, selected, fields }: { cities: ControlCity[];
   </table></div>;
 }
 
-export function OverviewPanel({ overview, city, reviews, reviewCount, launches }: {
-  overview: Overview; city?: ControlCity; reviews: ControlRow[]; reviewCount: number; launches: ControlRow[];
+export function OverviewPanel({ overview, city, reviewCount, launches, cityFilter }: {
+  overview: Overview; city?: ControlCity; reviewCount: number; launches: ControlRow[]; cityFilter: ReactNode;
 }) {
   const data = city ?? overview;
   const filter = { city: city?.slug };
   const metrics = [
-    { section: "players", value: data.players, label: "Игроки", hint: city?.name ?? "Все города" },
-    { section: "teams", value: data.teams, label: "Экипажи", hint: "Действующие" },
-    { section: "games", value: data.games, label: "Опубликованные игры", hint: city?.name ?? "Все города" },
-    { section: "requests", value: data.requests, label: "Заявки экипажей", hint: data.requests ? "Требуют решения" : "Нет ожидающих" },
+    { section: "players", value: data.players, label: "Игроки", icon: UserRound },
+    { section: "teams", value: data.teams, label: "Экипажи", icon: UsersRound },
+    { section: "games", value: data.games, label: "Опубликованные игры", icon: Flag },
+    { section: "requests", value: data.requests, label: "Заявки экипажей", icon: Inbox },
   ] as const;
-  return <>
-    <div className="control-metrics">{metrics.map(({ section, value, label, hint }) =>
-      <Link key={section} href={controlUrl(section, { ...filter, state: section === "games" ? "published" : undefined })}>
-        <span>{label}<ArrowRight /></span><strong>{value}</strong><small>{hint}</small>
-      </Link>)}</div>
-    <section className="control-attention"><h2>Требуют внимания</h2>
-      {reviewCount || data.requests ? <div className="control-event-list">
-        {reviewCount > 0 && <Link href={controlUrl("game_review", filter)}><ShieldCheck /><span><strong>Модерация игр</strong><small>Маршруты на проверке</small></span><span>{reviewCount}<ChevronRight /></span></Link>}
-        {data.requests > 0 && <Link href={controlUrl("requests", filter)}><Inbox /><span><strong>Заявки экипажей</strong><small>Нужны решения</small></span><span>{data.requests}<ChevronRight /></span></Link>}
-      </div> : <div className="control-note"><strong>Всё спокойно</strong><small>Нет заявок и маршрутов на проверке.</small></div>}
+  const queueUrl = controlUrl(reviewCount && !data.requests ? "game_review" : "requests", filter);
+  const launch = launches[0];
+  return <div className="command-overview-sections">
+    <section>
+      <div className="control-section-head"><h2>Очередь задач</h2><Link href={queueUrl}>Открыть <ArrowRight /></Link></div>
+      <div className="command-cards" data-empty={!reviewCount && !data.requests}>
+        {reviewCount > 0 && <Link className="command-card-row" href={controlUrl("game_review", filter)}><ShieldCheck />
+          <span><strong>Маршруты на проверке</strong><small>Модерация игр</small></span><b>{reviewCount}</b><ChevronRight /></Link>}
+        {data.requests > 0 && <Link className="command-card-row" href={controlUrl("requests", filter)}><Inbox />
+          <span><strong>Заявки экипажей</strong><small>Ожидают решения</small></span><b>{data.requests}</b><ChevronRight /></Link>}
+        {!reviewCount && !data.requests && <Link className="command-card-row" href={queueUrl}>
+          <span className="command-clear-icon"><Check /></span><span><strong>Всё спокойно</strong><small>Нет заявок и маршрутов на проверке</small></span><ChevronRight />
+        </Link>}
+      </div>
     </section>
-    <section className="control-overview-cities"><div className="control-section-head"><h2><span className="control-desktop">Статистика по городам</span><span className="control-mobile">Города</span></h2>
-      <Link href={controlUrl("cities")}><span className="control-desktop">Города и роли</span><span className="control-mobile">Все {overview.cities.length}</span><ArrowRight /></Link>
-    </div><CityTable cities={city ? [city] : overview.cities} /></section>
-    <div className="control-overview-bottom">
-      <section className="control-overview-review"><div className="control-section-head"><h2>На модерации{reviewCount > 0 && ` · ${reviewCount}`}</h2>
-        {reviewCount > 0 && <Link href={controlUrl("game_review", filter)}>Все<ArrowRight /></Link>}</div>
-        {reviews.length ? <div className="control-event-list">{reviews.map(row => <Link key={row.id} href={controlUrl("game_review", { ...filter, item: row.id })}>
-          <span className="control-inline-mark"><Flag /></span><span><strong>{row.name}</strong><small>{together(row.city, handle(row.nickname))}</small></span>
-          <span><StatusLabel state="pending" label={`v${row.reviewVersion}`} /><ChevronRight /></span>
-        </Link>)}</div> : <EmptyState>Нет маршрутов на проверке.</EmptyState>}
+    <section>
+      <div className="control-section-head"><h2>Платформа</h2>{cityFilter}</div>
+      <div className="command-metrics">{metrics.map(({ section, value, label, icon: Icon }) =>
+        <Link key={section} href={controlUrl(section, { ...filter, state: section === "games" ? "published" : undefined })}>
+          <span><Icon />{section === "games" ? <><span className="control-desktop">{label}</span>
+            <span className="control-mobile" aria-hidden="true">Опублик. игры</span>
+            <span className="sr-only control-mobile">{label}</span></> : label}<ChevronRight /></span><strong>{value}</strong>
+        </Link>)}</div>
+    </section>
+    <div className="command-overview-bottom">
+      <section>
+        <div className="control-section-head"><h2>Ближайший запуск</h2>
+          {launches.length > 1 && <Link href={controlUrl("games", { ...filter, state: "published" })}>Все <ArrowRight /></Link>}
+        </div>
+        <div className="command-cards">{launch ? <Link className="command-card-row" href={controlUrl("games", { ...filter, item: launch.id })}>
+          <CalendarDays /><span><strong>{launch.name}</strong><small>{together(launch.city, when(launch.startsAt, launch.zone))}</small></span><ChevronRight />
+        </Link> : <div className="command-card-row"><CalendarDays /><span><strong>Нет запланированных игр</strong><small>Новые запуски появятся здесь</small></span></div>}</div>
       </section>
-      <section className="control-overview-launch"><div className="control-section-head"><h2><span className="control-desktop">Ближайшие запуски</span><span className="control-mobile">Ближайший запуск</span></h2>
-        {launches.length > 0 && <Link href={controlUrl("games", { ...filter, state: "published" })}>Все<ArrowRight /></Link>}</div>
-        {launches.length ? <div className="control-event-list">{launches.map(row => {
-          const date = when(row.startsAt, row.zone, "date").split(" ");
-          return <Link key={row.id} href={controlUrl("games", { ...filter, item: row.id })}>
-            <time className="control-launch-date" dateTime={row.startsAt ?? undefined}><strong>{date[0]}</strong><small>{date.slice(1).join(" ")}</small></time>
-            <span><strong>{row.name}</strong><small>{together(row.city, when(row.startsAt, row.zone, "time"), handle(row.nickname) ?? "Диспетчер не назначен")}</small></span><ChevronRight />
-          </Link>;
-        })}</div> : <EmptyState>Нет запланированных игр.</EmptyState>}
+      <section>
+        <div className="control-section-head"><h2>Города</h2><Link href={controlUrl("cities")}>Все {overview.cities.length} <ArrowRight /></Link></div>
+        <div className="command-cards">
+          {(city ? [city] : overview.cities.slice(0, 4)).map(entry => <Link className="command-card-row" key={entry.slug}
+            href={controlUrl("cities", { city: entry.slug })}><Building2 /><span><strong>{entry.name}</strong>
+              <small>{entry.admin ? handle(entry.admin) : "Комендант не назначен"}</small></span><small>{entry.players} игроков</small><ChevronRight /></Link>)}
+          {!overview.cities.length && <div className="command-card-row"><Building2 /><span>Города ещё не добавлены</span></div>}
+        </div>
       </section>
     </div>
-  </>;
+  </div>;
 }
 
 const columns = {

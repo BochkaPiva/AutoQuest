@@ -41,11 +41,23 @@ test("игрок входит по коду, создаёт профиль и о
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByLabel("Принимаю правила сообщества").check();
   await page.getByLabel("Даю согласие на обработку персональных данных").check();
+  await page.evaluate(() => {
+    new MutationObserver(records => {
+      if (records.some(({ target }) => (target as HTMLElement).dataset.phase === "covered")) {
+        sessionStorage.setItem("arrival-tested", "true");
+      }
+    }).observe(document.body, { subtree: true, attributeFilter: ["data-phase"] });
+  });
   await page.getByRole("button", { name: "Создать профиль" }).click();
   await expect(page).toHaveURL(/\/games$/);
+  expect(await page.evaluate(() => sessionStorage.getItem("arrival-tested"))).toBe("true");
   await page.goto("/");
   await expect(page).toHaveURL(/\/games$/);
 
+  await expect(page.getByRole("link", { name: "Настройки", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Тема оформления")).toHaveCount(0);
+  await page.getByRole("link", { name: "Профиль", exact: true }).click();
+  await page.getByRole("link", { name: "Настройки", exact: true }).click();
   await page.getByLabel("Тема оформления").tap();
   await page.getByRole("button", { name: "Светлая" }).tap();
   await page.getByRole("link", { name: "Рейтинг" }).click();

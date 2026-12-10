@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { secondFactorUrl } from "@/lib/auth-destination";
 import { isGameId } from "@/lib/game-registration";
 import type { CityAdministration } from "@/lib/city-administration";
 import { draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
@@ -26,6 +27,10 @@ export default async function GameDraft({ params }: { params: Promise<{ draft: s
   if (!scenario || !city) return <main className="frame builder" id="main">
     <Link href="/operations/builder" className="builder-back"><ArrowLeft aria-hidden="true" />Конструктор</Link>
     <p className="builder-feedback" role="alert">Не удалось открыть черновик. <Link href={draftBuilderPath(draft)}>Повторить</Link></p>
+  </main>;
+  if (city.requiresMfa) return <main className="frame builder" id="main">
+    <h1>Подтверди второй фактор</h1>
+    <Link href={secondFactorUrl(draftBuilderPath(draft))} className="button primary">Подтвердить вход</Link>
   </main>;
   return <BuilderEditor key={`${userId}/${draft}`} scenario={scenario} city={city} player={userId}
     playerName={profile?.display_name || profile?.nickname || "Профиль"}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { EntryLayout } from "@/components/entry-layout";
-import { authDestination } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination } from "@/lib/auth-destination";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { botPairCookie, type TelegramStatus } from "@/lib/telegram-connection";
 import { telegramPairUrl } from "@/lib/telegram";
@@ -18,7 +18,8 @@ export default async function TelegramNotifications({ searchParams }: { searchPa
   const { data, error } = await supabase.rpc("player_telegram");
   const status = error ? null : data as TelegramStatus | null;
   const available = telegramBotReady();
-  if (status?.state === "connected") redirect(destination);
+  const arrival = authArrivalUrl(destination);
+  if (status?.state === "connected") redirect(arrival);
   const pairToken = jar.get(botPairCookie)?.value;
 
   return <EntryLayout screen="onboarding">
@@ -28,7 +29,7 @@ export default async function TelegramNotifications({ searchParams }: { searchPa
       <TelegramPanel key={`${status?.state}/${status?.expiresAt}`} initial={status} available={available}
         pairUrl={pairToken && status?.state === "waiting" ? telegramPairUrl(pairToken) : null}
         allowLoginLink={false} />
-      <Link className="entry-text" href={destination}>Пропустить</Link>
+      <Link className="entry-text" href={arrival} replace>Пропустить</Link>
     </div>
   </EntryLayout>;
 }

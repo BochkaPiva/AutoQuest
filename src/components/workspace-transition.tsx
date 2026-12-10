@@ -23,6 +23,21 @@ export function WorkspaceLink({ resume = false, onNavigate, ...props }: Componen
   }} />;
 }
 
+export function AuthWorkspaceArrival({ href }: { href: string }) {
+  const navigate = useContext(WorkspaceContext);
+  const anchor = useRef<HTMLAnchorElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (started.current || !anchor.current) return;
+      started.current = true;
+      navigate?.(anchor.current, false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [navigate]);
+  return <Link ref={anchor} className="button secondary" href={href}>Открыть MADZONE</Link>;
+}
+
 function scrollContainer() {
   const content = document.querySelector<HTMLElement>(".app-content");
   return content && getComputedStyle(content).overflowY === "auto" ? content : window;
@@ -65,6 +80,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
     const from = previous.current;
     previous.current = pathname;
     if (from === pathname) return;
+    delete document.documentElement.dataset.mzOutgoing;
     const current = shift.current;
     if (current) {
       if (pathname === current.destination.pathname) current.arrived = true;
@@ -92,6 +108,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
     if (!pending && awaiting.current) {
       awaiting.current = false;
       const clear = window.setTimeout(() => {
+        delete document.documentElement.dataset.mzOutgoing;
         setNotice(current => current?.text === slowMessage ? null : current);
         if (!shift.current) focusWorkspace();
       }, 0);
@@ -100,7 +117,10 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
   }, [pending, pathname]);
 
   useEffect(() => {
-    const stop = () => shift.current?.stop();
+    const stop = () => {
+      shift.current?.stop();
+      delete document.documentElement.dataset.mzOutgoing;
+    };
     window.addEventListener("popstate", stop);
     window.addEventListener("pagehide", stop);
     return () => {
@@ -115,7 +135,8 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
     const original = new URL(anchor.href);
     const start = workspaceFor(pathname);
     const end = workspaceFor(original.pathname);
-    if (original.origin !== location.origin || !start || !end || start === end) return false;
+    const authArrival = pathname === "/auth/complete";
+    if (original.origin !== location.origin || (!start && !authArrival) || (!end && !authArrival) || (start && start === end)) return false;
     const remembered = resume && end === "platform" ? retreat.current : null;
     const destination = remembered ? new URL(remembered.href, location.origin) : original;
     if (!navigator.onLine) {
@@ -130,7 +151,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
 
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(3250)]);
-    let allowed = end === "platform";
+    let allowed = end === "platform" || (authArrival && !end);
     let state: "cover" | "brand" | "reveal" = "cover";
     let committed = false;
     let frame = 0;
@@ -175,6 +196,11 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       }
       if (mark) mark.style.opacity = "0";
       unlock();
+      if (animate && committed && !operation.arrived && awaiting.current && location.pathname === operation.source) {
+        document.documentElement.dataset.mzOutgoing = "";
+      } else {
+        delete document.documentElement.dataset.mzOutgoing;
+      }
       if (!committed) nextScroll.current = null;
       if (committed && operation.arrived) focusWorkspace();
       else if (!committed) anchor.focus({ preventScroll: true });
@@ -191,7 +217,8 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       committed = true;
       if (remembered) nextScroll.current = remembered.top;
       awaiting.current = true;
-      beginNavigation(() => router.push(destination.pathname + destination.search + destination.hash, { scroll: !remembered }));
+      const href = destination.pathname + destination.search + destination.hash;
+      beginNavigation(() => authArrival ? router.replace(href) : router.push(href, { scroll: !remembered }));
     }
 
     function cancel(event: KeyboardEvent) {
@@ -239,6 +266,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
         mark.style.opacity = String(brandOpacity);
         mark.style.scale = String(.9 + .16 * progress);
         if (elapsed >= shiftTiming.brand && (operation.arrived || elapsed >= shiftTiming.wait)) {
+          if (!operation.arrived) document.documentElement.dataset.mzOutgoing = "";
           state = "reveal";
           sheet.dataset.phase = "revealing";
           epoch = now;

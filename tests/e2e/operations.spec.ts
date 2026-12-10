@@ -91,6 +91,25 @@ test("панель уведомлений остаётся поверх теку
   }
 });
 
+test("медленный переход раскрывает фон без предыдущего экрана", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/operations/builder?*", async route => {
+    if (route.request().headers().rsc !== "1") return route.continue();
+    await held;
+    await route.continue();
+  });
+  await page.goto("/games");
+  await page.getByRole("link", { name: "Организовать игру" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-mz-outgoing", "");
+  await expect(page.locator(".workspace-shift")).toBeHidden();
+  await expect(page.getByText("Пространство ещё загружается…")).toBeVisible();
+  await expect(page.locator(".app-content")).toHaveCSS("visibility", "hidden");
+  release();
+  await expect(page.getByRole("heading", { name: "Конструктор игр" })).toBeVisible();
+  await expect(page.locator("html[data-mz-outgoing]")).toHaveCount(0);
+});
+
 test("конструктор сохраняет очередь правок и разрешает конфликт без перезагрузки", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/games");

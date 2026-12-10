@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
-import { ThemeControl } from "@/components/theme-control";
 import { isGameId } from "@/lib/game-registration";
 import { gameNoticeDeliveryReady } from "@/lib/game-notice-delivery";
 import { type GameOperationWorkspace, type TelegramDeliveryStatus } from "@/lib/game-operations";
@@ -33,7 +32,6 @@ export default async function GameOperationsPage({ params }: { params: Promise<{
         back="/operations" subtitle="Игры организатора" cities={Boolean(access?.hasAdminRole)} /> : <header className="roster-top">
         <Link href="/operations" className="back-link"><Icon name="back" />Игры организатора</Link>
         {workspace && <Link href={`/operations/${game}/results`} className="back-link"><Icon name="rating" />Итоги</Link>}
-        <span className="mobile-theme"><ThemeControl /></span>
       </header>}
       {(!workspace || error) && <h1>Пульт организатора</h1>}
       {error ? <p className="empty-state" role="alert">Не удалось загрузить пульт игры.</p>

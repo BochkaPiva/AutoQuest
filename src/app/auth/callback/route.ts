@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serverSupabase } from "@/lib/supabase/server";
 import { jsonObject } from "@/lib/supabase/json";
 import { siteOrigin } from "@/lib/config";
-import { authDestination, authDestinationCookie, secondFactorUrl, securityEmailIntentCookie } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination, authDestinationCookie, secondFactorUrl, securityEmailIntentCookie } from "@/lib/auth-destination";
 import { destinationAfterSignIn } from "@/lib/supabase/profile-session";
 import { telegramLinkIntentCookie } from "@/lib/telegram-connection";
 import { finishTelegramLogin } from "@/lib/telegram-login";
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       failure.searchParams.set("status", "telegram_mismatch");
       return finish(failure);
     }
-    return finish(new URL(target, origin));
+    return finish(new URL(authArrivalUrl(target), origin));
   }
-  return finish(new URL(await destinationAfterSignIn(supabase, destination), origin));
+  return finish(new URL(authArrivalUrl(await destinationAfterSignIn(supabase, destination)), origin));
 }

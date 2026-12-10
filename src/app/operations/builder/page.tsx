@@ -2,9 +2,9 @@ import Link from "next/link";
 import { SelectField } from "@/components/select-field";
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { ThemeControl } from "@/components/theme-control";
 import { WorkspaceLink } from "@/components/workspace-transition";
-import { builderCityTitle, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
+import { secondFactorUrl } from "@/lib/auth-destination";
+import { builderCityTitle, builderHasQuota, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { createBuilderDraft } from "./actions";
 import "./builder.css";
@@ -17,12 +17,11 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
   const workspace = data as BuilderWorkspace | null;
   const cities = workspace?.cities ?? [];
   const drafts = workspace?.drafts ?? [];
-  const canCreate = cities.filter(city => city.remaining !== 0);
+  const canCreate = cities.filter(city => !city.requiresMfa && builderHasQuota(city));
   return <main className="frame builder builder-index" id="main">
     <div className="workspace-library-top">
       <Brand linked={false} />
       <div className="workspace-library-tools">
-        <ThemeControl />
         <WorkspaceLink className="button primary workspace-exit" href="/games" resume><ArrowLeft aria-hidden="true" />На платформу</WorkspaceLink>
       </div>
     </div>
@@ -49,13 +48,16 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
           <form action={createBuilderDraft} className="builder-create">
             <h2>Новая игра</h2>
             <SelectField label="Город" id="builder-city" name="city" defaultValue={canCreate[0]?.slug ?? cities[0].slug} disabled={!canCreate.length}
-              options={cities.map(city => ({ value: city.slug, disabled: city.remaining === 0,
-                label: `${city.name}${city.remaining == null ? "" : ` · доступно игр: ${city.remaining}`}`,
+              options={cities.map(city => ({ value: city.slug, disabled: city.requiresMfa || !builderHasQuota(city),
+                label: `${city.name}${city.requiresMfa ? " · требуется 2FA" : city.remaining == null ? " · без лимита"
+                  : ` · осталось ${city.remaining}${city.reserved ? ` · на согласовании или доработке ${city.reserved}` : ""}`}`,
               }))} />
             {query.status && <p className="builder-feedback" role="alert">
               {query.status === "access" ? "Доступ к городу отозван." : query.status === "limit"
-                ? "Допуски к новым играм уже использованы." : "Не удалось создать черновик. Повтори попытку."}</p>}
-            {!canCreate.length && <p className="builder-muted">За допуском к новой игре обратись к коменданту.</p>}
+                ? "Свободных допусков к новым играм нет." : "Не удалось создать черновик. Повтори попытку."}</p>}
+            {cities.some(city => city.requiresMfa) && <Link className="builder-secondary"
+              href={secondFactorUrl("/operations/builder")}>Подтвердить второй фактор</Link>}
+            {!canCreate.length && cities.some(city => !city.requiresMfa) && <p className="builder-muted">Свободных допусков нет. Лимит может изменить комендант или администратор.</p>}
             <button type="submit" className="builder-primary" disabled={!canCreate.length}><Plus aria-hidden="true" />Создать черновик</button>
           </form>
         </div>}

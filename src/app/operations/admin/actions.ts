@@ -18,7 +18,13 @@ const messages: Record<string, string> = {
   assignment_changed: "Назначение изменилось. Проверь, у кого сейчас есть права.",
   confirmation_required: "Открой карточку коменданта и подтверди отзыв с причиной.",
   unlimited_author: "У игрока уже есть бессрочный допуск. Чтобы заменить его разовыми, сначала отзови текущий.",
+  term_exceeds_access: "Срок назначения выходит за пределы твоих полномочий.",
+  quota_reserved: "Лимит меньше числа игр, уже отправленных на проверку.",
+  player_mfa_required: "Игроку нужно сначала настроить и подтвердить двухфакторную защиту.",
+  invalid: "Проверь срок и количество доступных игр.",
 };
+
+const managedRoles = { grant_author: "organizer", invite: "commander", grant_owner: "owner", revoke_owner: "owner_revoke" } as const;
 
 export async function changeCityAccess(_previous: Feedback, form: FormData): Promise<Feedback> {
   const action = form.get("action");
@@ -40,7 +46,18 @@ export async function changeCityAccess(_previous: Feedback, form: FormData): Pro
     return { error: "Укажи причину отзыва и проверь назначение." };
   const session = await playerSession();
   if (!session) return { error: "Войдите снова." };
-  const { data, error } = action === "revoke_admin" && typeof city === "string" && isGameId(commander) && isGameId(request) && typeof assignedAt === "string"
+  const role = Object.hasOwn(managedRoles, action) ? managedRoles[action as keyof typeof managedRoles] : undefined;
+  const date = String(form.get("role-until") ?? "");
+  const term = date ? new Date(`${date}T23:59:59.999+06:00`) : null;
+  const quota = String(form.get("role-games") ?? "");
+  if (role && (!nickname || !isGameId(request) || term && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(term.getTime())
+    || term.getTime() <= Date.now() || term.toISOString().slice(0, 10) !== date)
+    || role === "organizer" && (!/^\d{1,5}$/.test(quota) || Number(quota) > 10000))) return { error: messages.invalid };
+  const { data, error } = role && nickname && isGameId(request)
+    ? await session.supabase.rpc("command_change_role", { role_name: role, nickname, request_id: request,
+      city: typeof city === "string" ? city : undefined, term_until: term?.toISOString(),
+      games: role === "organizer" ? Number(quota) : undefined })
+    : action === "revoke_admin" && typeof city === "string" && isGameId(commander) && isGameId(request) && typeof assignedAt === "string"
     ? await session.supabase.rpc("revoke_city_commander", { city, commander, assigned_at: assignedAt, reason, request_id: request })
     : await session.supabase.rpc("change_city_access", { action, city, game, invite, nickname });
   if (error) return { error: "Не удалось выполнить действие. Проверьте текущее назначение перед повтором." };

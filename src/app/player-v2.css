@@ -87,14 +87,19 @@ body:has(.player-shell-header) {
     position: absolute;
     left: 12px;
     top: 6px;
-    bottom: calc(9px + env(safe-area-inset-bottom));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     width: calc((100% - 24px) / 4);
-    border-radius: 18px;
-    background: light-dark(#e2e4e9, linear-gradient(145deg, #ffffff15, #ffffff08));
-    box-shadow: inset 0 1px 0 #ffffff17;
     z-index: -1;
     transform: translateX(calc(var(--active-tab) * 100%));
     transition: transform 280ms var(--v2-ease);
+  }
+  .bottom-nav-v2 .bottom-nav-slider::before {
+    content: "";
+    position: absolute;
+    inset: 0 7px;
+    border-radius: 16px;
+    background: light-dark(#e2e4e9, linear-gradient(145deg, #ffffff15, #ffffff08));
+    box-shadow: inset 0 1px 0 #ffffff17;
   }
   .bottom-nav-v2 a[data-section] {
     position: relative;

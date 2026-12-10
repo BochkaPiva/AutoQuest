@@ -42,6 +42,7 @@ do $$
 declare
   app uuid := 'ee990000-0000-4000-8000-000000000041';
   grant_id uuid := 'ee990000-0000-4000-8000-000000000042';
+  other_draft uuid;
   player uuid := 'ee990000-0000-4000-8000-000000000002';
   deputy uuid := 'ee990000-0000-4000-8000-000000000003';
   owner_claims text := '{"sub":"ee990000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"ee990000-0000-4000-8000-000000000021"}';
@@ -94,6 +95,41 @@ begin
   exception when insufficient_privilege then assert sqlerrm = 'moderation_required'; end;
 
   perform set_config('request.jwt.claims',owner_claims,true);
+  begin
+    assert public.game_builder_workspace()->'cities' @> '[{"slug":"desk-other","remaining":null}]';
+    assert public.game_builder_create('desk-other') is not null;
+    assert public.command_change_role('owner','desk_deputy',gen_random_uuid(),null,now() + interval '1 day') = 'ok';
+    perform set_config('request.jwt.claims',city_claims,true);
+    assert (public.city_admin_workspace()->>'owner')::boolean;
+    update madzone.platform_admins set expires_at = now() - interval '1 second' where player_id = deputy;
+    assert not (public.city_admin_workspace()->>'owner')::boolean;
+    begin
+      perform public.command_catalog('players');
+      raise exception 'expired platform role could read the command desk';
+    exception when insufficient_privilege then assert sqlerrm = 'platform_forbidden'; end;
+    perform set_config('request.jwt.claims',owner_claims,true);
+    assert public.command_change_role('organizer','desk_player',gen_random_uuid(),'desk-other',now() + interval '1 day',0) = 'ok';
+    assert public.command_change_role('commander','desk_deputy',gen_random_uuid(),'desk-other',now() + interval '1 day') = 'ok';
+    perform set_config('request.jwt.claims',city_claims,true);
+    assert public.change_city_access('accept',invite => (select i.id from madzone.city_admin_invites i where i.city_slug = 'desk-other' and i.state = 'pending')) = 'ok';
+    assert public.game_builder_workspace()->'cities' @> '[{"slug":"desk-other","remaining":null}]';
+    assert public.command_change_role('organizer','desk_player',gen_random_uuid(),'desk-test',now() + interval '1 hour',0) = 'forbidden';
+    assert public.command_change_role('organizer','desk_player',gen_random_uuid(),'desk-other',now() + interval '1 hour',0) = 'ok';
+    update madzone.city_admins set expires_at = now() - interval '1 second' where city_slug = 'desk-other';
+    assert public.city_admin_workspace()->'cities' = '[]'::jsonb;
+    assert public.game_builder_workspace()->'cities' = '[]'::jsonb;
+    perform set_config('request.jwt.claims',player_claims,true);
+    assert public.game_builder_workspace()->'cities' @> '[{"slug":"desk-other","remaining":0}]';
+    begin
+      perform public.game_builder_create('desk-other');
+      raise exception 'zero allowance could create';
+    exception when raise_exception then assert sqlerrm = 'builder_allowance_used'; end;
+    update madzone.game_author_cities set expires_at = now() - interval '1 second' where city_slug = 'desk-other' and player_id = player;
+    assert public.game_builder_workspace()->'cities' = '[]'::jsonb;
+    raise sqlstate 'MZ004';
+  exception when sqlstate 'MZ004' then null;
+  end;
+  perform set_config('request.jwt.claims',owner_claims,true);
   assert public.platform_directory('overview')->>'requests' is not null;
   assert public.command_catalog('players', 'omsk', 'desk_player')->>'total' = '1';
   assert public.command_catalog('requests', 'omsk', 'desk_player', 'pending')->>'total' = '1';
@@ -136,10 +172,8 @@ begin
     raise exception 'former captain allowed';
   exception when raise_exception then assert sqlerrm = 'not_captain'; end;
   draft := public.game_builder_create('desk-test');
-  begin
-    perform public.game_builder_create('desk-test');
-    raise exception 'second commission draft accepted';
-  exception when raise_exception then assert sqlerrm = 'builder_allowance_used'; end;
+  other_draft := public.game_builder_create('desk-test');
+  assert public.game_builder_workspace()->'cities'->0->>'remaining' = '1';
   perform public.game_media_reserve(draft,intro_medium,draft,'intro','image/png',50);
   perform public.game_media_reserve(draft,hint_medium,search_hint,'hint','image/png',52);
   update madzone.game_media set ready = true where id = intro_medium;
@@ -206,6 +240,16 @@ begin
   assert (public.game_builder_workspace(draft)->'draft'->>'status') = 'draft';
   game := public.game_builder_publish(draft,v);
   assert public.game_builder_publish(draft,v) = game;
+  assert public.game_builder_workspace()->'cities'->0->>'remaining' = '1';
+  assert public.game_builder_workspace()->'cities'->0->>'reserved' = '1';
+  begin
+    perform public.game_builder_create('desk-test');
+    raise exception 'draft accepted while the last allowance was reserved';
+  exception when raise_exception then assert sqlerrm = 'builder_allowance_used'; end;
+  begin
+    update madzone.game_drafts set review_state = 'pending' where id = other_draft;
+    raise exception 'last allowance reserved for two drafts';
+  exception when raise_exception then assert sqlerrm = 'builder_allowance_used'; end;
   assert not (select published from madzone.games g where g.id = game);
   assert public.game_builder_workspace(draft)->'draft'->>'status' = 'pending';
   assert (select intro from madzone.game_routes g where g.game_id = game) = 'Начните с первой загадки';
@@ -268,6 +312,8 @@ begin
     perform set_config('request.jwt.claims',player_claims,true);
     assert public.game_builder_workspace(draft)->'draft'->>'status' = 'rejected';
     assert public.game_builder_workspace(draft)->'draft'->>'reviewNote' = 'Маршрут невозможно согласовать';
+    assert public.game_builder_workspace()->'cities'->0->>'remaining' = '1';
+    assert public.game_builder_workspace()->'cities'->0->>'reserved' = '0';
     begin
       perform public.game_builder_publish(draft,v + 1);
       raise exception 'rejected draft was resubmitted';
@@ -301,6 +347,8 @@ begin
   v := v + 1;
   assert public.review_game_draft(draft,v,true) = 'ok';
   assert public.review_game_draft(draft,v,true) = 'ok';
+  assert (select remaining_games from madzone.game_author_cities a where a.city_slug = 'desk-test' and a.player_id = player) = 0;
+  assert (select quota_state from madzone.game_drafts d where d.id = draft) = 'charged';
   update madzone.city_admins set player_id = 'ee990000-0000-4000-8000-000000000001',
     factor_id = 'ee990000-0000-4000-8000-000000000011' where city_slug = 'desk-test';
   perform set_config('request.jwt.claims',owner_claims,true);

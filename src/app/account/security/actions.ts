@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authDestination } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination } from "@/lib/auth-destination";
 import { isGameId } from "@/lib/game-registration";
 import { playerIsReady } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
@@ -31,7 +31,7 @@ export async function setupTotp(): Promise<SecurityState> {
   return { enrollment: { id: data.id, qr: src, secret: data.totp.secret } };
 }
 
-export async function verifyTotp(next: string, form: FormData): Promise<{ error: string }> {
+export async function verifyTotp(next: string, form: FormData, arrival: boolean): Promise<{ error: string }> {
   const id = form.get("factor");
   const code = form.get("code");
   const session = await playerSession();
@@ -42,5 +42,6 @@ export async function verifyTotp(next: string, form: FormData): Promise<{ error:
   if (error) return { error: error.status === 429 ? "Слишком много попыток. Попробуйте чуть позже."
     : !error.status || error.status >= 500 ? "Не удалось проверить код. Попробуйте ещё раз."
     : "Код не подошёл. Проверьте аутентификатор и попробуйте следующий код." };
-  redirect(authDestination(next));
+  const destination = authDestination(next);
+  redirect(arrival ? authArrivalUrl(destination) : destination);
 }

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { Icon } from "@/components/icons";
 import { WorkspaceLink } from "@/components/workspace-transition";
-import { ThemeControl } from "@/components/theme-control";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { type OperatorGame } from "@/lib/game-operations";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -23,7 +22,6 @@ export default async function OperationsPage() {
       <header className="workspace-library-top">
         <Brand linked={false} />
         <div className="workspace-library-tools">
-          <ThemeControl />
           <WorkspaceLink href="/games" resume className="button primary workspace-exit"><Icon name="back" />На платформу</WorkspaceLink>
         </div>
       </header>

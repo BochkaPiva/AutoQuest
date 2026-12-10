@@ -76,16 +76,18 @@ export async function PlatformControl({ workspace, owner, query }: {
   if (section === "overview") {
     const [launches, reviews] = await Promise.all([
       supabase.rpc("command_launches", { city }),
-      supabase.rpc("command_catalog", { section: "game_review", city, state: "pending", page_size: 3 }),
+      supabase.rpc("command_catalog", { section: "game_review", city, state: "pending", page_size: 1 }),
     ]);
     const pending = reviews.data as Catalog | null;
     const selected = overview.cities.find(entry => entry.slug === city);
-    return <ControlShell {...shell}><div className="control-overview"><PageHeading title="Командование" subtitle="Оперативный обзор платформы"
-      action={workspace.cities.length > 0 && <div className="control-overview-filter"><ControlFilters section={section}>
-        <Select name="city" label="Все города" value={city} choices={cityChoices} />
-      </ControlFilters></div>} />
+    return <ControlShell {...shell}><div className="command-overview">
+      <header className="command-overview-heading"><p>Рабочее пространство</p>
+        <h1>Командование</h1><p>Оперативный обзор платформы</p></header>
       {launches.error || reviews.error || !pending ? <Failure retry={controlUrl(section, { city })} />
-        : <OverviewPanel overview={overview} city={selected} reviews={pending.rows} reviewCount={pending.total} launches={launches.data as ControlRow[]} />}
+        : <OverviewPanel overview={overview} city={selected} reviewCount={pending.total} launches={launches.data as ControlRow[]}
+          cityFilter={workspace.cities.length > 1 ? <ControlFilters section={section}>
+            <Select name="city" label="Все города" value={city} choices={cityChoices} />
+          </ControlFilters> : <small>Все города</small>} />}
     </div></ControlShell>;
   }
 
@@ -160,6 +162,10 @@ export async function PlatformControl({ workspace, owner, query }: {
           {section === "requests" ? "Ожидают" : "На проверке"} · {data.pending}</Link>
         <Link href={controlUrl(section, { ...fields, tab: "reviewed" })} aria-current={tab ? "page" : undefined}>Рассмотрены · {data.reviewed}</Link>
       </nav>}
+        {tabs && <nav className="control-tabs" aria-label="Очередь задач">
+          <Link href={controlUrl("requests", { city })} aria-current={section === "requests" ? "page" : undefined}>Заявки экипажей</Link>
+          <Link href={controlUrl("game_review", { city })} aria-current={section === "game_review" ? "page" : undefined}>Маршруты</Link>
+        </nav>}
         <ControlFilters key={section} section={section} placeholder={placeholders[section]} search={q}>
           <Select name="city" label="Все города" value={city} choices={cityChoices} />
           {section === "players" && <Select name="state" label="Все статусы" value={state} choices={playerStates} />}
@@ -180,7 +186,8 @@ export async function PlatformControl({ workspace, owner, query }: {
         <div className="control-list-panel"><CatalogList section={section} selected={row?.id} data={data} fields={fields} page={page} size={size} /></div>
         {row ? <aside className="control-inspector" aria-label={viewTitle}>
           {details?.error || route?.error ? <Failure retry={destination} /> : <>
-            {section === "players" && <PlayerDetail row={row} detail={detail} destination={destination} />}
+            {section === "players" && <PlayerDetail row={row} detail={detail} destination={destination}
+              cities={workspace.cities} ownNickname={nickname} />}
             {section === "requests" && <RequestDetail row={row} detail={detail} destination={destination} />}
             {section === "teams" && <CrewDetail row={row} detail={detail} />}
             {section === "games" && <GameDetail row={row} detail={detail} ownNickname={nickname} destination={destination} />}

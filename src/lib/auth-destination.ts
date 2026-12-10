@@ -47,7 +47,16 @@ export function emailSignInUrl(destination: unknown): string {
   return `${signInUrl(destination)}&method=email`;
 }
 
+export function authArrivalUrl(destination: string): string {
+  const target = new URL(destination, "https://madzone.invalid");
+  if (target.pathname === "/account/setup" || target.pathname === "/account/security" && target.searchParams.has("next")) {
+    target.searchParams.set("arrival", "1");
+    return target.pathname + target.search;
+  }
+  return `/auth/complete?${new URLSearchParams({ next: authDestination(destination) })}`;
+}
+
 export function isEntryPath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/sign-in" || pathname === "/auth/recover" || pathname === "/account/setup"
+  return pathname === "/" || pathname === "/sign-in" || pathname === "/auth/recover" || pathname === "/auth/complete" || pathname === "/account/setup"
     || pathname === "/account/telegram" || pathname.startsWith("/legal/");
 }

@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { Clock3, Flag, NotebookText, UserRound } from "lucide-react";
-import type { CityAdministration } from "@/lib/city-administration";
+import type { AuthorGrant, CityAdministration } from "@/lib/city-administration";
 import type { CityEvent } from "./city-access";
 import { StatusLabel } from "./command-desk";
 import { CityDecision } from "./control-city-actions";
 import { DetailLine, Notice } from "./control-details";
 import { auditLabel, handle, together, when } from "./control-data";
 import { controlUrl } from "./control-shell";
+import { roleTerm } from "./role-fields";
 
 export type CitySummary = {
-  commander?: { id: string; nickname: string; name: string | null; date: string }; zone?: string;
-  authors?: { id: string; nickname: string; remaining: number | null }[];
+  commander?: { id: string; nickname: string; name: string | null; date: string; expiresAt?: string | null }; zone?: string;
+  authors?: AuthorGrant[];
 };
 
 export function ControlCityDetail({ city, summary, history, view, destination }: {
@@ -30,8 +31,10 @@ export function ControlCityDetail({ city, summary, history, view, destination }:
     {!all && <nav className="control-tabs" aria-label="Назначения города">{[["active", "Действующие"], ["pending", `Ожидают · ${city.pending ? 1 : 0}`], ["history", "Журнал"]].map(([tab, title]) =>
       <Link key={tab} href={controlUrl("cities", { city: city.slug, view: tab })} aria-current={tab === view ? "page" : undefined}>{title}</Link>)}</nav>}
     {active && <section><h3>Комендант</h3>{city.admin ? <div className="control-role-row control-commander-row">
-      <DetailLine icon={UserRound} title={`@${city.admin}`} sub={together(summary.commander?.name, summary.commander?.date && when(summary.commander.date, summary.zone, "date"))}
+      <DetailLine icon={UserRound} title={`@${city.admin}`} sub={together(summary.commander?.name, roleTerm(summary.commander?.expiresAt))}
         href={summary.commander?.id ? controlUrl("players", { item: summary.commander.id }) : undefined} />
+      <CityDecision {...common} request={randomUUID()} action="invite" player={city.admin}
+        expiresAt={summary.commander?.expiresAt} label="Изменить срок" />
       {summary.commander?.nickname === city.admin && <CityDecision key={`${summary.commander.id}/${summary.commander.date}`}
         {...common} request={randomUUID()} action="revoke_admin" player={city.admin} assignment={summary.commander} label="Отозвать права" />}
     </div> : <><Notice title="Нет назначения">Владелец может принять управление свободным городом.</Notice>
@@ -48,7 +51,10 @@ export function ControlCityDetail({ city, summary, history, view, destination }:
     {active && <><section><div className="control-section-head"><h3>Организаторы</h3>
       <CityDecision {...common} request={randomUUID()} action="grant_author" label="+ Назначить" /></div>
       {authors.length ? authors.map(author => <div key={author.id} className="control-role-row"><DetailLine icon={UserRound} title={`@${author.nickname}`}
-        sub={author.remaining === null ? "Без лимита" : `Осталось допусков: ${author.remaining}`} href={controlUrl("players", { item: author.id })} />
+        sub={together(author.remaining === null ? "Без лимита" : `Осталось игр ${author.remaining}`, roleTerm(author.expiresAt))}
+        href={controlUrl("players", { item: author.id })} />
+        <CityDecision {...common} request={randomUUID()} action="grant_author" player={author.nickname}
+          limit={author.remaining} expiresAt={author.expiresAt} label="Изменить" />
         <CityDecision {...common} request={randomUUID()} action="revoke_author" player={author.nickname} label="Отозвать" /></div>)
         : <p className="control-muted">Нет назначенных организаторов.</p>}
     </section><section><div className="control-section-head"><h3>Диспетчеры</h3>

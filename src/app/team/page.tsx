@@ -6,7 +6,6 @@ import { DemoRunSummary } from "@/components/demo-run-summary";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
 import { PlayerCard } from "@/components/player-card";
-import { ThemeControl } from "@/components/theme-control";
 import { NotificationPanel } from "@/components/notification-panel";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerHandle } from "@/lib/player-identity";
@@ -39,7 +38,7 @@ type CrewDetails = {
 
 function CrewMobileTools({ cover }: { cover?: boolean }) {
   return <div className={cover ? "crew-cover-theme mobile-theme" : "mobile-theme"}>
-    <div className="header-player-tools"><NotificationPanel className="header-utility" /><ThemeControl /></div>
+    <NotificationPanel className="header-utility" />
   </div>;
 }
 

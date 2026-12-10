@@ -3,7 +3,6 @@ import Link from "next/link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
-import { ThemeControl } from "@/components/theme-control";
 import { GamePreparation } from "@/components/game-preparation";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
 import { gameDate, gameTime, isGameId, type Announcement, type RosterWorkspace } from "@/lib/game-registration";
@@ -49,7 +48,6 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
           sizes="(max-width: 850px) 100vw, (max-width: 1280px) 60vw, 740px" preload />
         <div className="announcement-top">
           <Link className="announcement-back icon-button" aria-label="К играм" href="/games"><Icon name="back" /></Link>
-          <span className="mobile-theme"><ThemeControl /></span>
         </div>
         <div className="announcement-title announcement-mobile-title">
           <span>{kind}</span>

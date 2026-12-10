@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authDestination, signInUrl } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination, signInUrl } from "@/lib/auth-destination";
 import { authCookieOptions, siteOrigin } from "@/lib/config";
 import { serverSupabase } from "@/lib/supabase/server";
 import {
@@ -40,5 +40,5 @@ export async function GET(request: NextRequest) {
     return fail("telegram_mismatch");
   }
   const next = await finishTelegramLogin(supabase, data.user.id, destination);
-  return next ? finish(new URL(next, origin)) : fail("telegram_mismatch");
+  return next ? finish(new URL(authArrivalUrl(next), origin)) : fail("telegram_mismatch");
 }

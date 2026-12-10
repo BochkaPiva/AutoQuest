@@ -5,10 +5,10 @@ import { SelectField } from "@/components/select-field";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Eye, File, GripVertical,
-  LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Settings, Trash2, UserRound } from "lucide-react";
+  LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { builderStatus, cleanBuilderCode, codeClasses, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
+import { builderHasQuota, builderStatus, cleanBuilderCode, codeClasses, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
   type BuilderCity, type BuilderCode, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import { checkBuilderDraft, publishBuilderDraft } from "./actions";
 import { AnnouncementFields, BuilderFeedback, CodeChecklist, StageFields, type StageTab } from "./builder-fields";
@@ -61,7 +61,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const routeScroll = useRef(0);
   const openStatus = resolved?.status ?? scenario.status;
   const routeStatus = submitted && (openStatus === "draft" || openStatus === "changes_requested") ? "pending" : openStatus;
-  const readOnly = !["draft", "changes_requested"].includes(routeStatus);
+  const quotaBlocked = !scenario.quotaReserved && !builderHasQuota(city);
+  const readOnly = !["draft", "changes_requested"].includes(routeStatus) || city.remaining === 0 && !scenario.quotaReserved;
   const draft = useBuilderSave(scenario, player, readOnly);
   const { payload, version, dirty, online: nowOnline } = draft;
   const stage = payload.stages.find(candidate => candidate.id === selected) ?? payload.stages[0];
@@ -367,7 +368,6 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       <WorkspaceLink href="/operations" onNavigate={guard}><Route />Диспетчерская</WorkspaceLink>
       {canManageCities && <WorkspaceLink href="/operations/admin" onNavigate={guard}><MapPin />Города</WorkspaceLink>}
       <WorkspaceLink href="/account" onNavigate={guard}><UserRound />Профиль</WorkspaceLink>
-      <WorkspaceLink className="builder-rail-settings" href="/account/settings" onNavigate={guard}><Settings />Настройки</WorkspaceLink>
     </nav>
 
     <header className="builder-top">
@@ -403,6 +403,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       </nav>
     </div>
 
+    {quotaBlocked && ["draft", "changes_requested"].includes(routeStatus) &&
+      <p className="builder-feedback" role="status">Свободных допусков нет. Маршрут можно открыть, а отправить после обновления лимита.</p>}
     {(error || draft.recovery || canResolve || dirty && !canSend && nowOnline || dirty && !draft.localSaved) && <div className="builder-notices">
       {error && <BuilderFeedback>{error}</BuilderFeedback>}
       {dirty && !draft.localSaved && <BuilderFeedback>Браузер не сохранил локальную копию. Сохрани файл перед выходом.</BuilderFeedback>}
@@ -560,7 +562,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
               onClick={() => void change(false, "route")}><Check />Готово</button>}
             {panel === "announcement"
               ? <button type="button" className="builder-primary" onClick={() => navigate("route")}><ArrowRight />К маршруту</button>
-              : <button type="button" disabled={busy || !canSend || Boolean(uploads.length || uploadErrors.length)} className="builder-primary builder-publish"
+              : <button type="button" disabled={busy || !canSend || quotaBlocked || Boolean(uploads.length || uploadErrors.length)} className="builder-primary builder-publish"
                   onClick={() => void checkRoute(true)}><ArrowRight />На согласование</button>}
           </>}
       </div>

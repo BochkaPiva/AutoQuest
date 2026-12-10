@@ -10,7 +10,7 @@ import { telegramOnboardingCookie } from "@/lib/telegram-connection";
 import { telegramBotReady } from "@/lib/telegram-server";
 import { jsonObject } from "@/lib/supabase/json";
 import { serverSupabase } from "@/lib/supabase/server";
-import { authDestination, signInUrl } from "@/lib/auth-destination";
+import { authArrivalUrl, authDestination, signInUrl } from "@/lib/auth-destination";
 import { normalizeHandle } from "@/lib/player-identity";
 import { tryTelegramCityWelcome } from "@/lib/telegram-city";
 
@@ -58,7 +58,7 @@ export async function saveProfile(next: string, _previous: ProfileFeedback, form
       }
     }
   }
-  redirect(destination);
+  redirect(authArrivalUrl(destination), "replace");
 }
 
 export async function signOut() {
