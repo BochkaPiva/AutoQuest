@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 
 const composer = "/operations/admin/notifications";
 const password = "local-command-notices-only";
+const playerCard = "/operations/admin?section=players&item=e1200000-0000-4000-8000-000000000003";
 
 function testTotp() {
   // Base32 fixture JBSWY3DPEHPK3PXP decoded to bytes.
@@ -32,6 +33,80 @@ async function login(context: BrowserContext, origin: string, account: string, w
   await context.addCookies(cookies.filter(cookie => cookie.value)
     .map(({ name, value }) => ({ name, value, url: origin, httpOnly: true })));
 }
+
+test("Командование фиксирует фон шторки и сохраняет назначение из карточки игрока", async ({ context, page, baseURL }, info) => {
+  await login(context, baseURL!, "owner", true);
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.goto(playerCard);
+  const opener = page.getByRole("button", { name: "Назначить организатором", exact: true });
+  await opener.scrollIntoViewIfNeeded();
+  const start = await page.evaluate(() => window.scrollY);
+  const background = page.locator(".control-inspector .control-entity-head");
+  const before = (await background.boundingBox())!.y;
+  await opener.click();
+  const sheet = page.getByRole("dialog", { name: "Доступ организатора" });
+  await expect(sheet).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-command-modal", "");
+  await sheet.evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  const head = await sheet.locator(".control-dialog-head").boundingBox();
+  expect(head).not.toBeNull();
+  const x = head!.x + 25;
+  const y = head!.y + 22;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 24, { steps: 3 });
+  await page.mouse.up();
+  await expect(sheet).toBeVisible();
+  await expect.poll(async () => (await sheet.locator(".control-dialog-head").boundingBox())!.y).toBeCloseTo(head!.y, 0);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 100, { steps: 5 });
+  await expect(sheet).toHaveAttribute("data-dragging", "");
+  expect((await sheet.locator(".control-dialog-head").boundingBox())!.y).toBeGreaterThan(head!.y + 80);
+  expect((await background.boundingBox())!.y).toBeCloseTo(before, 0);
+  await page.mouse.up();
+  await expect(sheet).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(start, 0);
+
+  const permissions = page.locator(".control-detail-group").filter({ has: page.getByRole("heading", { name: "Полномочия" }) });
+  const quota = (await permissions.textContent())?.includes("Допусков: 3") ? "4" : "3";
+  await opener.click();
+  await expect(sheet.getByRole("combobox", { name: "Город" })).toHaveText("Город оповещений");
+  await sheet.getByLabel("Доступно игр").fill(quota);
+  await sheet.getByRole("combobox", { name: "Срок действия" }).click();
+  await page.getByRole("option", { name: "До даты" }).click();
+  await sheet.getByLabel("Последний день").fill("2099-12-01");
+  const date = (await sheet.getByLabel("Последний день").boundingBox())!;
+  expect(date.x + date.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("command-role-sheet.png"), style: "nextjs-portal { display: none; }" });
+  const save = sheet.getByRole("button", { name: "Сохранить доступ" });
+  await context.setOffline(true);
+  await save.click();
+  await expect(sheet.getByRole("alert")).toContainText("Ответ не получен");
+  await context.setOffline(false);
+  await expect(sheet.getByLabel("Доступно игр")).toHaveValue(quota);
+  await save.click();
+  await expect(sheet).toBeHidden({ timeout: 15_000 });
+  await expect(background).toBeVisible();
+  await expect(permissions).toContainText(`Допусков: ${quota}`);
+  await page.reload();
+  await expect(permissions).toContainText(`Допусков: ${quota}`);
+
+  await page.goto("/operations/admin?section=cities&city=notice-test");
+  const commander = page.locator(".control-detail-group").filter({ has: page.getByRole("heading", { name: "Комендант", exact: true }) });
+  await commander.getByRole("button", { name: "Отозвать права", exact: true }).click();
+  const revoke = page.getByRole("dialog", { name: "Отозвать права коменданта" });
+  await expect(revoke).toHaveAttribute("data-confirmation", "true");
+  await expect(revoke).toContainText("@notices_commander");
+  await expect(revoke.getByRole("button", { name: "Отозвать права", exact: true })).toBeDisabled();
+  await revoke.getByLabel("Причина отзыва").fill("Тест перехода");
+  await expect(revoke.getByRole("button", { name: "Отозвать права", exact: true })).toBeEnabled();
+  await revoke.getByRole("button", { name: "Отмена" }).click();
+  await expect(revoke).toBeHidden();
+  await expect(commander).toContainText("@notices_commander");
+});
 
 test("комендант проверяет свой город, отправляет один раз, а игрок управляет анонсами", async ({ context, page, browser, baseURL }) => {
   const title = `Ночной анонс ${randomUUID().slice(0, 8)}`;

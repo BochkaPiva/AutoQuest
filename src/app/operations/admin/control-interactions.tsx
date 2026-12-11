@@ -4,7 +4,8 @@ import Form from "next/form";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, ListFilter, Search, X } from "lucide-react";
+import { Check, Copy, ListFilter, Search } from "lucide-react";
+import { ControlModal } from "./control-modal";
 
 export { StageSegments } from "@/components/game-parts";
 
@@ -28,7 +29,7 @@ export function ControlViewport({ detail }: { detail: boolean }) {
       catch { if (detail) window.scrollTo(0, 0); }
     });
     function remember() {
-      if (scrollKey(location.search) !== key) return;
+      if (scrollKey(location.search) !== key || document.documentElement.hasAttribute("data-command-modal")) return;
       try { sessionStorage.setItem(key, String(window.scrollY)); }
       catch { /* Scroll restoration is optional if browser storage is unavailable. */ }
     }
@@ -97,14 +98,13 @@ export function ControlDialog({ title, trigger, children, danger = false, primar
   title: string; trigger: ReactNode; children: ReactNode; danger?: boolean; primary?: boolean; confirmation?: boolean; onClose?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  function close() { ref.current?.close(); }
-  return <><button type="button" className={`control-button ${danger ? "is-danger" : primary ? "is-primary" : ""}`} onClick={() => ref.current?.showModal()}>{trigger}</button>
-    <dialog ref={ref} className="control-dialog" data-confirmation={confirmation || undefined} aria-label={title} onClose={onClose}
-      onCancel={event => { if (ref.current?.querySelector('[aria-busy="true"]')) event.preventDefault(); }}>
-      <div className="control-dialog-head"><h2>{title}</h2><button className="control-icon" type="button" aria-label="Закрыть"
-        onClick={() => { if (!ref.current?.querySelector('[aria-busy="true"]')) close(); }}><X /></button></div>
-      {children}
-    </dialog></>;
+  const opener = useRef<HTMLButtonElement>(null);
+  return <><button ref={opener} type="button" aria-haspopup="dialog" className={`control-button ${danger ? "is-danger" : primary ? "is-primary" : ""}`}
+    onClick={() => ref.current?.showModal()}>{trigger}</button>
+    <ControlModal dialog={ref} title={title} confirmation={confirmation} onClose={() => {
+      opener.current?.focus({ preventScroll: true });
+      onClose?.();
+    }}>{children}</ControlModal></>;
 }
 
 export function JournalEvent({ back, title, children }: { back: string; title: string; children: ReactNode }) {
@@ -121,11 +121,9 @@ export function JournalEvent({ back, title, children }: { back: string; title: s
     return () => medium.removeEventListener("change", resize);
   }, []);
   function close() { router.push(back, { scroll: false }); }
-  return <><div className="control-mobile">{children}</div><dialog ref={ref} className="control-dialog control-desktop" aria-label={title}
-    onCancel={event => { event.preventDefault(); close(); }}>
-    <button className="control-icon control-close-event" type="button" aria-label="Закрыть событие" onClick={close}><X /></button>
-    {children}<div className="control-dialog-actions"><button className="control-button is-primary" type="button" onClick={close}>Закрыть</button></div>
-  </dialog></>;
+  return <><div className="control-mobile">{children}</div><ControlModal dialog={ref} title={title} confirmation onDismiss={close}>
+    <div className="control-journal-detail">{children}</div>
+  </ControlModal></>;
 }
 
 export function JournalFilterSheet({ search, reset, count, children }: { search: string; reset: string; count: number; children: ReactNode }) {

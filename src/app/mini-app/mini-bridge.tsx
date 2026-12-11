@@ -110,14 +110,16 @@ export function MiniBridge({ children }: { children: ReactNode }) {
         setSdkReady(true);
       }}
       onError={() => setState("unavailable")} />
-    {launching ? <main id="main" className="mini-frame mini-launch">
+    {launching && state === "loading" ? <main id="main" className="mini-splash">
+      <span className="mini-splash-mark" aria-hidden="true" />
+      <span className="visually-hidden" role="status">Загружаем игры MADZONE…</span>
+    </main> : launching ? <main id="main" className="mini-frame mini-launch">
       <Image src="/brand/lockup.webp" className="mini-logo" width={151} height={34} priority alt="MADZONE" />
       <section className="mini-launch-message">
         <Image src="/images/shum.webp" width={118} height={95} alt="" priority />
-        <div><h1>{state === "loading" ? "ШУМ на связи" : state === "unlinked" ? "Подключи ШУМа" : state === "browser"
+        <div><h1>{state === "unlinked" ? "Подключи ШУМа" : state === "browser"
           ? "Открой игру в Telegram" : state === "expired" ? "Открой заново" : "Связь прервалась"}</h1>
-          <p role="status">{state === "loading" ? "Проверяем профиль и загружаем игры…"
-            : state === "unlinked" ? "Подключи этот Telegram в профиле MADZONE и снова открой афишу из бота."
+          <p role="status">{state === "unlinked" ? "Подключи этот Telegram в профиле MADZONE и снова открой афишу из бота."
               : state === "browser" ? "Афиша и игровая комната доступны из меню ШУМа."
                 : state === "expired" ? "Данные входа устарели. Закрой этот экран и открой афишу из чата с ШУМом."
                   : "Попробуй подключиться ещё раз."}</p></div>
@@ -128,7 +130,7 @@ export function MiniBridge({ children }: { children: ReactNode }) {
             if (sdkReady) void connect();
             else window.location.reload();
           }}>Повторить</button> : null}
-      {state !== "loading" && <a className="mini-alt-link" href="/games" target="_blank" rel="noopener noreferrer">Открыть сайт MADZONE</a>}
+      <a className="mini-alt-link" href="/games" target="_blank" rel="noopener noreferrer">Открыть сайт MADZONE</a>
     </main> : children}
   </div>;
 }

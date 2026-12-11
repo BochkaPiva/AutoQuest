@@ -35,8 +35,22 @@ async function openMini(page: Page, initData: string, colorScheme = "dark") {
 
 test("Telegram Mini App открывает общий зачёт и восстанавливает отправку без сети", async ({ page, context, browser, baseURL }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openMini(page, signedLaunch(memberChat));
-  await expect(page).toHaveURL(/\/mini-app\/games$/);
+  let releaseLaunch!: () => void;
+  const launch = new Promise<void>(resolve => { releaseLaunch = resolve; });
+  await page.route("**/api/telegram/mini-session", async route => {
+    await launch;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await openMini(page, signedLaunch(memberChat));
+    const splash = page.getByRole("main");
+    await expect(splash.getByRole("status")).toHaveText("Загружаем игры MADZONE…");
+    await expect(splash.getByRole("heading")).toHaveCount(0);
+    await expect(splash.locator(".mini-splash-mark")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("mini-splash.png") });
+  } finally { releaseLaunch(); }
+  await expect(page).toHaveURL(/\/mini-app\/games$/, { timeout: 15_000 });
+  await expect(page.locator(".mini-splash")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Игры", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Следующий выход" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Разделы MADZONE" })).toBeHidden();

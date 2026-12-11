@@ -14,6 +14,7 @@ import { findPlayerByHandle } from "@/app/player-lookup";
 import { addManagedCity, changeCityAccess } from "./actions";
 import { auditLabel } from "./control-data";
 import { RoleFields, roleTerm } from "./role-fields";
+import { ControlDialog } from "./control-interactions";
 
 const securityUrl = secondFactorUrl("/operations/admin");
 type City = CityAdministration["cities"][number];
@@ -41,24 +42,20 @@ export function CityList({ cities, selected }: { cities: City[]; selected?: stri
 }
 
 export function AddCity() {
-  const modal = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [state, submit, pending] = useActionState(addManagedCity, {});
-  return <>
-    <button className="button secondary" type="button" onClick={() => modal.current?.showModal()}><Plus size={18} />Добавить город</button>
-    <dialog ref={modal} className="city-dialog" aria-labelledby="create-city-title" onCancel={event => { if (pending) event.preventDefault(); }}>
-      <h2 id="create-city-title">Добавить город</h2>
-      <form className="city-access-form" action={submit}>
+  return <ControlDialog title="Добавить город" trigger={<><Plus aria-hidden="true" />Добавить город</>}>
+      <form ref={form} className="control-form" action={submit} aria-busy={pending}>
         <label>Название<input className="field" name="name" required maxLength={100} /></label>
-        <label>Адрес<input className="field" name="slug" required maxLength={63} placeholder="omsk" autoCapitalize="none" /></label>
+        <label>Код города<input className="field" name="slug" required maxLength={63} placeholder="omsk" autoCapitalize="none" /></label>
         <label>Часовой пояс<input className="field" name="time-zone" required maxLength={100} placeholder="Asia/Omsk" /></label>
         <Feedback state={state} />
-        <div className="city-access-buttons">
-          <button type="button" className="button secondary" disabled={pending} onClick={() => modal.current?.close()}>Отмена</button>
-          <button type="submit" className="button primary" disabled={pending}>{pending ? "Добавляем…" : "Добавить"}</button>
+        <div className="control-dialog-actions">
+          <button type="button" className="control-button" disabled={pending} onClick={() => form.current?.closest("dialog")?.close()}>Отмена</button>
+          <button type="submit" className="control-button is-primary" disabled={pending}>{pending ? "Добавляем…" : "Добавить"}</button>
         </div>
       </form>
-    </dialog>
-  </>;
+  </ControlDialog>;
 }
 
 export function CityInvites({ invites, fresh }: { invites: CityAdministration["invites"]; fresh: boolean }) {

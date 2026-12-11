@@ -30,41 +30,47 @@ export function ControlCityDetail({ city, summary, history, view, destination }:
     </header>
     {!all && <nav className="control-tabs" aria-label="Назначения города">{[["active", "Действующие"], ["pending", `Ожидают · ${city.pending ? 1 : 0}`], ["history", "Журнал"]].map(([tab, title]) =>
       <Link key={tab} href={controlUrl("cities", { city: city.slug, view: tab })} aria-current={tab === view ? "page" : undefined}>{title}</Link>)}</nav>}
-    {active && <section><h3>Комендант</h3>{city.admin ? <div className="control-role-row control-commander-row">
+    {active && <section className="control-detail-group"><h3>Комендант</h3>{city.admin ? <div className="control-role-row">
       <DetailLine icon={UserRound} title={`@${city.admin}`} sub={together(summary.commander?.name, roleTerm(summary.commander?.expiresAt))}
         href={summary.commander?.id ? controlUrl("players", { item: summary.commander.id }) : undefined} />
-      <CityDecision {...common} request={randomUUID()} action="invite" player={city.admin}
-        expiresAt={summary.commander?.expiresAt} label="Изменить срок" />
-      {summary.commander?.nickname === city.admin && <CityDecision key={`${summary.commander.id}/${summary.commander.date}`}
-        {...common} request={randomUUID()} action="revoke_admin" player={city.admin} assignment={summary.commander} label="Отозвать права" />}
+      <div className="control-role-actions">
+        <CityDecision {...common} request={randomUUID()} action="invite" player={city.admin}
+          expiresAt={summary.commander?.expiresAt} label="Изменить срок" adjustTerm />
+        {summary.commander?.nickname === city.admin && <CityDecision key={`${summary.commander.id}/${summary.commander.date}`}
+          {...common} request={randomUUID()} action="revoke_admin" player={city.admin} assignment={summary.commander} label="Отозвать права" />}
+      </div>
     </div> : <><Notice title="Нет назначения">Владелец может принять управление свободным городом.</Notice>
       {!city.pending && <div className="control-actions"><CityDecision {...common} request={randomUUID()} action="appoint_self" label="Назначить себя" />
         <CityDecision {...common} request={randomUUID()} action="invite" label="Назначить игрока" /></div>}
     </>}</section>}
-    {(all || pending) && <section><div className="control-section-head"><h3>Ожидающие назначения</h3>
+    {(all || pending) && <section className="control-detail-group"><div className="control-section-head"><h3>Ожидающие назначения</h3>
       {all && city.pending && <Link href={controlUrl("cities", { city: city.slug, view: "pending" })}>Все</Link>}</div>
       {city.pending ? <><DetailLine icon={Clock3} title={`@${city.pending}`} sub="Комендант · приглашение отправлено">
         <StatusLabel state="pending" label="Ожидает принятия" /></DetailLine>
         {pending && <><Notice title="Приглашение отправлено">Права вступят в силу после принятия и подтверждения 2FA.</Notice>
           <CityDecision {...common} request={randomUUID()} action="cancel_invite" label="Отменить приглашение" /></>}
       </> : <p className="control-muted">Нет ожидающих приглашений.</p>}</section>}
-    {active && <><section><div className="control-section-head"><h3>Организаторы</h3>
+    {active && <><section className="control-detail-group"><div className="control-section-head"><h3>Организаторы</h3>
       <CityDecision {...common} request={randomUUID()} action="grant_author" label="+ Назначить" /></div>
       {authors.length ? authors.map(author => <div key={author.id} className="control-role-row"><DetailLine icon={UserRound} title={`@${author.nickname}`}
         sub={together(author.remaining === null ? "Без лимита" : `Осталось игр ${author.remaining}`, roleTerm(author.expiresAt))}
         href={controlUrl("players", { item: author.id })} />
-        <CityDecision {...common} request={randomUUID()} action="grant_author" player={author.nickname}
-          limit={author.remaining} expiresAt={author.expiresAt} label="Изменить" />
-        <CityDecision {...common} request={randomUUID()} action="revoke_author" player={author.nickname} label="Отозвать" /></div>)
+        <div className="control-role-actions">
+          <CityDecision {...common} request={randomUUID()} action="grant_author" player={author.nickname}
+            limit={author.remaining} expiresAt={author.expiresAt} label="Изменить" />
+          <CityDecision {...common} request={randomUUID()} action="revoke_author" player={author.nickname} label="Отозвать" />
+        </div></div>)
         : <p className="control-muted">Нет назначенных организаторов.</p>}
-    </section><section><div className="control-section-head"><h3>Диспетчеры</h3>
+    </section><section className="control-detail-group"><div className="control-section-head"><h3>Диспетчеры</h3>
       {city.games.length > 0 && <CityDecision {...common} request={randomUUID()} action="grant_operator" label="+ Допуск" games={city.games} />}</div>
       {operators.length ? operators.map(({ game, nickname }) => <div key={`${game.id}/${nickname}`} className="control-role-row">
         <DetailLine icon={Flag} title={`@${nickname}`} sub={game.title} href={controlUrl("games", { item: game.id })} />
-        <CityDecision {...common} request={randomUUID()} action="revoke_operator" player={nickname} game={game.id} label="Отозвать" /></div>)
+        <div className="control-role-actions">
+          <CityDecision {...common} request={randomUUID()} action="revoke_operator" player={nickname} game={game.id} label="Отозвать" />
+        </div></div>)
         : <p className="control-muted">Нет назначенных диспетчеров.</p>}
     </section></>}
-    {(all || view === "history") && <section><div className="control-section-head"><h3>Журнал назначений</h3>
+    {(all || view === "history") && <section className="control-detail-group"><div className="control-section-head"><h3>Журнал назначений</h3>
       <Link href={controlUrl("history", { city: city.slug, kind: "access" })}>Все →</Link></div>
       {history.length ? history.slice(0, all ? 1 : 25).map(event => <DetailLine key={event.id} icon={NotebookText} title={auditLabel(event.action)}
         sub={together(handle(event.actor), handle(event.player))}>{when(event.at, summary.zone, "date")}</DetailLine>)

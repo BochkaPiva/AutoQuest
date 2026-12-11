@@ -15,8 +15,13 @@ export function authDestination(value: unknown): string {
         return `/operations/admin?${query}`;
       }
     }
-    if (/^(overview|cities|players|requests|teams|games|history)$/.test(section ?? "") &&
-      [...query.keys()].every(key => ["section", "city", "q", "page"].includes(key))) return `/operations/admin?${query}`;
+    const item = query.get("item"), view = query.get("view");
+    const validItem = !item || isGameId(item) || section === "history" && /^(city-\d+|request-[0-9a-f-]{36})$/.test(item);
+    if (/^(overview|cities|players|requests|teams|games|history)$/.test(section ?? "") && validItem &&
+      (!view || section === "cities" && /^(active|pending|history)$/.test(view)) &&
+      [...query.keys()].every(key => ["section", "city", "q", "page", "item", "view", "state", "kind", "tab", "from", "until"].includes(key))) {
+      return `/operations/admin?${query}`;
+    }
   }
   if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security|password|telegram|shum|notifications)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
   const draft = typeof value === "string" ? /^\/operations\/builder\/([^/]+)$/.exec(value) : null;

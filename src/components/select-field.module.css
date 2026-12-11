@@ -8,7 +8,7 @@
   min-height: 44px;
   padding: 8px 11px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -25,13 +25,13 @@
 .menu {
   z-index: 60;
   width: max-content;
-  min-width: var(--radix-select-trigger-width);
+  min-width: min(var(--radix-select-trigger-width), var(--radix-select-content-available-width));
   max-width: min(440px, var(--radix-select-content-available-width));
   max-height: min(320px, var(--radix-select-content-available-height));
   overflow: hidden;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow-float);
 }
@@ -44,16 +44,17 @@
   gap: 10px;
   min-height: 44px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font: 520 .875rem/1.35 var(--font-interface);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.option[data-highlighted] { outline: none; background: var(--panel); }
-.option[data-state="checked"] { color: var(--accent); }
+.option[data-highlighted], .option[data-state="checked"] { background: var(--control); }
+.option[data-highlighted] { outline: none; }
+.option[data-state="checked"] { color: var(--accent); font-weight: 630; }
 .option[data-disabled] { color: var(--subtle); opacity: .7; cursor: default; }
 .option svg, .scroll svg { width: 16px; height: 16px; flex: none; }
-.scroll { display: grid; place-items: center; min-height: 20px; color: var(--subtle); background: var(--surface); }
+.scroll { display: grid; place-items: center; min-height: 20px; color: var(--subtle); background: var(--panel); }
 
 @media (prefers-reduced-motion: no-preference) {
   .trigger { transition: border-color var(--duration-fast) var(--ease-standard); }

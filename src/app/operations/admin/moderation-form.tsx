@@ -26,12 +26,12 @@ export function ModerationForm({ request, target, action, label, title = label, 
   return <>
     <ControlDialog title={title} trigger={label} danger={danger} confirmation primary={["approve", "approve_game", "restore_player"].includes(action)}>
       <form ref={form} action={submit} className="control-form" aria-busy={pending} onReset={event => event.preventDefault()}>
-        {context && <p>{context}</p>}
+        {context && <p className="control-form-context">{context}</p>}
         <input type="hidden" name="request" value={request} /><input type="hidden" name="target" value={target} />
         <input type="hidden" name="moderation" value={action} />
         {reviewVersion !== undefined && <input type="hidden" name="reviewVersion" value={reviewVersion} />}
         {children}
-        {reason && <label>{action === "revise_game" ? "Замечание" : "Причина"} (обязательно)<textarea rows={3} name="reason"
+        {reason && <label>{action === "revise_game" ? "Замечание" : "Причина решения"}<textarea rows={3} name="reason"
           value={text} onChange={event => setText(event.target.value)} minLength={3} maxLength={300} required /></label>}
         {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
         <div className="control-dialog-actions"><button type="button" className="control-button" onClick={() => form.current?.closest("dialog")?.close()} disabled={pending}>Отмена</button>

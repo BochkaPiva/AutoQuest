@@ -23,8 +23,6 @@ export function controlUrl(section: ControlSection, fields: Record<string, strin
   return `${controlRoot}?${query}`;
 }
 
-const platform = ["overview", "cities", "players", "requests", "teams", "games"] as const;
-const governance = ["game_review", "history"] as const;
 const mobile = ["overview", "requests", "games", "menu"] as const;
 
 export function ControlShell({ section, requests, reviews, detail, children }: {
@@ -69,16 +67,24 @@ export function ControlShell({ section, requests, reviews, detail, children }: {
 }
 
 export function ControlMenu() {
-  return <><PageHeading title="Командование" subtitle="Владелец платформы" />
+  function links(items: ControlSection[]) {
+    return items.map(item => {
+      const { title, icon: Icon } = controlPages[item];
+      return <Link key={item} href={controlUrl(item)}><Icon aria-hidden="true" /><strong>{title}</strong><ChevronRight aria-hidden="true" /></Link>;
+    });
+  }
+  return <><PageHeading title="Командование" />
     <nav className="control-menu" aria-label="Меню Командования">
-      <Link href={commandNotificationsPath}><Bell aria-hidden="true" /><strong>Уведомления</strong><ChevronRight aria-hidden="true" /></Link>
-      <WorkspaceLink href="/operations/builder"><Route aria-hidden="true" /><strong>Конструктор игр</strong><ChevronRight aria-hidden="true" /></WorkspaceLink>
-      {[...platform, ...governance].map(item => {
-        const { title, icon: Icon } = controlPages[item];
-        return <Link key={item} href={controlUrl(item)}><Icon /><strong>{title}</strong><ChevronRight /></Link>;
-      })}
+      <section><h2>Платформа</h2><div>{links(["cities", "players", "teams"])}</div></section>
+      <section><h2>Игры и заявки</h2><div>
+        <WorkspaceLink href="/operations/builder"><Route aria-hidden="true" /><strong>Конструктор игр</strong><ChevronRight aria-hidden="true" /></WorkspaceLink>
+        {links(["game_review", "requests"])}
+      </div></section>
+      <section><h2>Связь и журнал</h2><div>
+        <Link href={commandNotificationsPath}><Bell aria-hidden="true" /><strong>Уведомления</strong><ChevronRight aria-hidden="true" /></Link>
+        {links(["history"])}
+      </div></section>
     </nav>
-    <div className="control-note"><strong>2FA подключена</strong><small>Защищённая сессия</small></div>
   </>;
 }
 

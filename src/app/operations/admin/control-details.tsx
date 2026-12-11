@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
-import { ArrowRight, Clock3, Eye, Flag, Inbox, LayoutGrid, LockKeyhole, MapPin, NotebookText, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock3, Eye, Flag, Inbox, LayoutGrid, LockKeyhole, MapPin, NotebookText, Shield, UserRound, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { EntityMark, gameType, StatusLabel } from "./command-desk";
@@ -14,8 +14,10 @@ import { ModerationForm } from "./moderation-form";
 export function DetailLine({ icon: Icon, title, sub, children, href, workspace }: {
   icon?: typeof UserRound; title: string; sub?: string | null; children?: ReactNode; href?: string; workspace?: boolean;
 }) {
-  const contents = <>{Icon && <Icon aria-hidden="true" />}<span><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
-    {(children || href) && <span>{children ?? <ArrowRight />}</span>}</>;
+  const contents = <>{Icon && <span className="control-line-icon"><Icon aria-hidden="true" /></span>}
+    <span className="control-line-copy"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
+    {children !== undefined && children !== null && <span className="control-line-value">{children}</span>}
+    {href && <ChevronRight className="control-line-chevron" aria-hidden="true" />}</>;
   const RowLink = workspace ? WorkspaceLink : Link;
   return href ? <RowLink className="control-detail-line" href={href}>{contents}</RowLink> : <div className="control-detail-line">{contents}</div>;
 }
@@ -34,39 +36,54 @@ export function PlayerDetail({ row, detail, destination, cities, ownNickname }: 
   const restricted = row.status === "restricted";
   const authors = detail.authors ?? [];
   const owner = detail.owner ?? row.owner;
-  const allowance = authors.some(author => author.remaining === null) ? "Без лимита" : authors.reduce((sum, author) => sum + (author.remaining ?? 0), 0);
+  const homeCity = cities.find(city => city.name === row.city)?.slug;
   const scopes = [
-    { title: "Игрок", scope: "Платформа · базовый доступ" },
-    ...(owner ? [{ title: "Главный администратор", scope: together("Все города", roleTerm(detail.ownerExpiresAt)) }] : []),
-    ...(detail.commands ?? []).map(city => ({ title: "Комендант", scope: city })),
-    ...authors.map(author => ({ title: "Организатор", scope: author.name })),
-    ...((detail.operators ?? []) as { name: string; date: string; zone: string }[]).map(game => ({ title: "Диспетчер", scope: together(game.name, when(game.date, game.zone, "date")) })),
+    ...(detail.commands ?? []).map(city => ({ title: "Комендант", scope: city, value: undefined })),
+    ...authors.map(author => ({ title: "Организатор", scope: author.name,
+      value: author.remaining === null ? "Без лимита" : `Допусков: ${author.remaining}` })),
+    ...((detail.operators ?? []) as { name: string; date: string; zone: string }[]).map(game => ({
+      title: "Диспетчер", scope: together(game.name, when(game.date, game.zone, "date")), value: undefined,
+    })),
   ];
+  const person = row.nickname ? { player: row.nickname, name: row.name ?? row.nickname, destination } : null;
   return <>
-    <header className="control-entity-head"><EntityMark row={row} section="players" large /><div><h2>{handle(row.nickname)} {row.nickname && <CopyHandle value={`@${row.nickname}`} />}</h2>
-      <p>{together(row.name, row.city)}</p></div><StatusLabel state={row.status} /></header>
-    <section><h3>Экипаж</h3><DetailLine icon={UsersRound} title={row.team ?? "Без экипажа"} sub={row.team ? detail.crewRole : undefined}
+    <header className="control-entity-head"><EntityMark row={row} section="players" large /><div>
+      <div className="control-player-handle"><h2>{handle(row.nickname)}</h2>
+        {row.nickname && <CopyHandle value={`@${row.nickname}`} />}</div>
+      <div className="control-player-meta"><p>{together(row.name, row.city)}</p><StatusLabel state={row.status} /></div>
+    </div></header>
+    <section className="control-detail-group"><h3>Экипаж</h3><DetailLine icon={UsersRound} title={row.team ?? "Без экипажа"} sub={row.team ? detail.crewRole : undefined}
       href={row.teamId ? controlUrl("teams", { item: row.teamId }) : undefined} /></section>
-    <section><h3>Полномочия</h3><div className="control-scopes">{scopes.map(({ title, scope }, index) => <div key={index}><strong>{title}</strong><small>{scope}</small></div>)}</div>
-      {row.nickname && <div className="control-actions">
-        {cities.length > 0 && <CityDecision action="grant_author" label="Назначить организатором" name={row.name ?? row.nickname}
-          player={row.nickname} cities={cities} destination={destination} request={randomUUID()} />}
-        {cities.length > 0 && <CityDecision action="invite" label="Назначить комендантом" name={row.name ?? row.nickname}
-          player={row.nickname} cities={cities} destination={destination} request={randomUUID()} />}
-        {row.nickname !== ownNickname && <CityDecision action="grant_owner" label={owner ? "Изменить срок администратора" : "Назначить главным админом"}
-          name={row.name ?? row.nickname} player={row.nickname} destination={destination} request={randomUUID()} expiresAt={detail.ownerExpiresAt} />}
-        {owner && row.nickname !== ownNickname && <CityDecision action="revoke_owner" label="Отозвать права администратора"
-          name={row.name ?? row.nickname} player={row.nickname} destination={destination} request={randomUUID()} />}
+    <section className="control-detail-group"><h3>Полномочия</h3>
+      {owner && <div className="control-role-row">
+        <DetailLine icon={Shield} title="Главный администратор" sub="Все города">{roleTerm(detail.ownerExpiresAt)}</DetailLine>
+        {person && person.player !== ownNickname && <div className="control-role-actions">
+          <CityDecision {...person} action="grant_owner" label="Изменить срок" title="Срок администратора"
+            request={randomUUID()} expiresAt={detail.ownerExpiresAt} />
+          <CityDecision {...person} action="revoke_owner" label="Отозвать права" request={randomUUID()} />
+        </div>}
       </div>}
+      {scopes.map(({ title, scope, value }, index) => <DetailLine key={index} icon={Shield} title={title} sub={scope}>{value}</DetailLine>)}
+      {!owner && !scopes.length && <DetailLine icon={UserRound} title="Игрок" sub="Базовый доступ к платформе" />}
     </section>
-    <section><h3>Допуски к новым играм</h3><DetailLine icon={Flag} title="Осталось допусков" sub="По действующим назначениям">{allowance}</DetailLine></section>
-    <section><h3>Доступ к платформе</h3>{owner ? <Notice title="Главный администратор">Назначение можно изменить в полномочиях.</Notice> : <>
+    {person && (cities.length > 0 || !owner && person.player !== ownNickname) && <section className="control-detail-group">
+      <h3>Назначить роль</h3>
+      <div className="control-access-actions">
+        {cities.length > 0 && <>
+          <CityDecision {...person} action="grant_author" label="Назначить организатором" cities={cities} defaultCity={homeCity} request={randomUUID()} />
+          <CityDecision {...person} action="invite" label="Назначить комендантом" cities={cities} defaultCity={homeCity} request={randomUUID()} />
+        </>}
+        {!owner && person.player !== ownNickname && <CityDecision {...person} action="grant_owner"
+          label="Назначить главным админом" request={randomUUID()} />}
+      </div>
+    </section>}
+    {!owner && <section className="control-detail-group"><h3>Доступ к платформе</h3>
       {restricted && <Notice title="Доступ ограничен" tone="danger">{decisionLine(detail.decision, row.zone) || row.restriction}</Notice>}
       {!restricted && detail.protectedPlayer ? <Notice title="Полномочия действуют">Сначала передай полномочия этого игрока.</Notice>
         : <div className="control-actions"><ModerationForm request={randomUUID()} target={row.id} reason destination={destination} danger={!restricted}
         action={restricted ? "restore_player" : "restrict_player"} label={restricted ? "Восстановить доступ" : "Ограничить доступ"}
         confirm={restricted ? "Восстановить" : "Ограничить"} context={together(handle(row.nickname), row.city)} /></div>}
-    </>}</section>
+    </section>}
   </>;
 }
 
@@ -95,13 +112,15 @@ export function RequestDetail({ row, detail, destination }: { row: ControlRow; d
 
 export function CrewDetail({ row, detail }: { row: ControlRow; detail: ControlDetail }) {
   return <>
-    <header className="control-entity-head"><EntityMark row={row} section="teams" large /><div><h2>{row.name}</h2><p>{together(row.city, `${row.members ?? 0} в составе`)}</p></div></header>
-    {row.motto && <section><h3>Девиз</h3><p className="control-motto">{row.motto}</p></section>}
-    <section><h3>Состав</h3>{detail.roster?.length ? detail.roster.map(member => <DetailLine key={member.id} icon={UserRound}
+    <header className="control-entity-head"><EntityMark row={row} section="teams" large /><div><h2>{row.name}</h2><p>{row.city}</p></div></header>
+    {row.motto && <p className="control-crew-motto">{row.motto}</p>}
+    <section className="control-detail-group"><div className="control-section-head"><h3>Состав</h3>
+      <small className="control-muted">{row.members ?? 0} в экипаже</small></div>{detail.roster?.length ? detail.roster.map(member => <DetailLine key={member.id} icon={UserRound}
       title={handle(member.nickname) ?? "Игрок"} sub={member.name} href={controlUrl("players", { item: member.id })}>
       {member.role === "Капитан" ? <StatusLabel label={member.role} state="captain" /> : member.role}</DetailLine>) : <p className="control-muted">Состав пока пуст.</p>}</section>
-    <section><h3>Заявки на вступление</h3><DetailLine icon={Inbox} title="Ожидают рассмотрения" sub="Решения принимает руководство экипажа">{detail.waiting ?? 0}</DetailLine></section>
-    <section><h3>История капитанов</h3>{detail.captains?.length ? detail.captains.map((captain, index) => <DetailLine key={index} icon={NotebookText}
+    <section className="control-detail-group"><h3>Заявки на вступление</h3>
+      <DetailLine icon={Inbox} title="Ожидают решения экипажа">{detail.waiting ?? 0}</DetailLine></section>
+    <section className="control-detail-group"><h3>История капитанов</h3>{detail.captains?.length ? detail.captains.map((captain, index) => <DetailLine key={index} icon={NotebookText}
       title={handle(captain.nickname) ?? "Игрок"} sub="Передача капитанства">{when(captain.date, row.zone, "date")}</DetailLine>)
       : <p className="control-muted">Нет записей о передаче капитанства.</p>}</section>
   </>;

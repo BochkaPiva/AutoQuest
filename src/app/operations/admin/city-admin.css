@@ -53,8 +53,6 @@
 .city-rights,.city-history ul { margin:0; padding:0; list-style:none; }
 .city-rights li,.city-history li { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
 .city-rights small { display:block; color:var(--subtle); }
-.city-dialog { width:min(500px,calc(100% - 32px)); padding:24px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); }
-.city-dialog::backdrop { background:rgb(0 0 0 / .67); }
 @media (min-width:1100px) {
   .city-admin-layout > .city-access-section { grid-template-columns:minmax(0,1fr) minmax(290px,360px); gap:16px 24px; }
   .city-admin-layout > .city-access-section > * { grid-column:1; }
@@ -69,7 +67,6 @@
   .city-admin[data-view="assign"] :is(.city-summary,.city-shortcuts,.city-access-counters,.city-access-directory) { display:none; }
   .city-admin-layout > .city-access-section,.city-list { border:0; padding:20px var(--work-edge); background:transparent; }
   .city-page-title h1 { font-size:26px; }
-  .city-dialog { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; }
   .city-access-buttons > * { flex:1 1 124px; }
   .city-admin[data-invitation="true"] > .city-access-section > .city-access-form:only-of-type { min-height:calc(100dvh - 100px); }
   .city-admin[data-invitation="true"] .city-access-buttons { align-self:end; }

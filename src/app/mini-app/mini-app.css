@@ -64,6 +64,15 @@ body:has(.mini-app-surface) > .app-content { padding-bottom: 0; min-height: 100d
 .mini-other-cities summary svg { width: 18px; height: 18px; }
 .mini-other-cities[open] summary svg { transform: rotate(180deg); }
 
+.mini-app-surface:has(.mini-splash) { display: grid; place-items: center; }
+.mini-app-surface:has(.mini-splash):not([data-mini-theme]) { color-scheme: light dark; }
+.mini-splash-mark {
+  display: block;
+  width: clamp(112px, 30vw, 144px);
+  aspect-ratio: 1;
+  background-color: light-dark(var(--ink), var(--action));
+  mask: url("/brand/madzone-mini-splash.svg") center / contain no-repeat;
+}
 .mini-launch { display: grid; align-content: center; gap: 26px; min-height: 66dvh; }
 .mini-launch-message h1, .mini-room-blocked h1 { font-size: clamp(1.45rem, 5vw, 2.1rem); line-height: 1.06; margin-bottom: 8px; }
 .mini-launch .button { justify-self: start; }

@@ -143,13 +143,13 @@ button:is(.header-utility, .player-shell-icon) {
 .notification-items .section-guide { display: inline-flex; align-items: center; min-height: 44px; }
 body:has(.notification-panel[open]:modal), body:has(.notification-panel[open]:modal) > .app-content { overflow: hidden; }
 
-:is(.player-dialog, .control-dialog) {
+.player-dialog {
   --dialog-from: translateY(20px);
   opacity: 0;
   transform: var(--dialog-from);
   transition: opacity 180ms ease, transform 180ms var(--ease-standard), display 180ms allow-discrete, overlay 180ms allow-discrete;
 }
-:is(.player-dialog, .control-dialog)[open] { opacity: 1; transform: none; transition-duration: 220ms; }
+.player-dialog[open] { opacity: 1; transform: none; transition-duration: 220ms; }
 .player-dialog::backdrop { background: rgb(7 8 10 / .56); }
 .player-dialog[data-confirmation] {
   --dialog-from: scale(.96);
@@ -165,12 +165,11 @@ body:has(.notification-panel[open]:modal), body:has(.notification-panel[open]:mo
 .profile-copy .profile-icon[data-status="copied"] svg { animation: workspace-copy-in 160ms var(--ease-standard); }
 @keyframes workspace-copy-in { from { opacity: .4; scale: .86; } }
 @keyframes workspace-popover-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-.control-dialog[data-confirmation] { --dialog-from: scale(.96); }
 @starting-style {
-  :is(.player-dialog, .control-dialog)[open] { opacity: 0; transform: var(--dialog-from); }
+  .player-dialog[open] { opacity: 0; transform: var(--dialog-from); }
 }
 @media (min-width: 900px) {
-  :is(.player-dialog, .control-dialog) { --dialog-from: scale(.96); }
+  .player-dialog { --dialog-from: scale(.96); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .builder-dialog[open] { animation: workspace-dialog-in 220ms var(--ease-standard); --dialog-from: scale(.96); }
@@ -208,7 +207,7 @@ body:has(.notification-panel[open]:modal), body:has(.notification-panel[open]:mo
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.notification-panel, .player-dialog, .control-dialog), :is(.notification-panel, .player-dialog, .control-dialog)[open], .theme-control[open] .theme-options {
+  :is(.notification-panel, .player-dialog), :is(.notification-panel, .player-dialog)[open], .theme-control[open] .theme-options {
     transform: none; transition: none; animation: none;
   }
   .workspace-tab-slider { transition: none; }
