@@ -23,8 +23,13 @@ import { useBuilderSave } from "./use-builder-save";
 type Panel = "announcement" | "route" | "stage" | "preview";
 type Dialog = "template" | "issues" | "publication" | "remove" | "codes";
 const scheduleFields = ["startsAt", "registrationClosesAt", "meetingPoint", "durationMinutes"];
+const mobileBuilder = "(max-width: 899px)";
 
-function focusBuilderScreen(heading: string, top: number, field?: string) {
+function builderScroller(body: HTMLElement | null) {
+  return body && matchMedia(mobileBuilder).matches ? body : window;
+}
+
+function focusBuilderScreen(scroll: HTMLElement | Window, heading: string, top: number, field?: string) {
   function visible(id: string) {
     return [...document.querySelectorAll<HTMLElement>(`#${CSS.escape(id)}`)]
       .find(element => element.getClientRects().length > 0);
@@ -35,7 +40,7 @@ function focusBuilderScreen(heading: string, top: number, field?: string) {
     control.scrollIntoView({ block: "nearest", behavior: "instant" });
     return;
   }
-  window.scrollTo({ top, behavior: "instant" });
+  scroll.scrollTo({ top, behavior: "instant" });
   visible(heading)?.focus({ preventScroll: true });
 }
 
@@ -75,7 +80,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [manualSave, setManualSave] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   const addStageTrigger = useRef<HTMLButtonElement>(null);
-  const dock = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const routeScroll = useRef(0);
   const screenFocus = useRef<{ heading: string; top: number; field?: string }>(null);
   const openStatus = resolved?.status ?? scenario.status;
@@ -149,32 +155,38 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   }, [scenario.id]);
 
   useEffect(() => {
-    const footer = dock.current;
-    if (!footer) return;
-    const viewport = window.visualViewport;
+    const element = shell.current;
+    const visibleArea = window.visualViewport;
+    if (!element || !visibleArea) return;
+    const workspace: HTMLElement = element;
+    const viewport: VisualViewport = visibleArea;
+    const mobile = matchMedia(mobileBuilder);
     let frame = 0;
-    function syncViewport() {
+    function syncKeyboard() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const inset = viewport?.scale === 1
-          ? Math.max(0, document.documentElement.clientHeight - viewport.height - viewport.offsetTop) : 0;
-        footer?.style.setProperty("--builder-viewport-inset", `${inset}px`);
+        const active = document.activeElement;
+        const editing = active instanceof HTMLElement && workspace.contains(active) && !active.closest("dialog") &&
+          active.matches('textarea:not([readonly]), input:not([readonly],[type="checkbox"],[type="radio"],[type="file"]), [contenteditable="true"]');
+        // Browser chrome also changes the visual viewport. Only a keyboard-sized resize of an editable view changes the shell.
+        const keyboard = mobile.matches && editing && Math.abs(viewport.scale - 1) < .02 &&
+          document.documentElement.clientHeight - viewport.height > 115;
+        if (keyboard) workspace.style.setProperty("--builder-keyboard-height", `${Math.floor(viewport.height)}px`);
+        else workspace.style.removeProperty("--builder-keyboard-height");
       });
     }
-    const observer = new ResizeObserver(() => {
-      footer.parentElement?.style.setProperty("--builder-dock-height", `${footer.offsetHeight}px`);
-    });
-    observer.observe(footer);
-    viewport?.addEventListener("resize", syncViewport);
-    viewport?.addEventListener("scroll", syncViewport);
-    window.addEventListener("resize", syncViewport);
-    syncViewport();
+    viewport.addEventListener("resize", syncKeyboard);
+    mobile.addEventListener("change", syncKeyboard);
+    workspace.addEventListener("focusin", syncKeyboard);
+    workspace.addEventListener("focusout", syncKeyboard);
+    syncKeyboard();
     return () => {
-      observer.disconnect();
       cancelAnimationFrame(frame);
-      viewport?.removeEventListener("resize", syncViewport);
-      viewport?.removeEventListener("scroll", syncViewport);
-      window.removeEventListener("resize", syncViewport);
+      viewport.removeEventListener("resize", syncKeyboard);
+      mobile.removeEventListener("change", syncKeyboard);
+      workspace.removeEventListener("focusin", syncKeyboard);
+      workspace.removeEventListener("focusout", syncKeyboard);
+      workspace.style.removeProperty("--builder-keyboard-height");
     };
   }, []);
 
@@ -182,7 +194,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     const target = screenFocus.current;
     if (!target) return;
     screenFocus.current = null;
-    focusBuilderScreen(target.heading, target.top, target.field);
+    focusBuilderScreen(builderScroller(body.current), target.heading, target.top, target.field);
   }, [panel, selected, tab, announcementStep]);
 
   function update(patch: Partial<BuilderPayload>) {
@@ -209,7 +221,10 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   }
 
   function navigate(next: Panel, id = selected, section = tab, origin = previewFrom, nextAnnouncement = announcementStep, field?: string) {
-    if (panel === "route" && next !== "route") routeScroll.current = window.scrollY;
+    if (panel === "route" && next !== "route") {
+      const scroller = builderScroller(body.current);
+      routeScroll.current = scroller instanceof HTMLElement ? scroller.scrollTop : scroller.scrollY;
+    }
     const current = { draft: scenario.id, panel, selected, tab, previewFrom, announcementStep };
     window.history.replaceState({ madzoneBuilder: current }, "");
     const target = { draft: scenario.id, panel: next, selected: id, tab: section, previewFrom: origin, announcementStep: nextAnnouncement };
@@ -220,7 +235,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       : next === "route" ? "builder-route-title" : "builder-announcement-step";
     const top = next === "route" ? routeScroll.current : 0;
     if (changed) screenFocus.current = { heading, top, field };
-    else if (field) requestAnimationFrame(() => focusBuilderScreen(heading, top, field));
+    else if (field) requestAnimationFrame(() => focusBuilderScreen(builderScroller(body.current), heading, top, field));
     setPanel(next);
     setSelected(id);
     setTab(section);
@@ -431,7 +446,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const closePreview = () => navigate(previewFrom);
   const guard = (event: { preventDefault(): void }) => { if (!handleLeave()) event.preventDefault(); };
 
-  return <main className="builder builder-app" id="main" data-panel={panel}>
+  return <main className="builder builder-app" id="main" data-panel={panel} ref={shell}>
     <nav className="builder-rail" aria-label="Игры организатора">
       <Link href="/operations/builder" className="builder-brand" aria-label="MADZONE · Конструктор" onNavigate={guard}>
         <Image src="/brand/monogram.webp" alt="" width={40} height={30} />
@@ -442,6 +457,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       <WorkspaceLink href="/account" onNavigate={guard}><UserRound />Профиль</WorkspaceLink>
     </nav>
 
+    <div className="builder-scroll" ref={body}>
     <header className="builder-top">
       <div className="builder-breadcrumb"><span>MADZONE</span><span aria-hidden="true">/</span>
         <Link href="/operations/builder" onNavigate={guard}>Конструктор</Link><span aria-hidden="true">/</span><span>{title}</span>
@@ -628,7 +644,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         startAt={previewFrom === "stage" ? stagePosition : 0} />}
     </div>
 
-    <div className="builder-dock" ref={dock}>
+    </div>
+    <div className="builder-dock">
       <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
         <span>{status}</span>{announcement && announcement !== status && <small>{announcement}</small>}
       </div>

@@ -191,7 +191,7 @@ test("конструктор сохраняет очередь правок и �
   await page.getByLabel("Что взять с собой").fill("Фонарь\nЗапас батареек");
   const dock = page.locator(".builder-dock");
   const initialDockBottom = (await dock.boundingBox())!.y + (await dock.boundingBox())!.height;
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator(".builder-scroll").evaluate(element => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
   await expect.poll(async () => {
     const box = (await dock.boundingBox())!;
     return box.y + box.height;
@@ -328,11 +328,12 @@ test("шторка нового этапа движется за пальцем 
   await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
   await page.getByRole("button", { name: "Маршрут · 0" }).click();
   const opener = page.getByRole("button", { name: "Добавить этап" });
-  const background = page.locator(".builder-app");
-  await page.addStyleTag({ content: ".builder-app { min-height: 135vh }" });
+  const background = page.locator(".builder-top");
+  const scroller = page.locator(".builder-scroll");
+  await page.addStyleTag({ content: ".builder-workspace { min-height: 135vh }" });
   await opener.scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollTo({ top: 66, behavior: "instant" }));
-  const scrollTop = await page.evaluate(() => window.scrollY);
+  await scroller.evaluate(element => element.scrollTo({ top: 66, behavior: "instant" }));
+  const scrollTop = await scroller.evaluate(element => element.scrollTop);
   expect(scrollTop).toBeGreaterThan(0);
   const before = (await background.boundingBox())!.y;
   await opener.click();
@@ -381,11 +382,66 @@ test("шторка нового этапа движется за пальцем 
   await drag(125);
   await expect(sheet).toBeHidden();
   await expect(page.locator("html")).not.toHaveAttribute("data-dialog-locked", "");
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(scrollTop, 0);
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBeCloseTo(scrollTop, 0);
   await expect(opener).toBeFocused();
   await opener.click();
   await sheet.getByRole("button", { name: /Короткая остановка/ }).click();
   await expect(page.getByLabel("Название этапа")).toBeVisible();
+});
+
+test("панель действий остаётся у края экрана при прокрутке списка кодов", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
+  await page.getByRole("button", { name: "Маршрут · 0" }).click();
+  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("button", { name: /Локация с загадкой/ }).click();
+  await page.getByRole("button", { name: "Коды", exact: true }).click();
+  const plan = page.getByRole("spinbutton", { name: "План класса B", exact: true });
+  await plan.fill("24");
+  await page.getByRole("button", { name: "Догенерировать · 24" }).click();
+  await expect(page.getByRole("status").getByText("Сохранено", { exact: true })).toBeVisible();
+
+  const scroller = page.locator(".builder-scroll");
+  const bottomOf = async (item: ReturnType<typeof page.locator>) => {
+    const box = (await item.boundingBox())!;
+    return box.y + box.height;
+  };
+  const dock = page.locator(".builder-dock");
+  const bottom = () => bottomOf(dock);
+  const setViewport = (height: number, offset: number) => page.evaluate(({ height, offset }) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperties(viewport, {
+      height: { configurable: true, get: () => height },
+      offsetTop: { configurable: true, get: () => offset },
+    });
+    viewport.dispatchEvent(new Event("scroll"));
+    viewport.dispatchEvent(new Event("resize"));
+  }, { height, offset });
+
+  for (const [top, height, offset] of [[420, 678, 11], [950, 704, 0], [240, 665, 21]]) {
+    await scroller.evaluate((element, position) => element.scrollTo({ top: position, behavior: "instant" }), top);
+    expect(await scroller.evaluate(element => element.scrollTop)).toBe(top);
+    await setViewport(height, offset);
+    await expect.poll(bottom).toBeCloseTo(740, 0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+
+  await plan.focus();
+  await setViewport(448, 35);
+  await expect.poll(bottom).toBeCloseTo(448, 0);
+  await plan.blur();
+  await expect.poll(bottom).toBeCloseTo(740, 0);
+  await page.getByRole("button", { name: "Список кодов" }).click();
+  const sheet = page.getByRole("dialog", { name: "Список кодов" });
+  await expect(sheet).toBeVisible();
+  await expect.poll(() => bottomOf(sheet)).toBeCloseTo(740, 0);
+  const savedTop = await scroller.evaluate(element => element.scrollTop);
+  await sheet.getByRole("button", { name: "Закрыть список кодов" }).click();
+  await expect(sheet).toBeHidden();
+  expect(await scroller.evaluate(element => element.scrollTop)).toBe(savedTop);
+  await expect.poll(bottom).toBeCloseTo(740, 0);
 });
 
 test("план кодов сохраняет выпущенное и выгружает печатную ведомость", async ({ page, context, browserName }, testInfo) => {
@@ -439,7 +495,7 @@ test("план кодов сохраняет выпущенное и выгру�
     return box.y + box.height;
   };
   const before = await bottom();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator(".builder-scroll").evaluate(element => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
   await expect.poll(bottom).toBeCloseTo(before, 0);
   await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
   await page.getByRole("button", { name: "Догенерировать по маршруту · 9" }).click();

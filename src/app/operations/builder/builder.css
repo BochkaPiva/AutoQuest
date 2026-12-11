@@ -114,6 +114,7 @@ body:has(.builder-app) > .bottom-nav, .app-content:has(.builder-app) > .site-hea
   font-size: 14px;
 }
 .builder-app [hidden] { display: none !important; }
+.builder-scroll { display: contents; }
 .builder-app h1 { font-size: 32px; }
 .builder-app h2 { font-size: 18px; }
 .builder-app h3 { font-size: 18px; }
@@ -360,7 +361,17 @@ button.builder-file-open { cursor: pointer; }
 .builder-app .builder-dialog :is(.builder-secondary,.builder-danger):not(:hover) { background: var(--color-surface-hover); }
 .builder-app .builder-dialog .builder-danger:not(:hover) { background: var(--negative); }
 @media (max-width: 899px) {
-  .builder-app { --builder-gutter: 20px; margin: 0; padding-bottom: var(--builder-dock-height, 108px); }
+  html:has(.builder-app) { overflow: hidden; overscroll-behavior: none; }
+  body:has(.builder-app) { min-height: 0; }
+  .builder-app {
+    --builder-gutter: 20px; margin: 0; min-height: 0; height: var(--builder-keyboard-height, 100dvh);
+    display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: clip;
+  }
+  .builder-scroll {
+    display: block; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+  }
+  html[data-dialog-locked] .builder-scroll { overflow: hidden; }
   .builder-app h1 { font-size: 30px; }
   .builder-rail, .builder-breadcrumb, .builder-avatar, .builder-app .builder-state, .builder-desktop-count { display: none; }
   .builder-mobile-state { display: inline; }
@@ -386,7 +397,7 @@ button.builder-file-open { cursor: pointer; }
   .builder-app :is(input:not([type="checkbox"]), select, textarea) { font-size: 16px; }
   .builder-stage-copy > p.builder-mobile-state { display: block; }
   .builder-app .builder-dock {
-    position: fixed; inset: auto 0 var(--builder-viewport-inset, 0px); min-height: 0; gap: 7px 8px;
+    position: relative; inset: auto; min-height: 0; gap: 7px 8px;
     grid-template-columns: minmax(0, 1fr) auto;
     padding-block: 9px max(9px, env(safe-area-inset-bottom));
   }
@@ -394,7 +405,6 @@ button.builder-file-open { cursor: pointer; }
   .builder-dock-actions > * { min-height: 48px; }
   .builder-dock-actions > :last-child { flex: 1; }
   .builder-dock .builder-save-draft { min-height: 28px; }
-  .builder-app :is(input,textarea,[tabindex="-1"]) { scroll-margin-block-end: calc(var(--builder-dock-height, 108px) + 10px); }
   .builder-app .builder-dialog {
     width: 100%; max-width: none; max-height: calc(100dvh - max(24px, env(safe-area-inset-top))); padding: 0 var(--builder-gutter) max(24px, env(safe-area-inset-bottom));
     margin: auto 0 0; border-inline: 0; border-bottom: 0; border-radius: 20px 20px 0 0;
