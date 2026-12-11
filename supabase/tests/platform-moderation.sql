@@ -130,6 +130,37 @@ begin
   exception when sqlstate 'MZ004' then null;
   end;
   perform set_config('request.jwt.claims',owner_claims,true);
+  begin
+    -- Keep this case independent of other administrators seeded by the test suite.
+    update madzone.platform_admins set expires_at = statement_timestamp()
+    where player_id <> auth.uid();
+    assert public.command_change_role('owner','desk_deputy',gen_random_uuid(),null,now() + interval '1 day') = 'ok';
+    update madzone.platform_admins set expires_at = statement_timestamp() where player_id = deputy;
+    assert public.player_account_deletion_status() = 'last_admin',
+      'An expired administrator with a verified factor must not count as a successor';
+    begin
+      delete from auth.users where id = (select auth.uid());
+      raise exception 'account deletion guard allowed removal of the last administrator';
+    exception when raise_exception then assert sqlerrm = 'account_deletion_last_admin'; end;
+
+    update madzone.platform_admins set expires_at = statement_timestamp() + interval '1 day'
+    where player_id = deputy;
+    assert public.player_account_deletion_status() = 'last_admin',
+      'A temporary administrator cannot take over management of platform roles';
+    update madzone.platform_admins set expires_at = null where player_id = deputy;
+    update auth.mfa_factors set status = 'unverified' where id = city_factor;
+    assert public.player_account_deletion_status() = 'last_admin';
+    update auth.mfa_factors set status = 'verified' where id = city_factor;
+    assert public.player_account_deletion_status() = 'ready';
+
+    update madzone.platform_admins set expires_at = statement_timestamp()
+    where player_id in (deputy, (select auth.uid()));
+    assert public.player_account_deletion_status() = 'ready',
+      'A former administrator should be able to delete their account';
+    raise sqlstate 'MZ005';
+  exception when sqlstate 'MZ005' then null;
+  end;
+  perform set_config('request.jwt.claims',owner_claims,true);
   assert public.platform_directory('overview')->>'requests' is not null;
   assert public.command_catalog('players', 'omsk', 'desk_player')->>'total' = '1';
   assert public.command_catalog('requests', 'omsk', 'desk_player', 'pending')->>'total' = '1';

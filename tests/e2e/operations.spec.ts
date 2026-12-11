@@ -645,6 +645,11 @@ test("замечания ведут к полям, сверка уменьшае
   await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
   await page.getByRole("button", { name: "Проверить", exact: true }).click();
   await expect(page.getByText(/Маршрут прошёл проверку/)).toBeVisible();
+  await page.getByRole("button", { name: "На согласование", exact: true }).click();
+  const confirmReview = page.getByRole("dialog", { name: "Отправить маршрут на согласование?" });
+  await expect(confirmReview.getByText(/^Версия \d+$/)).toBeVisible();
+  await confirmReview.getByRole("button", { name: "Отправить на согласование" }).click();
+  await expect(page.getByText("Маршрут отправлен на согласование.")).toBeVisible();
 });
 
 test("пульт обновляет данные в фоне и сохраняет ввод при потере связи", async ({ page, context }) => {

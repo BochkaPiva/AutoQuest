@@ -1,0 +1,40 @@
+const origin = new URL(process.argv[2] ?? "https://madzonegame.ru");
+if (origin.protocol !== "https:" || origin.username || origin.password) throw new Error("Provide an HTTPS origin.");
+
+async function get(path) {
+  const response = await fetch(new URL(path, origin), {
+    redirect: "error", signal: AbortSignal.timeout(12_000), cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+  return response;
+}
+
+const checks = {
+  async dependencies() {
+    const data = await (await get("/api/ready")).json();
+    if (!data.ok || !data.database || !data.auth || !data.storage) throw new Error("A dependency is unavailable.");
+  },
+  async signIn() {
+    const html = await (await get("/sign-in")).text();
+    const script = html.match(/src="(\/_next\/static\/[^"]+\.js)"/)?.[1];
+    if (!html.includes("MADZONE") || !script) throw new Error("Missing sign-in page content or app script.");
+    const bytes = await (await get(script)).arrayBuffer();
+    if (bytes.byteLength < 32) throw new Error("The app script is incomplete.");
+  },
+  async staticImage() {
+    const response = await get("/images/shum-telegram-club.jpg");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length < 100_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8 ||
+      bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) throw new Error("The static image is incomplete.");
+  },
+};
+
+const names = Object.keys(checks);
+const results = await Promise.allSettled(Object.values(checks).map(check => check()));
+for (const [index, result] of results.entries()) {
+  if (result.status === "fulfilled") console.log(`${names[index]}: OK`);
+  else {
+    console.error(`${names[index]}: ${result.reason.message}`);
+    process.exitCode = 1;
+  }
+}
