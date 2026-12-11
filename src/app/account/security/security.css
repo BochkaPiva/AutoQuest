@@ -32,6 +32,7 @@ body:has(.security-frame) .player-shell-header { display: none; }
 .security-form .button.primary { min-height:52px; justify-content:center; }
 .security-dialog { width:min(420px,calc(100% - 32px)); padding:24px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; }
 .security-dialog::backdrop { background:rgb(0 0 0 / .67); }
+.security-dialog > .sheet-grip { display:none; }
 .security-dialog :is(p,img,button) { margin-top:14px; }
 .security-dialog .button { width:100%; }
 @media (min-width:880px) {
@@ -47,5 +48,6 @@ body:has(.security-frame) .player-shell-header { display: none; }
   .security-frame { width:calc(100% - 40px); }
   .security-shell { margin-top:36px; }
   .security-desktop-qr { display:none; }
-  .security-dialog { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; }
+  .security-dialog { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; padding-block:0 max(24px, env(safe-area-inset-bottom)); }
+  .security-dialog > .sheet-grip { display:grid; }
 }

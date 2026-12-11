@@ -29,7 +29,7 @@ export function ControlViewport({ detail }: { detail: boolean }) {
       catch { if (detail) window.scrollTo(0, 0); }
     });
     function remember() {
-      if (scrollKey(location.search) !== key || document.documentElement.hasAttribute("data-command-modal")) return;
+      if (scrollKey(location.search) !== key || document.documentElement.hasAttribute("data-dialog-locked")) return;
       try { sessionStorage.setItem(key, String(window.scrollY)); }
       catch { /* Scroll restoration is optional if browser storage is unavailable. */ }
     }

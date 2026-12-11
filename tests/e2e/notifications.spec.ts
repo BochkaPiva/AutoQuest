@@ -87,7 +87,7 @@ test("Командование фиксирует фон шторки и сох�
   await opener.click();
   const sheet = page.getByRole("dialog", { name: "Доступ организатора" });
   await expect(sheet).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-command-modal", "");
+  await expect(page.locator("html")).toHaveAttribute("data-dialog-locked", "");
   await sheet.evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
   const head = await sheet.locator(".control-dialog-head").boundingBox();
   expect(head).not.toBeNull();

@@ -325,6 +325,7 @@ label.roster-player { cursor: pointer; }
 .roster-guest-dialog { color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:12px; width:min(450px,calc(100% - 32px)); padding:24px; }
 .roster-guest-dialog[open] { display:grid; gap:10px; }
 .roster-guest-dialog::backdrop { background:rgb(0 0 0 / .68); }
+.roster-guest-dialog > .sheet-grip { display:none; }
 .roster-guest-match { display:flex; gap:9px; align-items:center; min-width:0; flex-wrap:wrap; }
 .roster-guest-match .button { margin-left:auto; }
 @media (max-width:850px) {
@@ -336,7 +337,8 @@ label.roster-player { cursor: pointer; }
   .lineup-screen .roster-checkout { padding:0; background:transparent; }
   .lineup-screen .roster-checkout :is(h2,ul) { display:none; }
   .lineup-screen .roster-checkout dl { gap:3px; }
-  .roster-guest-dialog { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; }
+  .roster-guest-dialog { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; padding-block:0 max(24px, env(safe-area-inset-bottom)); }
+  .roster-guest-dialog > .sheet-grip { display:grid; }
 }
 
 

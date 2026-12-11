@@ -1,5 +1,7 @@
 "use client";
 
+import { useDialogMotion } from "@/components/use-dialog-motion";
+
 import { SelectField } from "@/components/select-field";
 
 import Link from "next/link";
@@ -42,9 +44,12 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
   const target = team?.name ?? "Все экипажи";
   const completed = Boolean(feedback.sent);
   const dialog = useRef<HTMLDialogElement>(null);
+  useDialogMotion(dialog);
   useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} className="ops-incident-review" aria-labelledby="incident-action-title"
+  return <dialog ref={dialog} className="ops-incident-review" aria-labelledby="incident-action-title" data-swipe-sheet="" aria-busy={pending}
+    onClose={cancel}
     onCancel={event => { event.preventDefault(); if (!pending) cancel(); }}>
+    <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
     <div className="ops-incident-target">
       <Icon name={action.icon} />
       <div><small>Вмешательство{stage ? ` · этап ${stage}` : ""}</small>

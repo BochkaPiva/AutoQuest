@@ -15,6 +15,7 @@ import { AnnouncementFields, BuilderFeedback, StageFields } from "./builder-fiel
 import { BuilderCodeSheet } from "./builder-code-sheet";
 import { announcementSteps, FlowHeading, FlowPrompt, FlowSteps, stageSteps, type AnnouncementStep, type StageTab } from "./builder-flow";
 import { GamePreparation } from "@/components/game-preparation";
+import { useDialogMotion } from "@/components/use-dialog-motion";
 import type { GameMediaSlot } from "@/lib/game-media";
 import { DraftRun } from "./draft-preview";
 import { useBuilderSave } from "./use-builder-save";
@@ -73,6 +74,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [resolving, setResolving] = useState(false);
   const [manualSave, setManualSave] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
+  const addStageTrigger = useRef<HTMLButtonElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const routeScroll = useRef(0);
   const screenFocus = useRef<{ heading: string; top: number; field?: string }>(null);
@@ -120,6 +122,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty, draft.localSaved, uploads.length, uploadErrors.length]);
+
+  useDialogMotion(modal);
 
   useEffect(() => {
     if (dialog && modal.current && !modal.current.open) modal.current.showModal();
@@ -527,7 +531,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         </ol>
         {!payload.stages.length && <p className="builder-muted builder-empty">В маршруте пока нет этапов.</p>}
         {!readOnly && <button className="builder-secondary builder-add-button" type="button"
-          disabled={busy || payload.stages.length >= 99} onClick={() => setDialog("template")}><Plus />Добавить этап</button>}
+          ref={addStageTrigger} disabled={busy || payload.stages.length >= 99} onClick={() => setDialog("template")}><Plus />Добавить этап</button>}
         {Boolean(payload.stages.length) && <div className="builder-route-codes">
           <button type="button" className="builder-secondary" onClick={() => openCodeSheet()}>Коды маршрута</button>
           {!readOnly && routeMissing > 0 && <button type="button" className="builder-secondary"
@@ -664,9 +668,15 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     </div>
 
     <dialog ref={modal} className={dialog === "codes" ? "builder-dialog builder-code-sheet-dialog" : "builder-dialog"}
-      aria-labelledby="builder-dialog-title" onClose={() => setDialog(undefined)}
-      data-confirmation={dialog === "publication" || dialog === "remove" || undefined}
+      aria-labelledby="builder-dialog-title" onClose={() => {
+        if (dialog === "template" && addStageTrigger.current?.getClientRects().length) {
+          addStageTrigger.current.focus({ preventScroll: true });
+        }
+        setDialog(undefined);
+      }}
+      aria-busy={publishing || undefined} data-swipe-sheet="" data-confirmation={dialog === "publication" || dialog === "remove" || undefined}
       onCancel={event => { if (publishing) event.preventDefault(); }}>
+      {dialog !== "publication" && dialog !== "remove" && <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />}
       {dialog === "codes" && <BuilderCodeSheet stages={payload.stages} initialStage={codeScope} title={title}
         close={() => modal.current?.close()} />}
       {dialog === "template" && <>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useDialogMotion } from "@/components/use-dialog-motion";
+
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
@@ -47,6 +49,7 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
   const guestDialog = useRef<HTMLDialogElement>(null);
   const guestField = useRef<HTMLInputElement>(null);
   const guestTab = useRef<HTMLButtonElement>(null);
+  useDialogMotion(guestDialog, "(max-width: 850px)");
   const accepted = roster.guests.filter(guest => guest.status === "accepted" && guests.includes(guest.id));
   const confirmedCount = selected.length + accepted.length;
   const count = selected.length + guests.length;
@@ -158,8 +161,9 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
               );
             })}
           </ul>}
-          <dialog ref={guestDialog} className="roster-guest-dialog" aria-labelledby="guest-search-title"
+          <dialog ref={guestDialog} className="roster-guest-dialog" aria-labelledby="guest-search-title" data-swipe-sheet="" aria-busy={finding}
             onClose={() => { setAdding(false); setGuestError(""); setFoundGuest(""); }}>
+            <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
             <h2 id="guest-search-title">Пригласить гостя</h2>
             <label className="form-label" htmlFor="guest-nickname">@ник гостя</label>
             <input ref={guestField} id="guest-nickname" className="field" maxLength={25} value={guestInput} autoCapitalize="none" spellCheck={false}

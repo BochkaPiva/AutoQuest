@@ -321,6 +321,73 @@ test("конструктор сохраняет очередь правок и �
   await expect(preview.getByRole("textbox", { name: "Ответ" })).toHaveValue("");
 });
 
+test("шторка нового этапа движется за пальцем и удерживает маршрут на месте", async ({ page, context, browserName }, info) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
+  await page.getByRole("button", { name: "Маршрут · 0" }).click();
+  const opener = page.getByRole("button", { name: "Добавить этап" });
+  const background = page.locator(".builder-app");
+  await page.addStyleTag({ content: ".builder-app { min-height: 135vh }" });
+  await opener.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo({ top: 66, behavior: "instant" }));
+  const scrollTop = await page.evaluate(() => window.scrollY);
+  expect(scrollTop).toBeGreaterThan(0);
+  const before = (await background.boundingBox())!.y;
+  await opener.click();
+  const sheet = page.getByRole("dialog", { name: "Новый этап" });
+  await expect(sheet).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-dialog-locked", "");
+  await sheet.evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  const settledY = (await sheet.boundingBox())!.y;
+  expect((await background.boundingBox())!.y).toBeCloseTo(before, 0);
+  const grip = (await sheet.locator("[data-sheet-grip]").boundingBox())!;
+  const x = Math.round(grip.x + grip.width / 2);
+  const y = Math.round(grip.y + 12);
+  const touch = browserName === "chromium" ? await context.newCDPSession(page) : null;
+
+  async function drag(distance: number, title = false) {
+    const header = title && touch ? await sheet.getByRole("heading").boundingBox() : null;
+    const startX = header ? Math.round(header.x + 24) : x;
+    const startY = header ? Math.round(header.y + 10) : y;
+    if (touch) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: startX, y: startY }] });
+      for (let step = 1; step <= 4; step++) {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: startX, y: startY + distance * step / 4 }] });
+      }
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + distance, { steps: 4 });
+    }
+    await expect(sheet).toHaveAttribute("data-dragging", "");
+    expect((await sheet.boundingBox())!.y).toBeCloseTo(settledY + distance, 0);
+    expect((await background.boundingBox())!.y).toBeCloseTo(before, 0);
+    if (title) await page.screenshot({ path: info.outputPath("builder-drag.png") });
+    if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    else await page.mouse.up();
+  }
+
+  if (touch) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: 120 }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: 180 }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect((await background.boundingBox())!.y).toBeCloseTo(before, 0);
+  }
+  await drag(28, true);
+  await expect(sheet).toBeVisible();
+  await expect.poll(async () => (await sheet.boundingBox())!.y).toBeCloseTo(settledY, 0);
+  await drag(125);
+  await expect(sheet).toBeHidden();
+  await expect(page.locator("html")).not.toHaveAttribute("data-dialog-locked", "");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(scrollTop, 0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await sheet.getByRole("button", { name: /Короткая остановка/ }).click();
+  await expect(page.getByLabel("Название этапа")).toBeVisible();
+});
+
 test("план кодов сохраняет выпущенное и выгружает печатную ведомость", async ({ page, context, browserName }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/operations/builder");

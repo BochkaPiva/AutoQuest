@@ -287,6 +287,7 @@
   .entry-flow .entry-progress span { height: 4px; }
   .entry-flow .entry-city-signal { display: none; }
   .entry-city-sheet { inset: 0; width: min(100% - 48px, 460px); height: fit-content; margin: auto; border-radius: 12px; }
+  .entry-sheet-drag { display: none; }
   .entry-sheet-content { padding: 18px 22px 24px; }
   .entry-sheet-drag { display: none; }
 }

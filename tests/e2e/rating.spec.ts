@@ -38,6 +38,16 @@ test("рейтинг сохраняет сезон и город, выделяе
   await city.click();
   const cities = page.getByRole("dialog", { name: "Город рейтинга" });
   await expect(cities).toBeVisible();
+  await cities.evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  const grip = (await cities.locator("[data-sheet-grip]").boundingBox())!;
+  const grab = { x: grip.x + grip.width / 2, y: grip.y + 10 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x, grab.y + 28, { steps: 4 });
+  await expect(cities).toHaveAttribute("data-dragging", "");
+  await page.mouse.up();
+  await expect(cities).not.toHaveAttribute("data-sheet-settling", "");
+  await expect(cities).toBeVisible();
   const search = cities.getByRole("searchbox", { name: "Найти город" });
   await search.fill("нет такого города");
   await expect(cities.getByRole("status")).toHaveText("Город не найден");

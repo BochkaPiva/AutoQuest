@@ -1,0 +1,32 @@
+html:has(dialog:modal) { overscroll-behavior: none; overflow: hidden; }
+html[data-dialog-locked] > body {
+  position: fixed;
+  inset: var(--dialog-page-top, 0) 0 auto;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html[data-dialog-locked] body > .app-content { overflow: hidden !important; overscroll-behavior: none; }
+dialog:modal { overscroll-behavior: contain; }
+dialog:modal::backdrop { touch-action: none; }
+dialog[data-swipe-sheet] { translate: 0 var(--sheet-offset, 0px); }
+dialog[data-swipe-sheet]:is([data-dragging], [data-sheet-settling])::backdrop { opacity: var(--sheet-scrim, 1); }
+dialog[data-swipe-sheet][data-dragging]::backdrop { transition: none; }
+dialog[data-swipe-sheet][data-sheet-settling]::backdrop { transition: opacity 225ms var(--ease-standard); }
+dialog[data-dragging] { user-select: none; }
+[data-sheet-grip] { touch-action: none; }
+.sheet-grip { display: none; }
+
+@media (max-width: 899px) {
+  .sheet-grip {
+    display: grid; place-items: start center; width: 100%; min-height: 25px; padding-top: 9px;
+    cursor: grab; user-select: none;
+  }
+  .sheet-grip::before {
+    content: ""; width: 34px; height: 4px; background: var(--color-text-muted); border-radius: 4px;
+  }
+  [data-dragging] .sheet-grip { cursor: grabbing; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[data-swipe-sheet][data-sheet-settling]::backdrop { transition: none; }
+}

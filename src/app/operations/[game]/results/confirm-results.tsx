@@ -3,9 +3,11 @@
 import { useRef, useState, useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { confirmResults } from "./actions";
+import { useDialogMotion } from "@/components/use-dialog-motion";
 
 export function ConfirmResults({ game, version }: { game: string; version: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useDialogMotion(dialog);
   const router = useRouter();
   const [pending, transition] = useTransition();
   const [error, setError] = useState("");

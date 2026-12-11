@@ -329,7 +329,8 @@ dialog.ops-incident-review::backdrop { background:rgb(0 0 0 / .67); }
   .ops-event-preview { margin-top:12px; }
   .work-shell .ops-detail-actions { position:sticky; bottom:0; background:var(--page); padding-block:8px max(8px,env(safe-area-inset-bottom)); }
   .ops-control-form .ops-finish { top:180px; }
-  dialog.ops-incident-review { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; padding:24px var(--work-edge); }
+  dialog.ops-incident-review { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0;
+    padding:0 var(--work-edge) max(24px, env(safe-area-inset-bottom)); }
 }
 @media (max-width:360px) {
   .work-shell { --work-edge:16px; }

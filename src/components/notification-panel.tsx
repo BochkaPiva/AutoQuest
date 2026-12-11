@@ -7,12 +7,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { PlayerNotice } from "@/lib/command-notifications";
 import type { CrewInviteNotification } from "@/lib/player-notifications";
 import { NoticeLink } from "./notice-link";
+import { useDialogMotion } from "./use-dialog-motion";
 
 export function NotificationPanel({ className }: { className: string }) {
   const title = useId();
   const pathname = usePathname();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  useDialogMotion(panel);
   const heading = useRef<HTMLHeadingElement>(null);
   const request = useRef<AbortController | null>(null);
   const restore = useRef(true);

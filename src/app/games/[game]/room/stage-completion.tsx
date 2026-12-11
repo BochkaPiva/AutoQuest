@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useDialogMotion } from "@/components/use-dialog-motion";
 import type { StageAction, StageCompletionState } from "@/lib/live-game-room";
 
 const labels = {
@@ -17,6 +18,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  useDialogMotion(dialog, "(max-width: 879px)");
   const counted = Math.min(state.threshold, state.found + state.skipped);
   const ready = counted >= state.threshold;
   const availability = { complete: ready, skip_code: !ready && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
@@ -58,8 +60,9 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
         {availability.surrender && <button type="button" className="button secondary" disabled={disabled}
           onClick={() => show("surrender")}>{labels.surrender}</button>}
       </div>}
-    <dialog ref={dialog} className="room-map-dialog" aria-label={labels[action]}
+    <dialog ref={dialog} className="room-map-dialog" aria-label={labels[action]} data-swipe-sheet="" aria-busy={sending}
       onCancel={event => { if (sending) event.preventDefault(); }}>
+      <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
       <h2>{labels[action]}?</h2>
       <p>{action === "skip_code" ? `Один зачёт в порог. Штраф за слив +${state.skipPenaltySeconds / 60} мин, останется сливов: ${Math.max(0, state.skipRemaining - 1)}.`
         : `Экипаж перейдёт дальше. Уже найденные коды ${action === "surrender" ? "и начисленные штрафы " : ""}сохранятся.`}</p>

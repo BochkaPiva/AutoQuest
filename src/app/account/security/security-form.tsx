@@ -1,6 +1,7 @@
 "use client";
 
 import { SelectField } from "@/components/select-field";
+import { useDialogMotion } from "@/components/use-dialog-motion";
 
 import { Copy, QrCode, ShieldCheck } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
@@ -16,6 +17,7 @@ export function SecurityForm({ factors, next, arrival }: { factors: { id: string
   const [retrying, setRetrying] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const qrDialog = useRef<HTMLDialogElement>(null);
+  useDialogMotion(qrDialog, "(max-width: 879px)", Boolean(enrollment));
   const [showKey, setShowKey] = useState(false);
   const visibleError = retrying ? undefined : state.error;
   const qr = enrollment && (
@@ -34,7 +36,8 @@ export function SecurityForm({ factors, next, arrival }: { factors: { id: string
         <div className="security-desktop-qr">{qr}</div>
         <button type="button" className="button secondary security-show-qr" onClick={() => qrDialog.current?.showModal()}>
           <QrCode size={18} />Показать QR-код</button>
-        <dialog ref={qrDialog} className="security-dialog" aria-label="QR-код для настройки">
+        <dialog ref={qrDialog} className="security-dialog" aria-label="QR-код для настройки" data-swipe-sheet="">
+          <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
           <h2>QR-код для настройки</h2><p>Отсканируйте код другим устройством.</p>{qr}
           <button type="button" className="button secondary" onClick={() => qrDialog.current?.close()}>Закрыть</button>
         </dialog>

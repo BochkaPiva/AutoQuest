@@ -1,5 +1,7 @@
 "use client";
 
+import { useDialogMotion } from "@/components/use-dialog-motion";
+
 import Image from "next/image";
 import Link from "next/link";
 import { WorkspaceLink } from "@/components/workspace-transition";
@@ -138,6 +140,7 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
   const yandex = new URLSearchParams({ ll: marker, pt: marker, z: "17" });
   const maps = point.maps ?? { yandex: `https://yandex.ru/maps/?${yandex}`, gis: `https://2gis.ru/geo/${marker}` };
   const mapDialog = useRef<HTMLDialogElement>(null);
+  useDialogMotion(mapDialog, "(max-width: 879px)");
 
   async function copyCoordinates() {
     try {
@@ -169,7 +172,8 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
     {expanded && <p className="form-note">Перед движением передайте телефон штурману.</p>}
     {expanded && <button className="button secondary room-point-continue" type="button" onClick={continueToCodes}>
       <Icon name="arrow" />К поиску кодов</button>}
-    <dialog ref={mapDialog} className="room-map-dialog" aria-label="Открыть карту">
+    <dialog ref={mapDialog} className="room-map-dialog" aria-label="Открыть карту" data-swipe-sheet="">
+      <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
       <h2>Открыть карту</h2><p>{point.label}</p>
       <div className="room-point-links">
       {maps.yandex && <a className="button secondary" href={maps.yandex} target="_blank" rel="noopener noreferrer"
