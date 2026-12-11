@@ -34,6 +34,44 @@ async function login(context: BrowserContext, origin: string, account: string, w
     .map(({ name, value }) => ({ name, value, url: origin, httpOnly: true })));
 }
 
+test("главный администратор открывает пустую диспетчерскую из черновика и настроек", async ({ context, page, baseURL }) => {
+  await login(context, baseURL!, "owner", true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await expect(page).toHaveURL(/\/operations\/builder\/[\da-f-]+$/);
+  const link = page.getByRole("link", { name: "Диспетчерская", exact: true });
+
+  await context.setOffline(true);
+  await link.click();
+  await expect(page.getByText("Нет связи. Повтори переход после подключения.")).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Закрыть сообщение" }).click();
+  await link.click();
+  await expect(page).toHaveURL(/\/operations$/);
+  await expect(page.getByRole("heading", { name: "Диспетчерская" })).toBeVisible();
+  await expect(page.getByText("Пульт появится здесь после публикации твоей игры или назначения диспетчером.")).toBeVisible();
+
+  const game = "d1150000-0000-4000-8000-000000000203";
+  const gameAccess = await page.request.get(`/api/workspace-access?path=/operations/${game}`);
+  expect(gameAccess.status()).toBe(403);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/settings");
+  await page.getByRole("link", { name: /^Диспетчерская/ }).click();
+  await expect(page.getByRole("heading", { name: "Диспетчерская" })).toBeVisible();
+});
+
+test("обычному игроку диспетчерская недоступна", async ({ context, page, baseURL }) => {
+  await login(context, baseURL!, "other");
+  await page.goto("/account/settings");
+  await expect(page.getByRole("heading", { name: "Настройки", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Диспетчерская/ })).toHaveCount(0);
+  expect((await page.request.get("/api/workspace-access?path=/operations")).status()).toBe(403);
+  await page.goto("/operations");
+  await expect(page.getByRole("heading", { name: "Диспетчерская" })).toHaveCount(0);
+});
+
 test("шестерёнка открывает настройки через Z-Sweep без вспышки профиля", async ({ context, page, baseURL }) => {
   await login(context, baseURL!, "player");
   await page.setViewportSize({ width: 390, height: 844 });
