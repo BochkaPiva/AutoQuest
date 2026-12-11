@@ -2,17 +2,16 @@
 .title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .title h1 { font: 680 clamp(1.9rem, 8.5vw, 2.85rem)/1.12 var(--font-section); letter-spacing: -.05em; }
 .seasonPicker { position: relative; z-index: 4; flex: none; }
-.seasonPicker summary, .iconButton {
+.seasonTrigger, .iconButton {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
   padding: 8px 12px; border: 0; border-radius: var(--radius-md);
   color: var(--ink); background: transparent; font-size: .875rem; font-weight: 580;
   line-height: 1.25; cursor: pointer;
 }
-.seasonPicker summary { padding-inline-end: 8px; list-style: none; gap: 8px; font-variant-numeric: tabular-nums; }
-.seasonPicker summary::-webkit-details-marker { display: none; }
-.seasonPicker summary:hover, .seasonPicker[open] summary, .iconButton:hover { background: var(--control); }
-.seasonPicker summary svg { width: 16px; height: 16px; color: var(--subtle); }
-.seasonPicker[open] summary svg { transform: rotate(180deg); }
+.seasonTrigger { padding-inline-end: 8px; gap: 8px; font-variant-numeric: tabular-nums; }
+.seasonTrigger:hover, .seasonTrigger[aria-expanded="true"], .iconButton:hover { background: var(--control); }
+.seasonTrigger svg { width: 16px; height: 16px; color: var(--subtle); }
+.seasonTrigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .seasonOptions {
   position: absolute; inset: calc(100% + 4px) 0 auto auto;
   width: min(240px, calc(100vw - 32px)); max-height: min(320px, 42dvh);
@@ -112,7 +111,7 @@
   .placeCol { width: 56px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .seasonPicker summary svg { transition: transform 160ms var(--ease-standard); }
-  .seasonPicker[open] .seasonOptions { animation: season-in 180ms var(--ease-standard); transform-origin: top right; }
+  .seasonTrigger svg { transition: transform 160ms var(--ease-standard); }
+  .seasonOptions:not([hidden]) { animation: season-in 180ms var(--ease-standard); transform-origin: top right; }
 }
 @keyframes season-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

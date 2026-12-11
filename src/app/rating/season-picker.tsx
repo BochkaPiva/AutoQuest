@@ -2,53 +2,49 @@
 
 import Link from "next/link";
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./rating.module.css";
 
 export function SeasonPicker({ picked, label, seasons }: {
   picked: string; label: string; seasons: { date: string; label: string; href: string }[];
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  const trigger = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const optionsId = useId();
 
   useEffect(() => {
+    if (!open) return;
     const dismiss = (event: PointerEvent) => {
-      if (menu.current?.open && !event.composedPath().includes(menu.current)) menu.current.open = false;
+      if (menu.current && !event.composedPath().includes(menu.current)) setOpen(false);
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, []);
+  }, [open]);
 
-  return <details className={styles.seasonPicker} ref={menu} onBlur={event => {
-    if (menu.current?.open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) menu.current.open = false;
+  return <div className={styles.seasonPicker} ref={menu} onBlur={event => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }} onKeyDown={event => {
-    if (!menu.current?.open) return;
-    if (event.key === "Escape") {
+    if (open && event.key === "Escape") {
       event.preventDefault();
-      menu.current.open = false;
+      setOpen(false);
       trigger.current?.focus();
     }
   }}>
-    <summary ref={trigger} tabIndex={0} aria-label={`Выбрать сезон. Сейчас ${label}`} aria-controls={optionsId}
-      onKeyDown={event => {
-        if ((event.key === "Enter" || event.key === " ") && menu.current) {
-          event.preventDefault();
-          menu.current.open = !menu.current.open;
-        }
-      }}>
+    <button ref={trigger} type="button" className={styles.seasonTrigger} aria-label={`Выбрать сезон. Сейчас ${label}`}
+      aria-controls={optionsId} aria-expanded={open} onClick={() => setOpen(current => !current)}>
       {label}<ChevronDown aria-hidden="true" />
-    </summary>
-    <ul className={styles.seasonOptions} id={optionsId} role="list" aria-label="Сезоны">
+    </button>
+    <ul className={styles.seasonOptions} id={optionsId} role="list" aria-label="Сезоны" hidden={!open}>
       {seasons.map(season => <li key={season.date}>
         <Link href={season.href} scroll={false} aria-current={season.date === picked ? "page" : undefined}
           onNavigate={() => {
-            if (menu.current) menu.current.open = false;
+            setOpen(false);
             trigger.current?.focus({ preventScroll: true });
           }}>
           {season.label}{season.date === picked && <Check aria-hidden="true" />}
         </Link>
       </li>)}
     </ul>
-  </details>;
+  </div>;
 }
