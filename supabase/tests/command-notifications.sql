@@ -86,7 +86,10 @@ begin
   perform set_config('request.jwt.claims', authorization_city, true);
   result := public.preview_command_notice('city','notice-test',p_title=>'Ночной анонс',p_body=>'Маршрут скоро откроется',p_push=>true,p_telegram=>true);
   pending_id := (result->>'id')::uuid;
-  update auth.mfa_amr_claims set updated_at = now() - interval '6 minutes'
+  update auth.mfa_amr_claims set updated_at = now() - interval '20 minutes'
+    where session_id = 'e1200000-0000-4000-8000-000000000022';
+  assert madzone.admin_mfa_factor(true) is not null;
+  update auth.mfa_amr_claims set updated_at = now() - interval '31 minutes'
     where session_id = 'e1200000-0000-4000-8000-000000000022';
   assert public.send_command_notice(pending_id)->>'result' = 'mfa';
   update auth.mfa_amr_claims set updated_at = now() where session_id = 'e1200000-0000-4000-8000-000000000022';

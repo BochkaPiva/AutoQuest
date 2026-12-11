@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Route } from "lucide-react";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { SelectField } from "@/components/select-field";
-import { secondFactorUrl } from "@/lib/auth-destination";
+import { AdminFactor } from "./admin-factor";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { isGameId } from "@/lib/game-registration";
@@ -48,7 +48,7 @@ function Select({ name, label, fieldLabel, value, choices }: {
 
 function Failure({ retry, authentication = false }: { retry: string; authentication?: boolean }) {
   return <p className="form-note error" role="alert">{authentication ? "Раздел недоступен. " : "Не удалось загрузить данные. "}
-    <Link href={authentication ? secondFactorUrl(retry) : retry}>{authentication ? "Подтвердить второй фактор" : "Повторить"}</Link>
+    {authentication ? <AdminFactor destination={retry} /> : <Link href={retry}>Повторить</Link>}
   </p>;
 }
 
@@ -106,7 +106,7 @@ export async function PlatformControl({ workspace, owner, query }: {
         <ControlFilters section="cities" search={q} placeholder="Найти город" />
         {q && !cities.length ? <EmptyState>Город не найден.</EmptyState> : <CityTable cities={cities} selected={selected?.slug} fields={{ q }} />}
       </div>{selected && <aside className="control-inspector" aria-label="Карточка города">
-        {!workspace.fresh && <p className="control-muted"><Link href={secondFactorUrl(destination)}>Подтвердить второй фактор для изменений</Link></p>}
+        {!workspace.fresh && <AdminFactor destination={destination} label="Подтвердить второй фактор для изменений" />}
         {detail?.error || history?.error ? <Failure retry={destination} /> : <ControlCityDetail city={selected} summary={(detail?.data ?? {}) as CitySummary}
           history={(history?.data ?? []) as CityEvent[]} destination={destination} view={view} />}
       </aside>}</div>

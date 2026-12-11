@@ -88,12 +88,14 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
           disabled={Boolean(pending) || !preferences.push && (!preferences.editorial || !publicKey)}
           onChange={event => void save("push", event.currentTarget.checked)} />
       </label>
+      {!preferences.push && publicKey && <p>Включи Push отдельно на каждом устройстве. На iPhone открой MADZONE с экрана «Домой».</p>}
       <div className="notice-telegram-option">
         <label className="notice-option">ШУМ в Telegram
           <input type="checkbox" role="switch" checked={preferences.telegram} disabled={Boolean(pending) ||
             !preferences.telegram && (!preferences.editorial || !telegramAvailable || !preferences.telegramConnected)}
             onChange={event => void save("telegram", event.currentTarget.checked)} />
         </label>
+        {preferences.telegramConnected && !preferences.telegram && <p>ШУМ подключён. Включи этот переключатель, чтобы получать анонсы в Telegram.</p>}
         <Link href="/account/shum" className="player-text-action notice-telegram-link">
           {preferences.telegramConnected ? "Управлять подключением ШУМа" : "Подключить ШУМа"}
           <ChevronRight aria-hidden="true" />

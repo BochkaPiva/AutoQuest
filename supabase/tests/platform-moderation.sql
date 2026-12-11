@@ -336,7 +336,7 @@ begin
   assert public.game_builder_workspace(draft)->'draft'->'payload'->'stages'->0->>'reviewSolution' = 'Приватное доказательство решения';
   assert public.game_media_author(draft,medium)->>'id' = medium::text;
   assert public.game_media_author(draft,medium,true) is null;
-  update auth.mfa_amr_claims set updated_at = now() - interval '6 minutes' where id = 'ee990000-0000-4000-8000-000000000033';
+  update auth.mfa_amr_claims set updated_at = now() - interval '31 minutes' where id = 'ee990000-0000-4000-8000-000000000033';
   begin
     perform public.review_game_draft(draft,v,true);
     raise exception 'city reviewer could publish without fresh TOTP';

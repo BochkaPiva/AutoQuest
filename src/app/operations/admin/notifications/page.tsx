@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { secondFactorUrl } from "@/lib/auth-destination";
 import { commandNoticeChannels } from "@/lib/command-notice-delivery";
 import { commandNotificationsPath, noticeAudiences, type CommandNoticeWorkspace } from "@/lib/command-notifications";
 import { requirePlayer } from "@/lib/supabase/profile-session";
+import { AdminFactor } from "../admin-factor";
 import { ControlShell, PageHeading } from "../control-shell";
 import { NoticeComposer } from "./notice-composer";
 import "./notice-composer.css";
@@ -25,7 +25,7 @@ export default async function CommandNotificationsPage() {
     <div className="notice-command">
       <PageHeading title="Уведомления" subtitle="Объявления по городам и сообщения участникам игры" />
       {workspace.error || !data ? <p className="form-note error" role="alert">
-        {workspace.error?.code === "42501" ? <Link href={secondFactorUrl(commandNotificationsPath)}>Подтвердить второй фактор</Link>
+        {workspace.error?.code === "42501" ? <AdminFactor destination={commandNotificationsPath} />
           : <Link href={commandNotificationsPath}>Не удалось загрузить. Повторить</Link>}
       </p> : <>
         <NoticeComposer workspace={data} channels={commandNoticeChannels()} />
@@ -35,6 +35,8 @@ export default async function CommandNotificationsPage() {
             {data.history.map(item => <li key={item.id}>
               <div><strong>{item.title}</strong><small>{item.city ?? noticeAudiences[item.scope].label}{item.game ? ` · ${item.game}` : ""}</small></div>
               <div><strong>{item.counts.inbox} в приложении</strong>
+                <small>{item.counts.push + item.counts.telegram === 0 ? "Только в приложении"
+                  : `Push-устройств ${item.counts.push} · Получателей Telegram ${item.counts.telegram}`}</small>
                 <small>Доставлено: {item.delivery.sent ?? 0}
                   {Boolean((item.delivery.pending ?? 0) + (item.delivery.sending ?? 0)) &&
                     ` · В очереди: ${(item.delivery.pending ?? 0) + (item.delivery.sending ?? 0)}`}
