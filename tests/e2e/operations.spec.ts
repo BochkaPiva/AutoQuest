@@ -17,6 +17,9 @@ test.beforeEach(async ({ context, baseURL }) => {
 test("рабочее пространство раскрывается после проверки доступа и возвращает фильтр афиши", async ({ page, context }) => {
   const access = "**/api/workspace-access?*";
   const shift = page.locator(".workspace-shift");
+  await page.goto("/operations");
+  await expect(page.getByRole("link", { name: /Контроль связи/ })).toBeVisible();
+  expect((await page.request.get(`/api/workspace-access?path=/operations/${game}`)).status()).toBe(204);
   await page.goto("/games");
   expect((await page.request.get("/api/workspace-access?path=%2Foperations%2Fbuilder")).status()).toBe(204);
   await page.getByRole("button", { name: "Завершённые" }).click();

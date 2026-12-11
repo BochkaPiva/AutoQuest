@@ -1,6 +1,7 @@
 import { isGameId } from "@/lib/game-registration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import type { CityAdministration } from "@/lib/city-administration";
+import { canOpenDispatch } from "@/lib/game-operations";
 import { playerIsReady } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
 import { workspaceFor } from "@/lib/workspace-path";
@@ -37,8 +38,12 @@ export async function GET(request: Request) {
     return reply(error ? 503 : workspace?.owner || workspace?.hasAdminRole || workspace?.invites.length ? 204 : 403);
   }
   if (path === "/operations") {
-    const { data, error } = await supabase.rpc("operator_games").abortSignal(signal);
-    return reply(error ? 503 : Array.isArray(data) && data.length ? 204 : 403);
+    const [operators, builder] = await Promise.all([
+      supabase.rpc("operator_games").abortSignal(signal),
+      supabase.rpc("game_builder_workspace").abortSignal(signal),
+    ]);
+    if (canOpenDispatch(operators.data, builder.data as BuilderWorkspace | null)) return reply(204);
+    return reply(operators.error || builder.error ? 503 : 403);
   }
   if (!isGameId(game) || (space === "dispatch" && segments.length !== 3)) return reply(400);
   const { data, error } = await supabase.rpc(space === "room" ? "game_room" : "game_operation_workspace", { game })

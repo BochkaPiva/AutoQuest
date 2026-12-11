@@ -1,6 +1,7 @@
 import { Bell, CalendarDays, Flag, LockKeyhole, Palette, Settings as SettingsIcon, UserRound } from "lucide-react";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
+import { canOpenDispatch } from "@/lib/game-operations";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { ThemeControl } from "@/components/theme-control";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
@@ -16,8 +17,8 @@ export default async function Settings() {
   ]);
   const workspace = builder.data as BuilderWorkspace | null;
   const administration = admin.data as CityAdministration | null;
-  const hasGames = Array.isArray(operators.data) && operators.data.length > 0;
-  const canOperate = Boolean(workspace?.cities.length) || hasGames ||
+  const canDispatch = canOpenDispatch(operators.data, workspace);
+  const canOperate = Boolean(workspace?.cities.length) || canDispatch ||
     Boolean(administration?.hasAdminRole || administration?.invites.length);
   return <main id="main" className="player-page">
     <h1>Настройки</h1>
@@ -33,7 +34,7 @@ export default async function Settings() {
         <div className="player-stack">
           {Boolean(workspace?.cities.length) &&
             <PlayerRow workspace href="/operations/builder" icon={CalendarDays} title="Конструктор игр" detail="Создание и проведение игр" />}
-          {hasGames &&
+          {canDispatch &&
             <PlayerRow workspace href="/operations" icon={Flag} title="Диспетчерская" detail="Управление текущими играми" />}
           {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
             <PlayerRow workspace href="/operations/admin" icon={SettingsIcon}

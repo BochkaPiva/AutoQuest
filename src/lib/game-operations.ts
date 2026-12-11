@@ -1,3 +1,10 @@
+import type { BuilderWorkspace } from "./game-builder";
+
+export function canOpenDispatch(games: unknown, builder: BuilderWorkspace | null) {
+  return (Array.isArray(games) && games.length > 0) ||
+    (builder?.cities.some(city => !city.requiresMfa) ?? false);
+}
+
 export const gameOperations = ["start", "pause", "resume", "finish", "announce"] as const;
 export type GameOperation = typeof gameOperations[number];
 export const gameIncidents = ["unlock", "skip", "credit", "time", "disqualify", "reinstate"] as const;
