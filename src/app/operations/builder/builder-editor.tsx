@@ -10,7 +10,7 @@ import { unstable_rethrow } from "next/navigation";
 import { builderHasQuota, builderStatus, cleanBuilderCode, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
   type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import { codePlanSummary, fillCodePlan } from "@/lib/builder-code-plan";
-import { checkBuilderDraft, publishBuilderDraft } from "./actions";
+import { checkSavedRoute, sendCheckedRoute } from "./builder-review";
 import { AnnouncementFields, BuilderFeedback, StageFields } from "./builder-fields";
 import { BuilderCodeSheet } from "./builder-code-sheet";
 import { announcementSteps, FlowHeading, FlowPrompt, FlowSteps, stageSteps, type AnnouncementStep, type StageTab } from "./builder-flow";
@@ -76,6 +76,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [codeScope, setCodeScope] = useState<string>();
   const [reconcileScope, setReconcileScope] = useState<string>();
   const [checking, setChecking] = useState(false);
+  const [checkedVersion, setCheckedVersion] = useState<number>();
   const [publishing, setPublishing] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [manualSave, setManualSave] = useState(false);
@@ -90,7 +91,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const quotaBlocked = !scenario.quotaReserved && !builderHasQuota(city);
   const readOnly = !["draft", "changes_requested"].includes(routeStatus) || city.remaining === 0 && !scenario.quotaReserved;
   const draft = useBuilderSave(scenario, player, readOnly);
-  const { payload, version, dirty, online: nowOnline } = draft;
+  const { payload, dirty, online: nowOnline } = draft;
   const stage = payload.stages.find(candidate => candidate.id === selected) ?? payload.stages[0];
   const stagePosition = stage ? payload.stages.indexOf(stage) : -1;
   const previewStage = stage;
@@ -353,6 +354,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   async function checkRoute(publish: boolean) {
     setError("");
     setIssues([]);
+    setCheckedVersion(undefined);
     if (problems.length) { setDialog("issues"); return; }
     if (uploads.length || uploadErrors.length) {
       setError("Заверши загрузку вложений или убери неудавшиеся файлы перед проверкой.");
@@ -360,58 +362,52 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     }
     setChecking(true);
     try {
-      const currentVersion = await draft.flush();
-      if (currentVersion === null) {
-        setError("Сначала дождись сохранения маршрута на сервере.");
-        return;
-      }
-      const result = await checkBuilderDraft(scenario.id, currentVersion);
-      if (result.error !== undefined) {
-        if (result.field) {
-          setIssues([{ field: result.field, message: result.error, step: result.position ? payload.stages[result.position - 1]?.id : undefined }]);
-          setDialog("issues");
-          return;
-        }
+      const result = await checkSavedRoute(scenario.id, draft.flush, payload.stages);
+      if ("issue" in result) {
+        setIssues([result.issue]);
+        setDialog("issues");
+      } else if ("error" in result) {
         if (result.conflict) draft.markConflict();
         setError(result.error);
-        return;
-      }
-      if (publish) setDialog("publication");
-      else setAnnouncement("Маршрут прошёл проверку");
-    } catch (reason) {
-      unstable_rethrow(reason);
-      setError("Не удалось проверить маршрут. Проверь связь и повтори.");
+      } else if (publish) {
+        setCheckedVersion(result.version);
+        setDialog("publication");
+      } else setAnnouncement("Маршрут прошёл проверку");
     } finally { setChecking(false); }
   }
 
-  async function change(publish: boolean) {
+  async function saveDraft() {
     setError("");
     setAnnouncement("");
-    if (publish) setPublishing(true);
-    else setManualSave(true);
+    setManualSave(true);
     try {
-      const currentVersion = await draft.flush();
-      if (currentVersion === null) {
-        if (publish) setError("Сначала дождись сохранения маршрута на сервере.");
-        return;
-      }
-      if (publish) {
-        const result = await publishBuilderDraft(scenario.id, currentVersion);
-        if (result.error !== undefined) {
-          setError(result.error);
-          if (result.conflict) draft.markConflict();
-          return;
-        }
+      await draft.flush();
+    } catch (reason) {
+      unstable_rethrow(reason);
+      setError("Не удалось сохранить маршрут. Проверь связь и повтори.");
+    } finally {
+      setManualSave(false);
+    }
+  }
+
+  async function sendRoute() {
+    if (checkedVersion === undefined || publishing) return;
+    setError("");
+    setAnnouncement("");
+    setPublishing(true);
+    try {
+      const failure = await sendCheckedRoute(scenario.id, draft.flush, checkedVersion);
+      if (failure) {
+        setError(failure.error);
+        if (failure.conflict) draft.markConflict();
+      } else {
         setSubmitted(true);
         setAnnouncement("Маршрут отправлен на согласование.");
       }
-    } catch (reason) {
-      unstable_rethrow(reason);
-      setError("Не удалось отправить маршрут. Проверь связь и повтори.");
     } finally {
       setPublishing(false);
-      setManualSave(false);
-      if (publish) modal.current?.close();
+      setCheckedVersion(undefined);
+      modal.current?.close();
     }
   }
 
@@ -704,7 +700,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
           </>}
       </div>
       {!readOnly && panel !== "preview" && dirty && canSend && <button type="button" disabled={busy || manualSave}
-        className="builder-text builder-save-draft" onClick={() => void change(false)}>Сохранить</button>}
+        className="builder-text builder-save-draft" onClick={() => void saveDraft()}>Сохранить</button>}
     </div>
 
     <dialog ref={modal} className={dialog === "codes" ? "builder-dialog builder-code-sheet-dialog" : "builder-dialog"}
@@ -771,12 +767,12 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         <p>{title} · {city.name}</p>
         <div className="builder-dialog-list builder-publish-list">
           <div><Check /><span><strong>{count}</strong><small>Маршрут прошёл серверную проверку</small></span><span className="builder-success">Готово</span></div>
-          <div><File /><span><strong>Версия {version}</strong><small>Командование увидит текущий маршрут</small></span></div>
+          <div><File /><span><strong>Версия {checkedVersion}</strong><small>Командование увидит проверенную версию маршрута</small></span></div>
         </div>
         <p className="builder-warning"><AlertTriangle size={18} />Регистрация откроется после одобрения.</p>
         <div className="builder-dialog-actions">
           <button type="button" className="builder-secondary" disabled={publishing} onClick={() => modal.current?.close()}>Отмена</button>
-          <button type="button" className="builder-primary" disabled={publishing} onClick={() => change(true)}><ArrowRight />
+          <button type="button" className="builder-primary" disabled={publishing || checkedVersion === undefined} onClick={() => void sendRoute()}><ArrowRight />
             {publishing ? "Отправляем…" : "Отправить на согласование"}</button>
         </div>
       </>}

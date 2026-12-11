@@ -64,6 +64,11 @@ jobs:
         env:
           TELEGRAM_MINI_APP_ENABLED: "true"
           TELEGRAM_BOT_TOKEN: synthetic-mini-launch-fixture
+      - run: npx playwright install --with-deps webkit
+      - name: Verify account deletion on HTTPS in WebKit
+        run: npm run test:e2e -- tests/e2e/password.spec.ts --grep 'удаление аккаунта' --browser=webkit
+        env:
+          PLAYWRIGHT_BASE_URL: https://127.0.0.1:3464
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
