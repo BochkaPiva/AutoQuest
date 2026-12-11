@@ -34,6 +34,45 @@ async function login(context: BrowserContext, origin: string, account: string, w
     .map(({ name, value }) => ({ name, value, url: origin, httpOnly: true })));
 }
 
+test("шестерёнка открывает настройки через Z-Sweep без вспышки профиля", async ({ context, page, baseURL }) => {
+  await login(context, baseURL!, "player");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account");
+  const gear = page.getByRole("link", { name: "Настройки", exact: true });
+  const shift = page.locator(".workspace-shift");
+  await context.setOffline(true);
+  await gear.click();
+  await expect(page.getByText("Нет связи. Повтори переход после подключения.")).toBeVisible();
+  await expect(page).toHaveURL(/\/account$/);
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Закрыть сообщение" }).click();
+
+  let release!: () => void;
+  const delayedPage = new Promise<void>(resolve => { release = resolve; });
+  const settingsPage = (url: URL) => url.pathname === "/account/settings";
+  await page.route(settingsPage, async route => { await delayedPage; await route.continue(); });
+  try {
+    await gear.click();
+    await expect(shift).toBeVisible();
+    await expect(shift).toBeHidden();
+    await expect(page.locator(".app-content")).toHaveCSS("visibility", "hidden");
+    await expect(page.getByText("Пространство ещё загружается…")).toBeVisible();
+  } finally { release(); }
+  const heading = page.getByRole("heading", { name: "Настройки", exact: true });
+  await expect(page).toHaveURL(/\/account\/settings$/);
+  await expect(heading).toBeFocused();
+  await page.unroute(settingsPage);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("navigation", { name: "Навигация" }).getByRole("link", { name: "Профиль" }).click();
+  await expect(shift).toBeVisible();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(shift).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gear.click();
+  await expect(heading).toBeVisible();
+  await expect(shift).toBeHidden();
+});
+
 test("Командование фиксирует фон шторки и сохраняет назначение из карточки игрока", async ({ context, page, baseURL }, info) => {
   await login(context, baseURL!, "owner", true);
   await page.setViewportSize({ width: 390, height: 560 });
@@ -142,8 +181,28 @@ test("комендант проверяет свой город, отправл�
     await expect(page.getByRole("heading", { name: "Сообщение опубликовано" })).toBeVisible();
     await expect(page.getByRole("region", { name: "История отправок" }).getByText(title)).toHaveCount(1);
 
-    await player.goto(`${baseURL}/account/notifications`);
+    await player.setViewportSize({ width: 390, height: 844 });
+    await player.goto(`${baseURL}/account`);
+    await player.getByRole("button", { name: "Уведомления", exact: true }).click();
+    const bell = player.getByRole("dialog", { name: "Уведомления" });
+    await bell.getByRole("link", { name: new RegExp(title) }).click();
+    await expect(player).toHaveURL(/\/account\/notifications#notice-[\da-f-]+$/);
     await expect(player.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    const settings = player.getByRole("region", { name: "Настройки уведомлений" });
+    const inbox = player.getByRole("region", { name: "Сообщения" });
+    for (const width of [390, 1440]) {
+      await player.setViewportSize({ width, height: 900 });
+      await expect(settings.getByRole("switch", { name: "Push на этом устройстве" })).toBeVisible();
+      await expect(settings.getByRole("switch", { name: "ШУМ в Telegram" })).toBeVisible();
+      await expect(settings.getByRole("link", { name: /Подключить ШУМа|Управлять подключением ШУМа/ })).toHaveAttribute("href", "/account/shum");
+      const settingsBox = (await settings.boundingBox())!;
+      const inboxBox = (await inbox.boundingBox())!;
+      expect(settingsBox.y + settingsBox.height).toBeLessThan(inboxBox.y);
+    }
+    await player.getByRole("link", { name: "Назад в настройки" }).click();
+    await expect(player).toHaveURL(/\/account\/settings$/);
+    await player.getByRole("link", { name: /Уведомления/ }).click();
+    await expect(player).toHaveURL(/\/account\/notifications$/);
     const editorial = player.getByLabel("Анонсы города и платформы");
     await editorial.click();
     await expect(player.getByText("Настройка сохранена.")).toBeVisible();

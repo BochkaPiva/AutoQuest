@@ -1,9 +1,7 @@
 "use client";
 
-import { SelectField } from "@/components/select-field";
-
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { CityFilter } from "@/components/city-filter";
 import { GameCard } from "@/components/game-card";
 import { useDemoSession } from "@/lib/demo-session";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
@@ -16,22 +14,33 @@ const filters = [
   { id: "finished", label: "Завершённые", empty: "Завершённых игр пока нет." },
 ] as const;
 
-export function GamesCatalog({ announcements, cities, defaultCity, unavailable }: {
-  announcements: Announcement[]; cities: PlayerCity[]; defaultCity: string; unavailable: boolean;
+export function GamesCatalog({ announcements, cities, defaultCity, initialQuery, unavailable }: {
+  announcements: Announcement[]; cities: PlayerCity[]; defaultCity: string; initialQuery: string; unavailable: boolean;
 }) {
   const session = useDemoSession();
   const [openedAt] = useState(() => Date.now());
   const finished = Boolean(session && (session.index >= demoTasks.length || session.deadline <= openedAt));
   const active = Boolean(session && !finished);
   const phase = finished ? "finished" : active ? "live" : "upcoming";
-  const search = useSearchParams();
+  const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    const restore = () => setQuery(window.location.search);
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  const search = new URLSearchParams(query);
   const filter = filters.find(item => item.id === search.get("status"))?.id ?? phase;
   const selectedCity = search.get("city");
   const city = selectedCity === "" || cities.some(item => item.slug === selectedCity) ? selectedCity ?? defaultCity : defaultCity;
   function choose(name: "status" | "city", value: string) {
+    if ((name === "city" ? city : filter) === value) return;
     const url = new URL(location.href);
     url.searchParams.set(name, value);
-    window.history.replaceState(null, "", url);
+    // Both filters are local. Retain the current route snapshot when updating its address.
+    const state = window.history.state;
+    if (name === "city") window.history.pushState(state, "", url);
+    else window.history.replaceState(state, "", url);
+    setQuery(url.search);
   }
   const visibleGames = announcements.filter((game) =>
     (game.phase ?? "upcoming") === filter && (!city || game.city.slug === city),
@@ -39,14 +48,19 @@ export function GamesCatalog({ announcements, cities, defaultCity, unavailable }
   const showDemo = filter === phase;
   return <>
     <div className="games-toolbar">
-      <div className="game-filters" role="group" aria-label="Статус игры">
-        {filters.map((item) => <button key={item.id} type="button" aria-pressed={filter === item.id}
-          aria-controls="game-catalog-results" onClick={() => choose("status", item.id)}><span>{item.label}</span></button>)}
-      </div>
+      <form className="game-filters" role="group" aria-label="Статус игры" action="/games" method="get">
+        {selectedCity !== null && <input type="hidden" name="city" value={city} />}
+        {filters.map((item) => <button key={item.id} type="submit" name="status" value={item.id} aria-pressed={filter === item.id}
+          aria-controls="game-catalog-results" onClick={event => {
+            event.preventDefault();
+            choose("status", item.id);
+          }}><span>{item.label}</span></button>)}
+      </form>
       {cities.length > 1 && <div className="game-city-filter">
-        <label htmlFor="game-city">Город</label>
-        <SelectField id="game-city" ariaLabel="Город" value={city} onValueChange={value => choose("city", value)}
-          options={[{ value: "", label: "Все города" }, ...cities.map(({ slug, name }) => ({ value: slug, label: name }))]} />
+        <CityFilter title="Город игр" value={city} onChange={value => choose("city", value)}
+          options={[{ value: "", label: "Все города" }, ...cities.map(({ slug, name }) => ({
+            value: slug, label: name, home: slug === defaultCity,
+          }))]} />
       </div>}
     </div>
     <div className="game-catalog-results" id="game-catalog-results">

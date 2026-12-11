@@ -5,6 +5,8 @@ import { maxRiddleVariants, riddleMatches, validRiddleAnswer } from "./game-ridd
 export const codeClasses = ["A", "B", "G", "E", "N", "ABG"] as const;
 export const legacyCodeClasses = ["C", "D"] as const;
 export type CodeClass = (typeof codeClasses)[number] | (typeof legacyCodeClasses)[number];
+export type CodePlan = Partial<Record<(typeof codeClasses)[number], number>>;
+export const maxStageCodes = 100;
 export type BuilderCode = { value: string; difficulty: CodeClass; camouflaged: boolean; isBonus: boolean };
 
 export function builderCodeClass(code: BuilderCode): CodeClass {
@@ -41,6 +43,7 @@ export type BuilderStage = {
   reviewSolution?: string;
   answers: string[];
   codes: BuilderCode[];
+  codePlan?: CodePlan;
   hint: string;
   hintDelaySeconds: number;
   hints?: BuilderHint[];

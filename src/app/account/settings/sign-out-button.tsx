@@ -9,7 +9,7 @@ import { signOut } from "../actions";
 export function SignOutButton() {
   const dialog = useRef<HTMLDialogElement>(null);
   return <div>
-    <button type="button" className="player-button player-button-secondary" aria-haspopup="dialog"
+    <button type="button" className="player-button player-button-danger" aria-haspopup="dialog"
       onClick={() => dialog.current?.showModal()}>Выйти из аккаунта</button>
     <PlayerDialog title="Выйти из аккаунта" dialog={dialog} confirmation>
       <p>Ты сможешь войти снова. Игровые данные сохранятся.</p>

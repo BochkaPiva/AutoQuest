@@ -65,7 +65,8 @@ export default async function SignIn({ searchParams }: {
                 <Mail aria-hidden="true" /><span>{telegramEnabled ? "Войти по почте" : "По e-mail"}</span><ArrowRight aria-hidden="true" />
               </Link>}
               {!telegramEnabled && !passwordEnabled && !emailEnabled && <p className="entry-error" role="status">Вход пока недоступен.</p>}
-              {status && <p className="entry-error" role="alert">
+              {status === "account_deleted" && <p className="entry-lead" role="status">Аккаунт удалён.</p>}
+              {status && status !== "account_deleted" && <p className="entry-error" role="alert">
                 {status === "cancelled" ? "Вход через Telegram отменён."
                   : status === "telegram_mismatch" ? "Выбери Telegram, подключённый к профилю, или войди по нику."
                   : "Не удалось войти через Telegram. Попробуй ещё раз."}

@@ -12,7 +12,7 @@ export default async function PasswordPage() {
   const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") redirect(secondFactorUrl("/account/password"));
   return <main className="dossier" id="main">
-    <ProfileTop back="/account/settings" title="Пароль" />
+    <ProfileTop back="/account/security" title="Пароль" />
     <div className="dossier-body"><PasswordChangeForm /></div>
   </main>;
 }

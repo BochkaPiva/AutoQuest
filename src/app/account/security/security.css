@@ -1,4 +1,5 @@
 .security-shell { max-width: 470px; }
+body:has(.security-frame) .player-shell-header { display: none; }
 .security-notice { margin: 0 auto 16px; max-width: 440px; }
 .security-shell h1 { font-family: var(--font-display), sans-serif; font-size: clamp(1.7rem, 6vw, 2.45rem); }
 .security-form { display: grid; align-content: start; gap: 12px; }

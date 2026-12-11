@@ -72,12 +72,13 @@ test("игрок входит по коду, создаёт профиль и о
   await expect(page.getByRole("link", { name: "Организовать игру" })).toHaveCount(0);
   const builderAccess = await page.request.get("/api/workspace-access?path=%2Foperations%2Fbuilder");
   expect(builderAccess.status()).toBe(403);
-  const city = page.getByRole("combobox", { name: "Город" });
+  const city = page.getByRole("button", { name: /^Город игр/ });
+  const cityPicker = page.getByRole("dialog", { name: "Город игр" });
   await city.tap();
-  await page.getByRole("option", { name: "Новосибирск" }).tap();
+  await cityPicker.getByRole("button", { name: "Новосибирск" }).tap();
   await expect(city).toHaveText("Новосибирск");
   await city.tap();
-  await page.getByRole("option", { name: "Все города" }).tap();
+  await cityPicker.getByRole("button", { name: "Все города" }).tap();
   await expect(city).toHaveText("Все города");
 
   await page.goto("/how-to-play");

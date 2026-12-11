@@ -326,6 +326,9 @@ button.player-text-action { cursor: pointer; }
 .player-mode-section + .player-mode-section { margin-top: 24px; }
 .player-mode-section .player-section-heading { margin-bottom: 0; }
 .player-settings-session { margin-top: 12px; gap: 0; }
+.player-delete-panel { max-width: 520px; }
+.player-delete-panel .field-label { display: grid; gap: 7px; }
+.player-desktop-back { display: none; }
 .player-invite-notice small { display: block; color: var(--v2-accent-text); margin-bottom: 8px; }
 .player-invite-notice > p { color: var(--v2-text); }
 .player-shum-panel > img { display: block; margin: 0 auto 15px; object-fit: contain; }
@@ -373,6 +376,7 @@ body:has(.player-dialog[open]) { overflow: hidden; }
 }
 @media (width > 700px) {
   .player-shell-header { display: none; }
+  .player-desktop-back { display: inline-flex; }
   .player-page { width: calc(100% - 48px); margin-inline: auto; padding: 20px 0 36px; }
 }
 @media (width > 950px) {

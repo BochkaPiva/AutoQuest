@@ -257,6 +257,9 @@ export type Database = {
 "platform_directory":
 { Args: { "city"?: string,"page_offset"?: number,"search"?: string,"section": string }; Returns: Json
                            },
+"player_account_deletion_status":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "player_avatar":
 { Args: { "p_handle": string,"p_version": string }; Returns: string
                            },
@@ -344,6 +347,11 @@ export type Database = {
 "submit_team_creation":
 { Args: { "motto"?: string,"name": string,"picture"?: string,"request_id": string }; Returns: string
                            },
+"team_invite_candidates":
+{ Args: { "needle": string }; Returns: {
+              "nickname": string,"pending": boolean
+            }[]
+                           },
 "team_join_workspace":
 { Args: { "search"?: string }; Returns: Json
                            },
@@ -361,6 +369,15 @@ export type Database = {
                            },
 "telegram_bot_event":
 { Args: { "p_action": string,"p_at"?: string,"p_chat"?: number,"p_hash"?: string,"p_label"?: string,"p_player"?: string }; Returns: Json
+                           },
+"telegram_mini_catalog":
+{ Args: { "p_chat": number,"p_player": string }; Returns: Json
+                           },
+"telegram_mini_player":
+{ Args: { "p_chat": number }; Returns: string
+                           },
+"telegram_mini_room":
+{ Args: { "p_action": string,"p_args": Json,"p_chat": number,"p_game": string,"p_player": string }; Returns: Json
                            },
 "telegram_recovery_target":
 { Args: { "p_nickname": string }; Returns: Json

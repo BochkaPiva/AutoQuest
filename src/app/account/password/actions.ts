@@ -19,5 +19,5 @@ export async function changePlayerPassword(_: { error?: string }, form: FormData
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: "Не удалось сохранить пароль. Войди снова и повтори." };
   await supabase.auth.signOut({ scope: "others" });
-  redirect("/account/settings?password=changed");
+  redirect("/account/security?password=changed");
 }

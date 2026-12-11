@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import type { NoticeChannel, NoticePreferences } from "@/lib/command-notifications";
 
@@ -77,14 +78,28 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
   return <section className="player-panel notice-settings" id="notice-settings" aria-labelledby="notice-settings-title">
     <h2 id="notice-settings-title">Настройки уведомлений</h2>
     <p>Настройки анонсов города и платформы. Уведомления о прохождении включаются отдельно в игровой комнате.</p>
-    <label><input type="checkbox" checked={preferences.editorial} disabled={Boolean(pending)}
-      onChange={event => void save("editorial", event.currentTarget.checked)} />Анонсы города и платформы</label>
-    <label><input type="checkbox" checked={preferences.push} disabled={Boolean(pending) || !preferences.push && (!preferences.editorial || !publicKey)}
-      onChange={event => void save("push", event.currentTarget.checked)} />Push на этом устройстве</label>
-    <label><input type="checkbox" checked={preferences.telegram} disabled={Boolean(pending) ||
-      !preferences.telegram && (!preferences.editorial || !telegramAvailable || !preferences.telegramConnected)}
-      onChange={event => void save("telegram", event.currentTarget.checked)} />ШУМ в Telegram</label>
-    {!preferences.telegramConnected && <Link href="/account/shum">Подключить ШУМа</Link>}
+    <div className="notice-options">
+      <label className="notice-option">Анонсы города и платформы
+        <input type="checkbox" role="switch" checked={preferences.editorial} disabled={Boolean(pending)}
+          onChange={event => void save("editorial", event.currentTarget.checked)} />
+      </label>
+      <label className="notice-option">Push на этом устройстве
+        <input type="checkbox" role="switch" checked={preferences.push}
+          disabled={Boolean(pending) || !preferences.push && (!preferences.editorial || !publicKey)}
+          onChange={event => void save("push", event.currentTarget.checked)} />
+      </label>
+      <div className="notice-telegram-option">
+        <label className="notice-option">ШУМ в Telegram
+          <input type="checkbox" role="switch" checked={preferences.telegram} disabled={Boolean(pending) ||
+            !preferences.telegram && (!preferences.editorial || !telegramAvailable || !preferences.telegramConnected)}
+            onChange={event => void save("telegram", event.currentTarget.checked)} />
+        </label>
+        <Link href="/account/shum" className="player-text-action notice-telegram-link">
+          {preferences.telegramConnected ? "Управлять подключением ШУМа" : "Подключить ШУМа"}
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
     {feedback && <p role="status">{feedback}</p>}
   </section>;
 }

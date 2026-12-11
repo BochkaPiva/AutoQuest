@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { serverSupabase } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database";
@@ -41,12 +42,16 @@ async function mutate<Action extends "submit_team_creation" | "manage_team" | "i
 
   const { error } = await supabase.rpc(action, params);
   if (error) {
+    if (action === "invite_to_team" && error.code === "P0001" && error.message === "already_invited") {
+      refresh();
+      return { notice: errors.already_invited };
+    }
     const message = error.code === "P0001" && Object.hasOwn(errors, error.message)
       ? errors[error.message] : "Действие не выполнено. Попробуйте ещё раз.";
     return { error: message };
   }
-  if (action === "invite_to_team") return { notice: "Приглашение отправлено." };
   refresh();
+  if (action === "invite_to_team") return { notice: "Приглашение отправлено." };
   return {};
 }
 
@@ -88,8 +93,11 @@ export async function manageTeam(team: string, _state: TeamActionState, form: Fo
   let picture: string | null;
   try { picture = await teamPicture(form.get("team-picture")); }
   catch { return { error: errors.invalid_picture }; }
-  return mutate("manage_team", { request_id: request, team, motto: motto || null, picture,
+  const result = await mutate("manage_team", { request_id: request, team, motto: motto || null, picture,
     action: picture ? "replace_picture" : form.get("remove-picture") === "on" ? "remove_picture" : "edit" });
+  if (result.error) return result;
+  revalidatePath("/team");
+  redirect("/team?card=saved");
 }
 
 export async function invitePlayer(_state: TeamActionState, form: FormData) {

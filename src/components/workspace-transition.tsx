@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition,
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition,
   type ComponentProps, type ReactNode,
 } from "react";
 import { workspaceFor } from "@/lib/workspace-path";
@@ -45,11 +45,12 @@ function scrollContainer() {
 
 function focusWorkspace() {
   const main = document.querySelector<HTMLElement>("#main");
-  const heading = [...(main?.querySelectorAll<HTMLElement>("h1,[data-workspace-heading]") ?? [])]
+  if (!main || main.querySelector(".loading-skeleton")) return false;
+  const heading = [...main.querySelectorAll<HTMLElement>("h1,[data-workspace-heading]")]
     .find(element => element.getClientRects().length > 0) ?? main;
-  if (!heading) return;
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
+  return document.activeElement === heading;
 }
 
 type Shift = {
@@ -72,14 +73,34 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
   const logo = useRef<HTMLSpanElement>(null);
   const shift = useRef<Shift | null>(null);
   const awaiting = useRef(false);
+  const focusOnArrival = useRef<string | null>(null);
+  const cancelFocus = useRef<(() => void) | null>(null);
   const retreat = useRef<{ href: string; top: number } | null>(null);
   const previous = useRef(pathname);
   const nextScroll = useRef<number | null>(null);
+
+  const focusWhenReady = useCallback(() => {
+    cancelFocus.current?.();
+    const app = document.querySelector(".app-content");
+    if (!app || focusWorkspace()) return;
+    const observer = new MutationObserver(() => { if (focusWorkspace()) clear(); });
+    const timer = window.setTimeout(clear, 8000);
+    function clear() {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      cancelFocus.current = null;
+    }
+    cancelFocus.current = clear;
+    observer.observe(app, { childList: true, subtree: true });
+  }, []);
 
   useLayoutEffect(() => {
     const from = previous.current;
     previous.current = pathname;
     if (from === pathname) return;
+    cancelFocus.current?.();
+    const focusHere = focusOnArrival.current === pathname;
+    focusOnArrival.current = null;
     delete document.documentElement.dataset.mzOutgoing;
     const current = shift.current;
     if (current) {
@@ -91,6 +112,10 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       nextScroll.current = null;
     }
     if (!workspaceFor(pathname)) retreat.current = null;
+    if (focusHere && !current) {
+      const frame = requestAnimationFrame(focusWhenReady);
+      return () => cancelAnimationFrame(frame);
+    }
     if (current || awaiting.current || matchMedia(reducedMotion).matches ||
       workspaceFor(from) !== workspaceFor(pathname) || !workspaceFor(pathname)) return;
     const main = document.querySelector<HTMLElement>("#main");
@@ -102,7 +127,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       { opacity: 1, translate: "0 0" },
     ], { duration: peer ? 180 : 205, easing: "cubic-bezier(.22, 1, .36, 1)" });
     return () => animation?.cancel();
-  }, [pathname]);
+  }, [pathname, focusWhenReady]);
 
   useEffect(() => {
     if (!pending && awaiting.current) {
@@ -110,7 +135,6 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       const clear = window.setTimeout(() => {
         delete document.documentElement.dataset.mzOutgoing;
         setNotice(current => current?.text === slowMessage ? null : current);
-        if (!shift.current) focusWorkspace();
       }, 0);
       return () => window.clearTimeout(clear);
     }
@@ -119,6 +143,8 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stop = () => {
       shift.current?.stop();
+      focusOnArrival.current = null;
+      cancelFocus.current?.();
       delete document.documentElement.dataset.mzOutgoing;
     };
     window.addEventListener("popstate", stop);
@@ -143,7 +169,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       setNotice({ text: "Нет связи. Повтори переход после подключения.", error: true });
       return true;
     }
-    if (start === "platform" && end !== "room") {
+    if (start === "platform" && end !== "room" && end !== "settings") {
       const scroll = scrollContainer();
       retreat.current = { href: location.pathname + location.search + location.hash,
         top: scroll instanceof HTMLElement ? scroll.scrollTop : scroll.scrollY };
@@ -202,7 +228,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
         delete document.documentElement.dataset.mzOutgoing;
       }
       if (!committed) nextScroll.current = null;
-      if (committed && operation.arrived) focusWorkspace();
+      if (committed && operation.arrived) focusWhenReady();
       else if (!committed) anchor.focus({ preventScroll: true });
       if (reason) setNotice({ text: reason, error: true });
       else if (committed && !operation.arrived && awaiting.current) setNotice({ text: slowMessage });
@@ -217,6 +243,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       committed = true;
       if (remembered) nextScroll.current = remembered.top;
       awaiting.current = true;
+      focusOnArrival.current = destination.pathname;
       const href = destination.pathname + destination.search + destination.hash;
       beginNavigation(() => authArrival ? router.replace(href) : router.push(href, { scroll: !remembered }));
     }

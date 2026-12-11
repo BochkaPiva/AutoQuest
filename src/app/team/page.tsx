@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ChevronRight, Pencil, ShieldCheck, UserRoundPlus } from "lucide-react";
 import { DemoRunSummary } from "@/components/demo-run-summary";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
@@ -10,7 +11,10 @@ import { NotificationPanel } from "@/components/notification-panel";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerHandle } from "@/lib/player-identity";
 import { teamPictureUrl, type TeamCreation, type TeamProfile } from "@/lib/team-moderation";
-import { ApplyToTeamForm, InvitePlayerForm, InviteResponseForm, TeamCardForm, TeamNameForm, TeamRoleForm } from "./team-forms";
+import { ApplyToTeamForm, InviteResponseForm, TeamNameForm, TeamRoleForm } from "./team-forms";
+import { TeamDialog } from "./team-dialog";
+import { TeamInviteSearch } from "./team-invite-search";
+import styles from "./team.module.css";
 
 export const metadata: Metadata = { title: "Команда" };
 export const dynamic = "force-dynamic";
@@ -46,23 +50,30 @@ function CrewHeader() {
   return <header className="crew-heading"><h1>Команда</h1><CrewMobileTools /></header>;
 }
 
-function CrewSheet({ team, details, profile }: { team: Crew; details: CrewDetails | null; profile: TeamProfile | null }) {
+function CrewSheet({ team, details, profile, saved }: { team: Crew; details: CrewDetails | null; profile: TeamProfile | null; saved: boolean }) {
   const upcoming = details?.upcoming;
   const deputies = new Set(profile?.deputies);
   const canManage = team.isCaptain || profile?.canManage;
   const crewRole = team.isCaptain ? "Ты капитан" : canManage ? "Ты заместитель" : "Твой экипаж";
+  const crest = <span className="crew-crest" aria-hidden="true">{profile?.hasPicture
+    ? <Image src={teamPictureUrl(profile.id)} alt="" width={60} height={60} unoptimized />
+    : team.name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>;
   return (
     <div className="crew-workspace">
       <div className="crew-hero">
         <Image src="/images/crew-night.webp" alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 94vw, 1190px" preload />
-        <div className="crew-cover-heading"><p>Основной экипаж{details?.city ? ` · ${details.city}` : ""}</p>
-          <h1>{team.name}</h1><p className="crew-cover-role">{crewRole} · {team.members.length} в составе</p></div>
+        <div className={`crew-cover-heading ${styles.coverHeading}`}>
+          <div className={styles.coverCrest}>{crest}</div>
+          <div className={styles.coverText}>
+            <p>Основной экипаж{details?.city ? ` · ${details.city}` : ""}</p>
+            <h1>{team.name}</h1><p className="crew-cover-role">{crewRole} · {team.members.length} в составе</p>
+            {profile?.motto && <p className={styles.coverMotto}>{profile.motto}</p>}
+          </div>
+        </div>
         <CrewMobileTools cover />
       </div>
       <section className="crew-identity" aria-label="Ваш экипаж">
-        <span className="crew-crest" aria-hidden="true">{profile?.hasPicture
-          ? <Image src={teamPictureUrl(profile.id)} alt="" width={60} height={60} unoptimized />
-          : team.name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>
+        {crest}
         <div><strong>{crewRole}</strong>{details?.city && <p>{details.city}</p>}
           {profile?.motto && <p className="crew-motto">{profile.motto}</p>}</div>
         <div className="crew-size"><strong>{team.members.length}</strong><span>В составе</span></div>
@@ -80,20 +91,19 @@ function CrewSheet({ team, details, profile }: { team: Crew; details: CrewDetail
               </li>
             ))}
           </ul>
-          {canManage && <details className="crew-invite-form">
-            <summary><span><Icon name="plus" />Пригласить игрока</span></summary>
-            <InvitePlayerForm />
-          </details>}
-          {canManage && profile && <details className="crew-invite-form">
-            <summary>Редактировать карточку</summary>
-            <TeamCardForm id={profile.id} request={randomUUID()} motto={profile.motto} hasPicture={profile.hasPicture} />
-          </details>}
-          {team.isCaptain && profile && team.members.some(member => !member.isCaptain) && <details className="crew-invite-form">
-            <summary>Управление ролями</summary>
-            <TeamRoleForm id={profile.id} request={randomUUID()} members={team.members.filter(member => !member.isCaptain)
-              .map(member => ({ id: member.id, nickname: member.nickname, deputy: deputies.has(member.id) }))} />
-          </details>}
         </div>
+        {canManage && <div className={styles.manageActions}>
+          <TeamDialog title="Пригласить игрока" icon={<UserRoundPlus aria-hidden="true" />}><TeamInviteSearch /></TeamDialog>
+          {profile && <Link href="/team/edit" className={styles.manageAction}>
+            <Pencil aria-hidden="true" /><span>Редактировать карточку</span><ChevronRight className={styles.forward} aria-hidden="true" />
+          </Link>}
+          {team.isCaptain && profile && team.members.some(member => !member.isCaptain) &&
+            <TeamDialog title="Управление ролями" icon={<ShieldCheck aria-hidden="true" />}>
+              <TeamRoleForm id={profile.id} request={randomUUID()} members={team.members.filter(member => !member.isCaptain)
+                .map(member => ({ id: member.id, nickname: member.nickname, deputy: deputies.has(member.id) }))} />
+            </TeamDialog>}
+        </div>}
+        {canManage && saved && <p className={`form-note success ${styles.saved}`} role="status">Карточка сохранена.</p>}
       </section>
       {(team.isCaptain || upcoming) && <aside className="crew-side">
         {team.isCaptain && <>
@@ -129,10 +139,9 @@ function CrewEmpty({ workspace, canJoin, creation }: { workspace: Workspace; can
             : "Собери экипаж или присоединись по приглашению."}</p>
           {creation?.status === "pending" && <p className="form-note" role="status">«{creation.name}» на модерации</p>}
           {creation?.status === "rejected" && <p className="form-note">«{creation.name}» отклонена. {creation.reason}</p>}
-          {canJoin && creation?.status !== "pending" && <details className="crew-create">
-            <summary className="button primary"><Icon name="plus" />Создать команду</summary>
-            <TeamNameForm request={randomUUID()} />
-          </details>}
+          {canJoin && creation?.status !== "pending" && <div>
+            <TeamDialog title="Создать команду" icon={<Icon name="plus" />} primary><TeamNameForm request={randomUUID()} /></TeamDialog>
+          </div>}
           {canJoin === false && !hasInvites &&
             <Link href="/account#telegram" className="button primary">Подключить ШУМа <Icon name="telegram" /></Link>}
         </div>
@@ -141,7 +150,7 @@ function CrewEmpty({ workspace, canJoin, creation }: { workspace: Workspace; can
   );
 }
 
-export default async function TeamPage({ searchParams }: { searchParams: Promise<{ crew?: string }> }) {
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ crew?: string; card?: string }> }) {
   const { supabase } = await requirePlayer("/team");
   const query = await searchParams;
   const search = typeof query.crew === "string" ? query.crew.trim().slice(0, 40) : "";
@@ -154,14 +163,15 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const canJoin = eligibility.data === true;
   const applications = join.data as TeamApplications | null;
   return (
-    <main className="crew-frame" id="main">
+    <main className={`crew-frame ${styles.workspace}`} id="main">
       {reply.error || !workspace ? (
         <><CrewHeader /><form className="games-load-error" action="/team">
           <p className="form-note error" role="alert">Не удалось загрузить команду.</p>
           <button className="button secondary">Повторить загрузку</button>
         </form></>
       ) : workspace.team ? (
-        <CrewSheet team={workspace.team} details={details.data as CrewDetails | null} profile={profile.data as TeamProfile | null} />
+        <CrewSheet team={workspace.team} details={details.data as CrewDetails | null} profile={profile.data as TeamProfile | null}
+          saved={query.card === "saved"} />
       ) : <CrewEmpty workspace={workspace} canJoin={eligibility.error ? null : canJoin} creation={creation.data as TeamCreation | null} />}
       {!reply.error && workspace && workspace.invites.length > 0 && (
         <section className="crew-invites" id="crew-invites" aria-label="Приглашения">

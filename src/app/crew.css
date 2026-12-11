@@ -110,29 +110,6 @@
   font-weight: 800;
   font-size: .72rem;
 }
-.crew-invite-form { margin: var(--space-2); }
-.crew-invite-form summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 8px;
-  cursor: pointer;
-  list-style: none;
-  font-size: .85rem;
-  font-weight: 750;
-}
-.crew-invite-form summary > span { position: relative; }
-.crew-invite-form summary svg {
-  position: absolute;
-  inset: 50% calc(100% + 6px) auto auto;
-  width: 16px;
-  height: 16px;
-  transform: translateY(-50%);
-}
-.crew-invite-form[open] > summary, .crew-create[open] > summary { margin-bottom: var(--space-3); }
-.crew-invite-form summary::-webkit-details-marker, .crew-create summary::-webkit-details-marker { display: none; }
 .crew-empty-top { position: relative; display: grid; place-items: center; min-height: 45px; }
 .crew-empty-top img { display: block; object-fit: contain; }
 .crew-empty-top .mobile-theme { position: absolute; right: 0; top: 0; }
@@ -154,7 +131,7 @@
 }
 .crew-empty p { max-width: 32ch; margin-inline: auto; font-size: .89rem; color: var(--subtle); }
 .crew-shum { position: absolute; z-index: 1; bottom: calc(100% - 53px); left: 50%; width: 169px; height: auto; transform: translateX(-50%); pointer-events: none; }
-.crew-empty-content .button, .crew-create summary { width: 100%; }
+.crew-empty-content > .button { width: 100%; }
 .crew-invites { display: grid; gap: var(--space-3); margin-inline: auto; max-width: 470px; scroll-margin-top: 12px; }
 .crew-invite {
   padding: var(--space-3);
@@ -293,7 +270,7 @@ label.roster-player { cursor: pointer; }
     background: radial-gradient(ellipse at 86% 45%, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 64%);
   }
   .crew-empty-content :is(h1, p) { margin-inline: 0; }
-  .crew-empty-content .button, .crew-empty-content details { width: min(100%, 360px); }
+  .crew-empty-content > .button { width: min(100%, 360px); }
   .crew-shum {
     width: clamp(235px, 31vw, 440px);
     max-height: calc(100% + 20px);

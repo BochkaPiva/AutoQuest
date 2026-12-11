@@ -1,7 +1,7 @@
 import { isGameId } from "./game-registration";
 
 export function authDestination(value: unknown): string {
-  if (value === "/games" || value === "/account" || value === "/team" || value === "/operations" || value === "/demo" || value === "/rating") return value;
+  if (value === "/games" || value === "/account" || value === "/team" || value === "/team/edit" || value === "/operations" || value === "/demo" || value === "/rating") return value;
   if (value === "/operations/builder" || value === "/operations/admin" || value === "/operations/admin/notifications") return value;
   if (typeof value === "string" && /^\/how-to-play(?:\/(?:start|codes|stages|results|safety))?$/.test(value)) return value;
   if (typeof value === "string" && /^\/operations\/admin\?city=[a-z0-9-]{1,63}(?:&view=(?:assign|history))?$/.test(value)) return value;
@@ -23,7 +23,7 @@ export function authDestination(value: unknown): string {
       return `/operations/admin?${query}`;
     }
   }
-  if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security|password|telegram|shum|notifications)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
+  if (typeof value === "string" && (/^\/account\/(edit|settings|arsenal|security|delete|password|telegram|shum|notifications)$/.test(value) || /^\/players\/[a-z0-9_]{3,24}$/.test(value))) return value;
   const draft = typeof value === "string" ? /^\/operations\/builder\/([^/]+)$/.exec(value) : null;
   if (draft && isGameId(draft[1])) return draft[0];
   const operator = typeof value === "string" ? /^\/operations\/([^/]+)(?:\/results)?$/.exec(value) : null;

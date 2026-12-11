@@ -1,10 +1,13 @@
 "use client";
 
 import { SelectField } from "@/components/select-field";
+import Link from "next/link";
 
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/icons";
-import { answerInvite, answerTeamApplication, applyToTeam, createTeam, invitePlayer, manageTeam, type TeamActionState } from "./actions";
+import { answerInvite, answerTeamApplication, applyToTeam, createTeam, manageTeam, type TeamActionState } from "./actions";
+import { TeamPictureField } from "./team-picture-field";
+import styles from "./team.module.css";
 
 function Feedback({ state }: { state: TeamActionState }) {
   if (state.error) return <p className="form-note error" role="alert">{state.error}</p>;
@@ -33,38 +36,44 @@ export function TeamNameForm({ request }: { request: string }) {
     (previous: TeamActionState, form: FormData) => submitTeamAction(createTeam, previous, form), {},
   );
   return (
-    <form className="auth-form team-form" action={action} aria-busy={pending} onReset={(event) => event.preventDefault()}>
+    <form className={styles.editorForm} action={action} aria-busy={pending} onReset={(event) => event.preventDefault()}>
       <input type="hidden" name="request" value={request} />
-      <label className="form-label" htmlFor="team-name">Название экипажа</label>
-      <input className="field" id="team-name" name="team-name" minLength={3} maxLength={40} required
-        readOnly={pending} value={name} onChange={(event) => setName(event.target.value)} />
-      <TeamCardFields />
+      <label>Название экипажа
+        <input className="field" name="team-name" minLength={3} maxLength={40} required
+          readOnly={pending} value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <MottoField busy={pending} />
+      <TeamPictureField busy={pending} />
       <button className="button primary" disabled={pending}>{pending ? "Отправляем…" : "Отправить заявку"}</button>
       <Feedback state={state} />
     </form>
   );
 }
 
-function TeamCardFields({ motto }: { motto?: string }) {
-  return <>
-    <label className="form-label">Девиз <small>необязательно</small><input className="field" name="team-motto"
-      defaultValue={motto} maxLength={120} /></label>
-    <label className="form-label">Эмблема <small>JPG, PNG или WebP до 800 КБ</small>
-      <input className="field" type="file" name="team-picture" accept="image/jpeg,image/png,image/webp" /></label>
-  </>;
+function MottoField({ motto = "", busy }: { motto?: string; busy: boolean }) {
+  const [value, setValue] = useState(motto);
+  return <label>Девиз <small>необязательно</small>
+    <input className="field" name="team-motto" value={value} onChange={event => setValue(event.target.value)}
+      maxLength={120} readOnly={busy} placeholder="Фраза, по которой вас узнают" />
+  </label>;
 }
 
-export function TeamCardForm({ id, request, motto, hasPicture }: {
-  id: string; request: string; motto: string | null; hasPicture: boolean;
+export function TeamCardForm({ id, request, motto, picture, initials }: {
+  id: string; request: string; motto: string | null; picture?: string; initials: string;
 }) {
-  const [state, action, pending] = useActionState(manageTeam.bind(null, id), {});
-  return <form className="auth-form team-form" action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
+  const [state, action, pending] = useActionState(
+    (previous: TeamActionState, form: FormData) => submitTeamAction(manageTeam.bind(null, id), previous, form), {},
+  );
+  return <form className={styles.editorForm} action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
     <input type="hidden" name="request" value={request} />
     <input type="hidden" name="operation" value="edit" />
-    <TeamCardFields motto={motto ?? ""} />
-    {hasPicture && <label><input type="checkbox" name="remove-picture" /> Убрать эмблему</label>}
-    <button className="button primary" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить карточку"}</button>
+    <TeamPictureField picture={picture} initials={initials} busy={pending} />
+    <MottoField motto={motto ?? ""} busy={pending} />
     <Feedback state={state} />
+    <div className={styles.editorActions}>
+      <Link href="/team" className="button secondary">Отмена</Link>
+      <button className="button primary" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить карточку"}</button>
+    </div>
   </form>;
 }
 
@@ -77,14 +86,14 @@ export function TeamRoleForm({ id, request, members }: {
   const selected = members.find(member => member.id === player) ?? members[0];
   return <form className="auth-form team-form" action={action} aria-busy={pending}>
     <input type="hidden" name="request" value={request} />
-    <SelectField label="Игрок" className="form-label" name="player" value={selected.id} onValueChange={next => {
+    <SelectField label="Игрок" className="form-label" name="player" fitTrigger value={selected.id} onValueChange={next => {
       setPlayer(next);
       setOperation(members.find(member => member.id === next)?.deputy ? "demote" : "promote");
     }} options={members.map(member => ({
       value: member.id,
       label: `${member.nickname ? `@${member.nickname}` : "Игрок"}${member.deputy ? " · Заместитель" : ""}`,
     }))} />
-    <SelectField label="Действие" className="form-label" name="operation"
+    <SelectField label="Действие" className="form-label" name="operation" fitTrigger
       value={operation === "transfer" ? operation : selected.deputy ? "demote" : "promote"} onValueChange={setOperation}
       options={[
         selected.deputy ? { value: "demote", label: "Снять с должности" } : { value: "promote", label: "Назначить заместителем" },
@@ -95,25 +104,6 @@ export function TeamRoleForm({ id, request, members }: {
       operation === "transfer" ? "Передать капитанство" : "Обновить роль"}</button>
     <Feedback state={state} />
   </form>;
-}
-
-export function InvitePlayerForm() {
-  const [nickname, setNickname] = useState("");
-  const [state, action, pending] = useActionState(async (previous: TeamActionState, form: FormData) => {
-    const result = await submitTeamAction(invitePlayer, previous, form);
-    if (result.notice) setNickname("");
-    return result;
-  }, {});
-  return (
-    <form className="auth-form team-form" action={action} aria-busy={pending} onReset={(event) => event.preventDefault()}>
-      <label className="form-label" htmlFor="player-nickname">@ник игрока</label>
-      <input className="field" id="player-nickname" name="player-nickname" autoComplete="off"
-        minLength={3} maxLength={25} autoCapitalize="none" spellCheck={false} required readOnly={pending}
-        value={nickname} onChange={(event) => setNickname(event.target.value)} />
-      <button className="button primary" disabled={pending}>{pending ? "Отправляем…" : "Пригласить"}</button>
-      <Feedback state={state} />
-    </form>
-  );
 }
 
 export function ApplyToTeamForm({ team }: { team: string }) {

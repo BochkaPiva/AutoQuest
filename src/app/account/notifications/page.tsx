@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { ArrowLeft } from "lucide-react";
 import { NoticeLink } from "@/components/notice-link";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerNotifications } from "@/lib/player-notifications";
@@ -18,9 +19,20 @@ export default async function NotificationsPage() {
   const device = jar.get(gamePushDeviceCookie)?.value;
   const [{ invites, notices, error }, preferences] = await Promise.all([playerNotifications(supabase),
     supabase.rpc("player_notice_preferences", { device: isGameId(device) ? device : undefined })]);
-  return <main className="player-page" id="main">
+  return <main className="player-page notice-page" id="main">
+    <Link href="/account/settings" className="player-text-action notice-page-back" aria-label="Назад в настройки">
+      <ArrowLeft aria-hidden="true" />Настройки
+    </Link>
     <h1>Уведомления</h1>
-    <div className="player-two-columns">
+    {preferences.data && !preferences.error ? <NoticeSettings initial={preferences.data as NoticePreferences} player={userId}
+      publicKey={gamePushPublicKey()} telegramAvailable={commandNoticeChannels().telegram} />
+      : <section id="notice-settings" className="player-panel notice-settings" aria-labelledby="notice-settings-title">
+        <h2 id="notice-settings-title">Настройки уведомлений</h2>
+        <p role="alert">Не удалось загрузить настройки уведомлений.</p>
+        <Link className="player-button player-button-secondary" href="/account/shum">Настроить ШУМа</Link>
+      </section>}
+    <section className="notice-inbox" aria-labelledby="notice-inbox-title">
+      <h2 id="notice-inbox-title">Сообщения</h2>
       {error ? <section className="player-panel" role="alert">
         <strong>Не удалось загрузить уведомления</strong>
         <p>Проверь связь и обнови страницу.</p>
@@ -28,7 +40,7 @@ export default async function NotificationsPage() {
       </section> : invites.length || notices.length ? <div className="player-stack">
         {invites.map(({ id, teamName }) => <article key={id} className="player-panel player-invite-notice">
           <small>Приглашение</small>
-          <h2>{teamName} приглашает тебя</h2>
+          <h3>{teamName} приглашает тебя</h3>
           <p>Открой раздел «Команда», чтобы ответить на приглашение.</p>
           <Link className="player-button player-button-primary player-button-wide" href="/team#crew-invites">
             Посмотреть приглашение
@@ -37,7 +49,7 @@ export default async function NotificationsPage() {
         {notices.map(notice => <article key={notice.id} id={`notice-${notice.id}`} className="player-panel notice-inbox-card">
           <div className="notice-inbox-content">
             <small>{notice.read ? "Командование" : "Новое сообщение"}</small>
-            <h2>{notice.title}</h2>
+            <h3>{notice.title}</h3>
             <p>{notice.body}</p>
             <NoticeLink notice={notice.id} className="player-button player-button-secondary" href={notice.path}>
               {notice.scope === "game_active" ? "Открыть игровую комнату" : "К играм"}
@@ -45,9 +57,6 @@ export default async function NotificationsPage() {
           </div>
         </article>)}
       </div> : <section className="player-panel"><strong>Ты на связи</strong><p>Новых уведомлений пока нет.</p></section>}
-      {preferences.data && !preferences.error ? <NoticeSettings initial={preferences.data as NoticePreferences} player={userId}
-        publicKey={gamePushPublicKey()} telegramAvailable={commandNoticeChannels().telegram} />
-        : <aside id="notice-settings" className="player-panel"><Link href="/account/shum">Настроить ШУМа</Link></aside>}
-    </div>
+    </section>
   </main>;
 }

@@ -42,8 +42,10 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
     }))
     : [];
   const cities = [
-    { slug: null, label: "Общий зачёт", href: ratingUrl(null, requestedSeason) },
-    ...(ranking?.cities.map(({ slug, name }) => ({ slug, label: name, href: ratingUrl(slug, requestedSeason), home: profile?.home_city === slug })) ?? []),
+    { value: "", label: "Общий зачёт", href: ratingUrl(null, requestedSeason) },
+    ...(ranking?.cities.map(({ slug, name }) => ({
+      value: slug, label: name, href: ratingUrl(slug, requestedSeason), home: profile?.home_city === slug,
+    })) ?? []),
   ];
   const total = ranking?.total ?? ranking?.standings.length ?? 0;
   const own = ranking?.own;
@@ -54,7 +56,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
       <h1>Рейтинг</h1>
       {ranking && <SeasonPicker picked={ranking.startsOn} label={ranking.seasonLabel} seasons={seasons} />}
     </header>
-    {ranking && <RatingControls city={city} cities={cities} />}
+    {ranking && <RatingControls city={city ?? ""} cities={cities} />}
     {own && <section className={styles.own} aria-label="Позиция твоего экипажа">
       <div className={styles.ownName}><span>Твой экипаж</span><strong>{own.team}</strong></div>
       <dl className={styles.ownStats}>

@@ -20,6 +20,7 @@ export async function GET(request: Request) {
   if (!session) return reply(401);
   if (session.error) return reply(503);
   if (!playerIsReady(session.profile)) return reply(403);
+  if (space === "settings") return reply(204);
   const { supabase } = session;
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(2800)]);
   if (space === "builder") {

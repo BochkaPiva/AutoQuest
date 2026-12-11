@@ -32,14 +32,7 @@
   font-weight: 720;
 }
 .section-guide:hover { color: var(--accent); }
-.game-city-filter {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--subtle);
-  font-size: .83rem;
-}
-.game-city-filter > div { min-width: 132px; }
+.game-city-filter { min-width: 0; max-width: 100%; }
 .game-filters {
   display: flex;
   flex-wrap: wrap;
@@ -247,7 +240,7 @@
   .game-catalog-results:has(.game-list) .game-demo .game-card h2 { font-size: 1.8rem; }
 }
 @media (max-width: 700px) {
-  .games-toolbar .game-city-filter { width: 100%; justify-content: space-between; }
+  .games-toolbar .game-city-filter { width: 100%; }
   .game-list .game-card .button { width: 100%; }
   .game-demo .game-card .button { width: 100%; }
 }

@@ -67,4 +67,40 @@ test("рейтинг сохраняет сезон и город, выделяе
   }
   await page.getByRole("navigation", { name: "Навигация" }).getByRole("link", { name: "Игры" }).click();
   await expect(page).toHaveURL(/\/games/);
+
+  const gameCity = page.getByRole("button", { name: /^Город игр/ });
+  const gameCities = page.getByRole("dialog", { name: "Город игр" });
+  await expect(gameCity).toHaveText("Омск");
+  await expect(page.getByRole("button", { name: "Активные" })).toBeVisible();
+  await page.getByRole("button", { name: "Активные" }).click();
+  await expect(page).toHaveURL(/\/games\?status=live$/);
+  await page.setViewportSize({ width: 320, height: 780 });
+  await gameCity.tap();
+  await expect(gameCities).toBeVisible();
+  await expect(gameCities.getByRole("button", { name: /Омск/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(gameCities).toBeHidden();
+  await expect(gameCity).toBeFocused();
+  const initialDocument = await page.evaluate(() => performance.timeOrigin);
+  await context.setOffline(true);
+  try {
+    await gameCity.tap();
+    await gameCities.getByRole("searchbox", { name: "Найти город" }).fill("новос");
+    await gameCities.getByRole("button", { name: "Новосибирск" }).tap();
+    await expect(gameCity).toHaveText("Новосибирск");
+    await expect(page).toHaveURL(/status=live&city=novosibirsk$/);
+    await expect(page.getByRole("button", { name: "Активные" })).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await gameCity.tap();
+    await gameCities.getByRole("button", { name: "Все города" }).tap();
+    await expect(gameCity).toHaveText("Все города");
+    await expect(page).toHaveURL(/status=live&city=$/);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument);
+  } finally { await context.setOffline(false); }
+  await page.goBack();
+  await expect(page).toHaveURL(/status=live&city=novosibirsk$/);
+  await expect(gameCity).toHaveText("Новосибирск");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/games\?status=live$/);
+  await expect(gameCity).toHaveText("Омск");
 });

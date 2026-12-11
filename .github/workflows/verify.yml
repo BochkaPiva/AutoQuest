@@ -49,8 +49,11 @@ jobs:
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/field-incidents.sql
       - name: Prepare onboarding documents
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/onboarding-fixture.sql
-      - name: Prepare Command notification and role fixtures
-        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/notification-fixture.sql
+      - name: Prepare Command and crew fixtures
+        run: |
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/notification-fixture.sql
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/team-ui-fixture.sql
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/telegram-mini-fixture.sql
       - name: Verify city invitations and recovery recipients
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/telegram-onboarding.sql
       - name: Verify platform and game moderation
@@ -58,6 +61,9 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          TELEGRAM_MINI_APP_ENABLED: "true"
+          TELEGRAM_BOT_TOKEN: synthetic-mini-launch-fixture
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

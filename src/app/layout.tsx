@@ -20,7 +20,7 @@ const themeScript = "try{var t=localStorage.getItem('madzone-theme')||localStora
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ru" data-theme="dark" suppressHydrationWarning>
+    <html lang="ru" data-theme="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head><meta name="theme-color" content="#0c0d0f" /><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <WorkspaceTransition>

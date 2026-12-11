@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
+import { readFile } from "node:fs/promises";
 
 const game = "d1150000-0000-4000-8000-000000000203";
 
@@ -17,6 +18,7 @@ test("рабочее пространство раскрывается посл�
   const access = "**/api/workspace-access?*";
   const shift = page.locator(".workspace-shift");
   await page.goto("/games");
+  expect((await page.request.get("/api/workspace-access?path=%2Foperations%2Fbuilder")).status()).toBe(204);
   await page.getByRole("button", { name: "Завершённые" }).click();
   await expect(page).toHaveURL(/\/games\?status=finished$/);
   const builder = page.getByRole("link", { name: "Организовать игру" });
@@ -36,8 +38,10 @@ test("рабочее пространство раскрывается посл�
   await expect(builder).toBeFocused();
   await expect(page).toHaveURL(/\/games\?status=finished$/);
   await page.unroute(access);
+  await page.getByRole("button", { name: "Закрыть сообщение" }).click();
 
-  const allowed = page.waitForResponse(response => response.url().includes("/api/workspace-access?") && response.status() === 204);
+  const allowed = page.waitForResponse(response => response.url().includes("/api/workspace-access?") && response.status() === 204,
+    { timeout: 12_000 });
   await builder.click();
   await allowed;
   await expect(page.getByRole("heading", { name: "Конструктор игр" })).toBeVisible();
@@ -52,6 +56,7 @@ test("рабочее пространство раскрывается посл�
   await expect(page.getByText("Нет связи. Повтори переход после подключения.")).toBeVisible();
   await expect(shift).toBeHidden();
   await context.setOffline(false);
+  await page.getByRole("button", { name: "Закрыть сообщение" }).click();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => {
@@ -314,6 +319,97 @@ test("конструктор сохраняет очередь правок и �
   await preview.getByRole("button", { name: "Следующий этап" }).click();
   await expect(preview.getByRole("heading", { name: "Площадка у радиовышки · копия" })).toBeVisible();
   await expect(preview.getByRole("textbox", { name: "Ответ" })).toHaveValue("");
+});
+
+test("план кодов сохраняет выпущенное и выгружает печатную ведомость", async ({ page, context, browserName }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
+  const endpoint = `/api${new URL(page.url()).pathname}`;
+  const readStages = async () => (await (await page.request.get(endpoint)).json()).payload.stages;
+  const saved = page.getByRole("status").getByText("Сохранено", { exact: true });
+  await page.getByLabel("Название игры", { exact: true }).fill("Печатный маршрут");
+  await page.getByRole("button", { name: "Старт", exact: true }).click();
+  const start = page.getByLabel("Начало игры");
+  await start.fill("2029-03-03T22:00");
+  await page.getByLabel("Закрыть заявки до старта").check();
+  const cutoff = page.getByLabel("Когда закрыть заявки");
+  await cutoff.fill("2029-03-03T20:00");
+  for (const field of [start, cutoff]) {
+    const box = (await field.boundingBox())!;
+    expect(box.x + box.width).toBeLessThan(320);
+  }
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.getByRole("button", { name: "Маршрут · 0" }).click();
+  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("dialog", { name: "Новый этап" }).getByRole("button", { name: /Локация с загадкой/ }).click();
+  await page.getByLabel("Название этапа").fill("Депо");
+  const preview = (await page.getByRole("button", { name: "Прогон этапа" }).boundingBox())!;
+  const caption = (await page.locator(".builder-stage-copy > p.builder-mobile-state").boundingBox())!;
+  expect(preview.x).toBeGreaterThanOrEqual(caption.x + caption.width);
+  await page.getByRole("button", { name: "Коды", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить код", exact: true }).click();
+  await page.getByRole("textbox", { name: "Код 1", exact: true }).fill("DEPO1");
+  await page.getByRole("spinbutton", { name: "План класса A", exact: true }).fill("4");
+  await page.getByRole("button", { name: "Догенерировать · 3" }).click();
+  await expect(saved).toBeVisible({ timeout: 15_000 });
+  const [first] = await readStages();
+  expect(first.codes).toHaveLength(4);
+  expect(first.codes[0].value).toBe("DEPO1");
+
+  await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
+  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("dialog", { name: "Новый этап" }).getByRole("button", { name: /Локация с загадкой/ }).click();
+  await page.getByLabel("Название этапа").fill("Водонапорная башня");
+  await page.getByRole("button", { name: "Коды", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "План класса B", exact: true }).fill("7");
+  await page.getByRole("spinbutton", { name: "План класса G", exact: true }).fill("2");
+  const dock = page.locator(".builder-dock");
+  const bottom = async () => {
+    const box = (await dock.boundingBox())!;
+    return box.y + box.height;
+  };
+  const before = await bottom();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(bottom).toBeCloseTo(before, 0);
+  await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
+  await page.getByRole("button", { name: "Догенерировать по маршруту · 9" }).click();
+  await expect(page.getByRole("button", { name: "Догенерировать по маршруту" })).toHaveCount(0);
+  await expect(saved).toBeVisible({ timeout: 15_000 });
+  const [unchanged, second] = await readStages();
+  expect(unchanged.codes).toEqual(first.codes);
+  expect(second.codePlan).toEqual({ B: 7, G: 2 });
+  expect(second.codes.map((code: { difficulty: string }) => code.difficulty).sort()).toEqual([...Array(7).fill("B"), "G", "G"]);
+  expect(new Set([...unchanged.codes, ...second.codes].map((code: { value: string }) => code.value)).size).toBe(13);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Коды маршрута" }).click();
+  const sheet = page.getByRole("dialog", { name: "Список кодов" });
+  await expect(sheet.getByText("1. Депо")).toBeVisible();
+  await sheet.getByText("1. Депо").click();
+  await expect(sheet.getByText("DEPO1", { exact: true })).toBeVisible();
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await sheet.getByRole("button", { name: "Скопировать" }).click();
+    await expect(sheet.getByRole("status")).toHaveText("Список скопирован");
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toContain("Депо");
+    expect(clipboard).toContain("DEPO1");
+    expect(clipboard).toContain("Водонапорная башня");
+  }
+  const download = page.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Скачать PDF" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Коды · Печатный маршрут.pdf");
+  const path = testInfo.outputPath("codes.pdf");
+  await file.saveAs(path);
+  expect((await readFile(path)).subarray(0, 5).toString()).toBe("%PDF-");
+  await sheet.getByRole("combobox", { name: "Локации в списке" }).click();
+  await sheet.getByRole("option", { name: "2. Водонапорная башня" }).click();
+  await expect(sheet.getByText("DEPO1", { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText("Класс G", { exact: true })).toBeVisible();
 });
 
 test("пульт обновляет данные в фоне и сохраняет ввод при потере связи", async ({ page, context }) => {

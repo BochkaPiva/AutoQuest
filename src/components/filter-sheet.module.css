@@ -1,0 +1,69 @@
+.cityTrigger, .close {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink);
+  font: 580 .875rem/1.25 var(--font-interface); text-align: start; cursor: pointer;
+}
+.cityTrigger { min-width: 0; max-width: 100%; padding: 8px; }
+.cityTrigger span { min-width: 0; overflow-wrap: anywhere; }
+.cityTrigger svg, .close svg { width: 18px; height: 18px; color: var(--subtle); }
+.cityTrigger svg:last-child { width: 16px; height: 16px; }
+.cityTrigger:hover, .cityTrigger[aria-expanded="true"], .close:hover { background: var(--control); }
+.cityTrigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.close { width: 44px; padding: 0; flex: none; }
+.sheet {
+  width: min(440px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 40px);
+  padding: 0; margin: auto; border: 1px solid var(--line); border-radius: var(--radius-xl);
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float);
+}
+.sheet::backdrop { background: rgb(7 8 10 / .56); }
+.body { display: grid; gap: 12px; min-width: 0; padding: 12px 16px 16px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.header h2 { font: 640 clamp(1.12rem, 4vw, 1.4rem)/1.2 var(--font-section); letter-spacing: -.035em; }
+.header h2:focus { outline: none; }
+.search {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px;
+  padding-inline: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel);
+}
+.search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.search svg { width: 18px; height: 18px; color: var(--subtle); }
+.search input { min-width: 0; width: 100%; min-height: 44px; border: 0; background: none; color: var(--ink); font-size: 16px; }
+.search input:focus-visible { outline: none; }
+.options { margin: 0; padding: 0; list-style: none; max-height: min(340px, 46dvh); overflow: auto; overscroll-behavior: contain; }
+.options :is(a, button) {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px;
+  width: 100%; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent;
+  color: var(--ink); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer;
+}
+.options :is(a, button):hover, .options :is(a[aria-current], button[aria-pressed="true"]) { background: var(--control); }
+.options :is(a[aria-current], button[aria-pressed="true"]) { color: var(--accent); font-weight: 630; }
+.options :is(a, button):focus-visible { outline-offset: -2px; }
+.options svg { width: 16px; height: 16px; }
+.options small { display: block; margin-top: 4px; color: var(--subtle); font-weight: 450; }
+.empty { padding: 8px 12px; color: var(--subtle); }
+
+@media (max-width: 600px) {
+  .sheet {
+    inset: auto 0 0; margin: 0; width: 100%; max-height: calc(100dvh - 20px);
+    border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .body { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 899px) {
+  :global(body):has(.sheet:modal) > :global(.app-content) { overflow: hidden; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cityTrigger svg:last-child { transition: transform 160ms var(--ease-standard); }
+  .sheet {
+    --sheet-entry: translateY(8px) scale(.98); opacity: 0; transform: var(--sheet-entry);
+    transition: opacity 180ms var(--ease-standard), transform 220ms var(--ease-standard),
+      overlay 220ms allow-discrete, display 220ms allow-discrete;
+  }
+  .sheet[open] { opacity: 1; transform: none; }
+  .sheet::backdrop { opacity: 0; transition: opacity 200ms var(--ease-standard), display 200ms allow-discrete; }
+  .sheet[open]::backdrop { opacity: 1; }
+  @starting-style {
+    .sheet[open] { opacity: 0; transform: var(--sheet-entry); }
+    .sheet[open]::backdrop { opacity: 0; }
+  }
+  @media (max-width: 600px) { .sheet { --sheet-entry: translateY(24px); } }
+}

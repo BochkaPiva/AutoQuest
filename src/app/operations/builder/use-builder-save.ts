@@ -122,7 +122,9 @@ export function useBuilderSave(scenario: BuilderDraft, player: string, readOnly:
 
   function edit(update: (value: BuilderPayload) => BuilderPayload) {
     const current = working.current;
-    current.payload = update(current.payload);
+    const payload = update(current.payload);
+    if (payload === current.payload) return;
+    current.payload = payload;
     setPayload(current.payload);
     if (["saved", "waiting", "invalid", "invalid_media"].includes(current.status)) transition("waiting");
     setLocalSaved(persist());

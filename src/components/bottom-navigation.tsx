@@ -37,7 +37,8 @@ export function BottomNavigation() {
     return () => observer.disconnect();
   }, [pathname]);
   const space = workspaceFor(pathname);
-  if (isEntryPath(pathname) || pathname === "/demo" || pathname === "/account/arsenal" || (space && space !== "platform")) return null;
+  if (isEntryPath(pathname) || pathname === "/demo" || pathname === "/account/arsenal" ||
+    (space && space !== "platform" && space !== "settings")) return null;
 
   const selected = playerSections.findIndex((item) =>
     item.href === pathname || pathname.startsWith(item.href + "/")

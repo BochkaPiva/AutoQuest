@@ -30,10 +30,16 @@ export function SeasonPicker({ picked, label, seasons }: {
       trigger.current?.focus();
     }
   }}>
-    <summary ref={trigger} tabIndex={0} aria-label={`Выбрать сезон. Сейчас ${label}`} aria-controls={optionsId}>
+    <summary ref={trigger} tabIndex={0} aria-label={`Выбрать сезон. Сейчас ${label}`} aria-controls={optionsId}
+      onKeyDown={event => {
+        if ((event.key === "Enter" || event.key === " ") && menu.current) {
+          event.preventDefault();
+          menu.current.open = !menu.current.open;
+        }
+      }}>
       {label}<ChevronDown aria-hidden="true" />
     </summary>
-    <ul className={styles.seasonOptions} id={optionsId} aria-label="Сезоны">
+    <ul className={styles.seasonOptions} id={optionsId} role="list" aria-label="Сезоны">
       {seasons.map(season => <li key={season.date}>
         <Link href={season.href} scroll={false} aria-current={season.date === picked ? "page" : undefined}
           onNavigate={() => {
