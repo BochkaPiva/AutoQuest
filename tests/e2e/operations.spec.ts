@@ -108,11 +108,18 @@ test("медленный переход раскрывает фон без пр�
   await page.getByRole("link", { name: "Организовать игру" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-mz-outgoing", "");
   await expect(page.locator(".workspace-shift")).toBeHidden();
-  await expect(page.getByText("Пространство ещё загружается…")).toBeVisible();
+  const loading = page.getByRole("status").filter({ hasText: "Пространство ещё загружается…" });
+  await expect(loading).toBeVisible();
+  await expect(loading.locator("img")).toHaveAttribute("src", "/brand/monogram.webp");
+  await expect(loading.locator(".workspace-loading-track")).toBeVisible();
   await expect(page.locator(".app-content")).toHaveCSS("visibility", "hidden");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await loading.locator(".workspace-loading-track").evaluate(element =>
+    getComputedStyle(element, "::before").animationName)).toBe("none");
   release();
   await expect(page.getByRole("heading", { name: "Конструктор игр" })).toBeVisible();
   await expect(page.locator("html[data-mz-outgoing]")).toHaveCount(0);
+  await expect(loading).toHaveCount(0);
 });
 
 test("конструктор сохраняет очередь правок и разрешает конфликт без перезагрузки", async ({ page, context }) => {
@@ -533,6 +540,111 @@ test("план кодов сохраняет выпущенное и выгру�
   await sheet.getByRole("option", { name: "2. Водонапорная башня" }).click();
   await expect(sheet.getByText("DEPO1", { exact: true })).toHaveCount(0);
   await expect(sheet.getByText("Класс G", { exact: true })).toBeVisible();
+});
+
+test("замечания ведут к полям, сверка уменьшает план, а порог ограничивает сливы", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
+  const issues = page.getByRole("button", { name: "Замечания к игре" });
+  const issueList = page.getByRole("dialog", { name: /Замечания к игре/ });
+  await issues.click();
+  await issueList.getByRole("button", { name: /Укажи название игры/ }).click();
+  const title = page.getByLabel("Название игры", { exact: true });
+  await expect(title).toBeFocused();
+  await title.fill("Сверка маршрута");
+  await page.getByRole("button", { name: "Старт", exact: true }).click();
+  await page.getByLabel("Начало игры").fill("2029-03-03T22:00");
+  await page.getByLabel("Точка сбора", { exact: true }).fill("Парковка");
+  const duration = page.getByRole("spinbutton", { name: "Длительность, мин" });
+  await duration.press("End");
+  for (let index = 0; index < 4; index += 1) await duration.press("Backspace");
+  await expect(duration).toHaveValue("");
+  await duration.pressSequentially("200");
+  await expect(duration).toHaveValue("200");
+
+  await page.getByRole("button", { name: "Маршрут · 0" }).click();
+  await expect(issues).toBeVisible();
+  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("dialog", { name: "Новый этап" }).getByRole("button", { name: /Короткая остановка/ }).click();
+  await page.getByLabel("Условие для экипажа").fill("Ищите у входа");
+  await page.getByRole("button", { name: "Точка и загадка", exact: true }).click();
+  await page.getByLabel("Название или адрес точки").fill("Депо");
+  await page.getByLabel("Ссылка на 2ГИС", { exact: true }).fill("https://2gis.ru/omsk");
+  const latitude = page.getByRole("spinbutton", { name: /Широта/ });
+  await latitude.fill("54.99");
+  await issues.click();
+  await issueList.getByRole("button", { name: /обе координаты/ }).click();
+  await expect(latitude).toBeFocused();
+  await latitude.fill("");
+  await issues.click();
+  await expect(issueList.getByText(/В черновике нет замечаний/)).toBeVisible();
+  await issueList.getByRole("button", { name: "Закрыть" }).click();
+
+  await page.getByRole("button", { name: "Коды", exact: true }).click();
+  const plan = page.getByRole("spinbutton", { name: "План класса A", exact: true });
+  await plan.fill("20");
+  await page.getByRole("button", { name: "Догенерировать · 17" }).click();
+  await page.getByRole("button", { name: "Добавить код", exact: true }).click();
+  await page.getByRole("textbox", { name: "Код 21", exact: true }).fill("BON23");
+  await page.getByRole("checkbox", { name: "Бонусный, код 21", exact: true }).check();
+  await expect(page.locator(".builder-code-summary")).toHaveCount(21);
+
+  await page.getByRole("button", { name: "Сдача", exact: true }).click();
+  const confirmStage = page.getByRole("checkbox", { name: "Экипаж подтверждает сдачу" });
+  await confirmStage.focus();
+  await expect(confirmStage).toBeChecked();
+  await confirmStage.press("Space");
+  await expect(confirmStage).not.toBeChecked();
+  await confirmStage.press("Space");
+  await expect(confirmStage).toBeChecked();
+  await expect(confirmStage).toHaveCSS("appearance", "none");
+  const skips = page.getByRole("spinbutton", { name: /Доступно сливов/ });
+  await expect(skips).toHaveAttribute("max", "0");
+  await skips.press("End");
+  await skips.press("Backspace");
+  await expect(skips).toHaveValue("");
+  await skips.pressSequentially("200");
+  await expect(skips).toHaveValue("200");
+  await expect(skips).toHaveAttribute("aria-invalid", "true");
+  await issues.click();
+  await issueList.getByRole("button", { name: /доступно до 0 сливов/ }).click();
+  await expect(skips).toBeFocused();
+  const threshold = page.getByRole("spinbutton", { name: /Порог основных кодов/ });
+  await threshold.fill("17");
+  await expect(skips).toHaveAttribute("max", "3");
+  await skips.fill("3");
+  await page.getByRole("spinbutton", { name: /Штраф за слив, мин/ }).fill("4");
+  await expect(page.getByText("Штраф за все сливы: 12 мин.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Коды", exact: true }).click();
+  await plan.fill("18");
+  await page.getByRole("button", { name: "Сверить с планом" }).click();
+  const reconcile = page.getByRole("dialog", { name: "Обновить список кодов?" });
+  const surplus = ((await reconcile.getByText(/Класс A ·/).textContent()) ?? "").split(" · ")[1].split(", ");
+  expect(surplus).toHaveLength(2);
+  await reconcile.getByRole("button", { name: "Отмена" }).click();
+  await expect(page.locator(".builder-code-summary")).toHaveCount(21);
+  await page.getByRole("button", { name: "Сверить с планом" }).click();
+  await reconcile.getByRole("button", { name: "Обновить коды" }).click();
+  await expect(page.locator(".builder-code-summary")).toHaveCount(19);
+  await expect(page.getByText("BON23", { exact: true })).toBeVisible();
+  for (const code of surplus) await expect(page.getByText(code, { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Прогон этапа" }).click();
+  await expect(issues).toHaveCount(0);
+  await page.locator(".builder-dock").getByRole("button", { name: "К редактору" }).click();
+  await expect(issues).toBeVisible();
+
+  await context.setOffline(true);
+  await issues.click();
+  await issueList.getByRole("button", { name: /доступно до 1 сливов/ }).click();
+  await expect(skips).toBeFocused();
+  await skips.fill("1");
+  await context.setOffline(false);
+  await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
+  await page.getByRole("button", { name: "Проверить", exact: true }).click();
+  await expect(page.getByText(/Маршрут прошёл проверку/)).toBeVisible();
 });
 
 test("пульт обновляет данные в фоне и сохраняет ввод при потере связи", async ({ page, context }) => {

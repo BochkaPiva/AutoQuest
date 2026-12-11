@@ -2,41 +2,46 @@ import { builderCodeClass, cleanBuilderCode, codeClasses, generateBuilderCode, l
   type BuilderCode, type BuilderPayload, type BuilderStage, type CodeClass } from "./game-builder";
 
 export function codePlanRows(stage: BuilderStage) {
-  const counts = new Map<CodeClass, number>();
-  const seen = new Set<string>();
-  for (const code of stage.codes) {
-    if (code.isBonus || !/^[A-Z0-9]{5}$/.test(code.value) || seen.has(code.value)) continue;
-    seen.add(code.value);
+  const positions = new Map<CodeClass, number[]>();
+  for (const [index, code] of stage.codes.entries()) {
+    if (code.isBonus || !/^[A-Z0-9]{5}$/.test(code.value)) continue;
     const category = builderCodeClass(code);
-    counts.set(category, (counts.get(category) ?? 0) + 1);
+    const codes = positions.get(category) ?? [];
+    codes.push(index);
+    positions.set(category, codes);
   }
   return codeClasses.map(category => {
-    const ready = counts.get(category) ?? 0;
+    const codes = positions.get(category) ?? [];
+    const ready = codes.length;
     const value = stage.codePlan?.[category];
     const target = typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= maxStageCodes ? value : ready;
-    return { category, ready, target, missing: Math.max(0, target - ready) };
+    return { category, ready, target, missing: Math.max(0, target - ready), remove: codes.slice(target) };
   });
 }
 
 export function codePlanSummary(stage: BuilderStage) {
   const rows = codePlanRows(stage);
   const missing = rows.reduce((total, row) => total + row.missing, 0);
-  return { rows, missing, overLimit: stage.codes.length + missing > maxStageCodes };
+  const remove = rows.flatMap(row => row.remove);
+  return { rows, missing, remove, overLimit: stage.codes.length + missing - remove.length > maxStageCodes };
 }
 
 export function fillCodePlan(payload: BuilderPayload, stageId?: string) {
   const targets = payload.stages.filter(stage => !stageId || stage.id === stageId);
   const plans = new Map(targets.map(stage => [stage.id, codePlanSummary(stage)]));
   const invalid = targets.find(stage => plans.get(stage.id)?.overLimit);
-  if (invalid) return { payload, added: 0, error: `«${invalid.title.trim() || "Этап без названия"}» · сократи план до ${maxStageCodes} кодов с учётом уже созданных.` };
-  if (![...plans.values()].some(plan => plan.missing)) return { payload, added: 0, error: null };
+  if (invalid) return { payload, added: 0, removed: 0, error: `«${invalid.title.trim() || "Этап без названия"}» · сократи план до ${maxStageCodes} кодов с учётом уже созданных.` };
+  if (![...plans.values()].some(plan => plan.missing || plan.remove.length)) return { payload, added: 0, removed: 0, error: null };
 
   const taken = new Set(payload.stages.flatMap(stage => stage.codes.map(code => cleanBuilderCode(code.value))));
   let added = 0;
+  let removed = 0;
   const stages = payload.stages.map(stage => {
     const plan = plans.get(stage.id);
-    if (!plan?.missing) return stage;
-    const codes = [...stage.codes];
+    if (!plan || (!plan.missing && !plan.remove.length)) return stage;
+    const surplus = new Set(plan.remove);
+    const codes = stage.codes.filter((_, index) => !surplus.has(index));
+    removed += surplus.size;
     for (const { category, missing } of plan.rows) {
       for (let index = 0; index < missing; index += 1) {
         const value = generateBuilderCode(taken);
@@ -50,9 +55,9 @@ export function fillCodePlan(payload: BuilderPayload, stageId?: string) {
   const next = { ...payload, stages };
   const databaseJson = JSON.stringify(next).replace(/"(?:\\.|[^"\\])*"|[,:]/g, token => token.length === 1 ? `${token} ` : token);
   if (new TextEncoder().encode(databaseJson).length > 524288) {
-    return { payload, added: 0, error: "Черновик достиг предельного размера. Уменьши число кодов в планах." };
+    return { payload, added: 0, removed: 0, error: "Черновик достиг предельного размера. Уменьши число кодов в планах." };
   }
-  return { payload: next, added, error: null };
+  return { payload: next, added, removed, error: null };
 }
 
 export type CodeSheetStage = {

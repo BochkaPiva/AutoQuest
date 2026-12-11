@@ -133,16 +133,20 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
   point: StagePoint; heading: Ref<HTMLHeadingElement>; expanded: boolean; continueToCodes: () => void;
 }) {
   const [copyStatus, setCopyStatus] = useState("");
-  const latitude = point.lat.toFixed(6);
-  const longitude = point.lng.toFixed(6);
-  const display = `${latitude}, ${longitude}`;
-  const marker = `${longitude},${latitude}`;
-  const yandex = new URLSearchParams({ ll: marker, pt: marker, z: "17" });
-  const maps = point.maps ?? { yandex: `https://yandex.ru/maps/?${yandex}`, gis: `https://2gis.ru/geo/${marker}` };
+  const coordinates = point.lat !== null && point.lng !== null
+    ? { latitude: point.lat.toFixed(6), longitude: point.lng.toFixed(6) } : null;
+  const display = coordinates ? `${coordinates.latitude}, ${coordinates.longitude}` : null;
+  const marker = coordinates ? `${coordinates.longitude},${coordinates.latitude}` : null;
+  const maps = point.maps ?? (marker ? {
+    yandex: `https://yandex.ru/maps/?${new URLSearchParams({ ll: marker, pt: marker, z: "17" })}`,
+    gis: `https://2gis.ru/geo/${marker}`,
+  } : null);
+  const hasMapLinks = Boolean(maps?.gis || maps?.yandex);
   const mapDialog = useRef<HTMLDialogElement>(null);
   useDialogMotion(mapDialog, "(max-width: 879px)");
 
   async function copyCoordinates() {
+    if (!display) return;
     try {
       await navigator.clipboard.writeText(display);
       setCopyStatus("Координаты скопированы.");
@@ -153,21 +157,22 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
 
   return <section className="room-point" data-expanded={expanded} aria-label="Точка маршрута">
     {expanded && <p className="room-point-success"><Icon name="check" />Точка открыта</p>}
-    {expanded && <div className="room-point-meta">
+    {expanded && <div className="room-point-meta" data-coordinates={Boolean(display)}>
       <Icon name="pin" />
       <div>
         <h2 id="room-point-title" ref={heading} tabIndex={-1}>{point.label}</h2>
-        <span className="room-point-coordinates">{display}</span>
+        {display && <span className="room-point-coordinates">{display}</span>}
       </div>
-      <button type="button" className="icon-button" aria-label="Копировать координаты"
-        title="Копировать координаты" onClick={copyCoordinates}><Icon name="paste" /></button>
+      {display && <button type="button" className="icon-button" aria-label="Копировать координаты"
+        title="Копировать координаты" onClick={copyCoordinates}><Icon name="paste" /></button>}
     </div>}
-    {(maps.gis || maps.yandex) && <button className={expanded ? "button primary" : "button secondary"} type="button" onClick={() => mapDialog.current?.showModal()}>
+    {hasMapLinks && <button className={expanded ? "button primary" : "button secondary"} type="button" onClick={() => mapDialog.current?.showModal()}>
       <Icon name="pin" />{expanded ? "Открыть карту" : "Карта"}
     </button>}
-    {!expanded && !maps.gis && !maps.yandex && <button className="button secondary" type="button" onClick={copyCoordinates}>
+    {!expanded && !hasMapLinks && display && <button className="button secondary" type="button" onClick={copyCoordinates}>
       <Icon name="paste" />Координаты
     </button>}
+    {!expanded && !hasMapLinks && !display && <p className="form-note">{point.label}</p>}
     <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
     {expanded && <p className="form-note">Перед движением передайте телефон штурману.</p>}
     {expanded && <button className="button secondary room-point-continue" type="button" onClick={continueToCodes}>
@@ -176,16 +181,16 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
       <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
       <h2>Открыть карту</h2><p>{point.label}</p>
       <div className="room-point-links">
-      {maps.yandex && <a className="button secondary" href={maps.yandex} target="_blank" rel="noopener noreferrer"
+      {maps?.yandex && <a className="button secondary" href={maps.yandex} target="_blank" rel="noopener noreferrer"
         aria-label="Открыть в Яндекс Картах">
         Яндекс Карты <Icon name="forward" />
       </a>}
-      {maps.gis && <a className="button secondary" href={maps.gis} target="_blank" rel="noopener noreferrer"
+      {maps?.gis && <a className="button secondary" href={maps.gis} target="_blank" rel="noopener noreferrer"
         aria-label="Открыть в 2ГИС">
         2ГИС <Icon name="forward" />
       </a>}
       </div>
-      <button type="button" className="button secondary" onClick={copyCoordinates}><Icon name="paste" />Скопировать координаты</button>
+      {display && <button type="button" className="button secondary" onClick={copyCoordinates}><Icon name="paste" />Скопировать координаты</button>}
       <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
       <button type="button" className="button secondary" onClick={() => mapDialog.current?.close()}>Закрыть</button>
     </dialog>

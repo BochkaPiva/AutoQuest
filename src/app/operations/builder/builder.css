@@ -63,8 +63,23 @@
 }
 .builder textarea { resize: vertical; }
 .builder-media { min-width: 0; }
-.builder-check { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; cursor: pointer; }
-.builder input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
+.builder-check { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; font-size: .88rem; cursor: pointer; }
+.builder input[type="checkbox"] {
+  appearance: none; display: inline-grid; place-content: center; flex: none;
+  width: 21px; height: 21px; margin: 0; border: 1px solid var(--subtle);
+  border-radius: 6px; background: var(--control); color: var(--action-text); cursor: inherit;
+}
+.builder input[type="checkbox"]::before {
+  content: ""; width: 10px; height: 6px; border: solid currentColor; border-width: 0 0 2px 2px;
+  rotate: -45deg; translate: 0 -1px; visibility: hidden;
+}
+.builder input[type="checkbox"]:checked { background: var(--action); border-color: var(--action); }
+.builder input[type="checkbox"]:checked::before { visibility: visible; }
+.builder input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .builder input[type="checkbox"] { appearance: auto; }
+  .builder input[type="checkbox"]::before { display: none; }
+}
 .builder-grid-two { display: grid; gap: 12px; align-items: end; }
 .builder-section-row, .builder-actions, .builder-recovery { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
 .builder-section-row { justify-content: space-between; }
@@ -96,7 +111,6 @@
   .builder-code { grid-template-columns: minmax(70px, 1fr) minmax(51px, .55fr) auto 36px; gap: 4px; }
   .builder-code .builder-icon { min-width: 36px; }
   .builder-code .builder-check { font-size: .75rem; }
-  .builder-code input[type="checkbox"] { width: 16px; height: 16px; }
 }
 
 /* Draft workspace. The index keeps the existing site navigation. */
@@ -332,6 +346,15 @@ button.builder-file-open { cursor: pointer; }
   background: var(--builder-side); align-items: center; min-height: 72px;
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
 }
+.builder-dock-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.builder-issues-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+  min-width: 44px; min-height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--control); color: var(--positive); cursor: pointer; font-weight: 680; font-variant-numeric: tabular-nums;
+}
+.builder-issues-trigger[data-attention="true"] { color: var(--color-warning); }
+.builder-issues-trigger:hover { background: var(--control-hover); }
+.builder-issues-trigger svg { width: 17px; height: 17px; }
 .builder-dock-status { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; font-size: 12px; }
 .builder-dock-status[data-state="saved"] > span { color: var(--positive); }
 .builder-dock-status[data-state="waiting"] > span { color: var(--color-warning); }
@@ -402,6 +425,7 @@ button.builder-file-open { cursor: pointer; }
     padding-block: 9px max(9px, env(safe-area-inset-bottom));
   }
   .builder-app .builder-dock-actions { grid-column: 1 / -1; }
+  .builder-dock-meta:not(:has(~ .builder-save-draft)) { grid-column: 1 / -1; }
   .builder-dock-actions > * { min-height: 48px; }
   .builder-dock-actions > :last-child { flex: 1; }
   .builder-dock .builder-save-draft { min-height: 28px; }
@@ -432,6 +456,11 @@ button.builder-file-open { cursor: pointer; }
 .builder-code-plan > p { margin: 6px 0 10px; }
 .builder-code-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 9px; margin-block: 14px; }
 .builder-code-plan-grid small { color: var(--subtle); }
+.builder-plan-surplus { color: var(--color-warning); }
+.builder-code-removals { list-style: none; margin-block: 0 18px; padding: 0; }
+.builder-code-removals li { display: grid; gap: 4px; padding: 10px 0; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+.builder-code-removals li > span { color: var(--subtle); font-size: .88rem; }
+.builder-field > small:not(.builder-code-error) { color: var(--subtle); }
 .builder-route-codes { display: grid; gap: 8px; margin-top: 12px; }
 .builder-app .builder-code-sheet-dialog { width: min(610px, calc(100% - 32px)); }
 .builder-code-sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

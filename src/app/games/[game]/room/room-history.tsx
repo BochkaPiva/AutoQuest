@@ -30,7 +30,8 @@ function HistoryStageRow({ game, entry }: { game: string; entry: HistoryStage })
       <Attachment game={game} stage={entry} slot="riddle" label="Загадка" />
       <Attachment game={game} stage={entry} slot="task" label="Задание" />
       {entry.point && <div>
-        <p>{entry.point.label} · {entry.point.lat.toFixed(6)}, {entry.point.lng.toFixed(6)}</p>
+        <p>{entry.point.label}{entry.point.lat !== null && entry.point.lng !== null &&
+          ` · ${entry.point.lat.toFixed(6)}, ${entry.point.lng.toFixed(6)}`}</p>
         <div className="room-point-links">
           {entry.point.maps?.gis && <a className="button secondary" href={entry.point.maps.gis} target="_blank" rel="noreferrer">2ГИС</a>}
           {entry.point.maps?.yandex && <a className="button secondary" href={entry.point.maps.yandex} target="_blank" rel="noreferrer">Яндекс Карты</a>}

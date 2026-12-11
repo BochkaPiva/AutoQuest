@@ -9,6 +9,7 @@ import {
 } from "react";
 import { workspaceFor } from "@/lib/workspace-path";
 import { coverSweep, revealSweep, shiftProgress, shiftTiming } from "./z-sweep";
+import { WorkspaceLoadingSignal } from "./workspace-loading";
 
 type Navigate = (anchor: HTMLAnchorElement, resume: boolean) => boolean;
 const WorkspaceContext = createContext<Navigate | null>(null);
@@ -45,7 +46,7 @@ function scrollContainer() {
 
 function focusWorkspace() {
   const main = document.querySelector<HTMLElement>("#main");
-  if (!main || main.querySelector(".loading-skeleton")) return false;
+  if (!main || main.hasAttribute("data-workspace-loading") || main.querySelector(".loading-skeleton")) return false;
   const heading = [...main.querySelectorAll<HTMLElement>("h1,[data-workspace-heading]")]
     .find(element => element.getClientRects().length > 0) ?? main;
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
@@ -293,7 +294,10 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
         mark.style.opacity = String(brandOpacity);
         mark.style.scale = String(.9 + .16 * progress);
         if (elapsed >= shiftTiming.brand && (operation.arrived || elapsed >= shiftTiming.wait)) {
-          if (!operation.arrived) document.documentElement.dataset.mzOutgoing = "";
+          if (!operation.arrived) {
+            document.documentElement.dataset.mzOutgoing = "";
+            if (committed) setNotice({ text: slowMessage });
+          }
           state = "reveal";
           sheet.dataset.phase = "revealing";
           epoch = now;
@@ -369,10 +373,13 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       <canvas ref={canvas} />
       <span ref={logo} className="workspace-shift-mark"><Image src="/brand/lockup-mono.webp" alt="" width={284} height={35} loading="eager" /></span>
     </div>
-    <div aria-live="polite" className={notice ? "workspace-notice" : "visually-hidden"} data-error={notice?.error || undefined}>
-      {notice?.text}
-      {notice?.error && <button type="button" className="icon-button" aria-label="Закрыть сообщение"
-        onClick={() => setNotice(null)}>×</button>}
+    <div role="status" className={notice?.text === slowMessage ? "workspace-loading" : notice ? "workspace-notice" : "visually-hidden"}
+      data-error={notice?.error || undefined}>
+      {notice?.text === slowMessage ? <WorkspaceLoadingSignal message={notice.text} /> : <>
+        {notice?.text}
+        {notice?.error && <button type="button" className="icon-button" aria-label="Закрыть сообщение"
+          onClick={() => setNotice(null)}>×</button>}
+      </>}
     </div>
   </WorkspaceContext>;
 }

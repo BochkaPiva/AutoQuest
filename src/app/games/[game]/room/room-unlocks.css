@@ -121,6 +121,7 @@
 .room-point-success { display:flex; gap:8px; align-items:center; color:var(--positive); }
 .room-point-success svg { width:19px; }
 .live-room .room-point-meta { grid-template-columns:minmax(0,1fr) 44px; gap:12px; align-items:end; }
+.live-room .room-point-meta[data-coordinates="false"] { grid-template-columns:minmax(0,1fr); }
 .live-room .room-point-meta > svg { display:none; }
 .live-room .room-point-meta h2 { font-size:31px; letter-spacing:-.03em; margin-bottom:10px; }
 .live-room .room-point-meta button { width:44px; height:44px; }

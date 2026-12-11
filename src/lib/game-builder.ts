@@ -134,6 +134,12 @@ export function builderMapUrl(provider: (typeof mapFields)[number], value?: stri
   return link && link.length <= 2000 && !/[\s\\]/u.test(link) && mapPatterns[provider].test(link) ? link : null;
 }
 
+export function stageCompletionLimits(required: number, threshold: number | null) {
+  const target = threshold ?? required;
+  const valid = Number.isInteger(target) && target >= 1 && target <= required;
+  return { target, valid, maxSkips: valid ? Math.min(target, required - target) : 0 };
+}
+
 export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   const issues: BuilderIssue[] = [];
   function add(field: string, message: string, step?: string) { issues.push({ field, message, step }); }
@@ -158,21 +164,26 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
     if (stage.completion) {
       const required = stage.codes.filter(code => !code.isBonus).length;
       const { threshold, skipLimit, skipPenaltyMinutes, surrenderAfterMinutes } = stage.completion;
-      const target = threshold ?? required;
-      if (!Number.isInteger(target) || target < 1 || target > required)
+      const { valid, maxSkips } = stageCompletionLimits(required, threshold);
+      if (!valid)
         add("stage-completion", `Этап ${number}. Порог должен быть от 1 до числа основных кодов.`, stage.id);
-      if (!Number.isInteger(skipLimit) || skipLimit < 0 || skipLimit > target ||
-        !Number.isInteger(skipPenaltyMinutes) || (skipLimit > 0 && skipPenaltyMinutes < 1) || skipPenaltyMinutes < 0 || skipPenaltyMinutes > 1440)
-        add("stage-completion", `Этап ${number}. Проверь лимит сливов и штраф за один слив.`, stage.id);
+      if (valid && (!Number.isInteger(skipLimit) || skipLimit < 0 || skipLimit > maxSkips))
+        add("stage-skips", `Этап ${number}. При этом пороге доступно до ${maxSkips} сливов.`, stage.id);
+      if (!Number.isInteger(skipPenaltyMinutes) || (skipLimit > 0 && skipPenaltyMinutes < 1) || skipPenaltyMinutes < 0 || skipPenaltyMinutes > 1440)
+        add("stage-penalty", `Этап ${number}. Проверь штраф за один слив.`, stage.id);
       if (surrenderAfterMinutes !== null && (!Number.isInteger(surrenderAfterMinutes) ||
         surrenderAfterMinutes < 1 || surrenderAfterMinutes >= payload.durationMinutes))
-        add("stage-completion", `Этап ${number}. Сдаться можно по таймеру короче общей длительности игры.`, stage.id);
+        add("stage-surrender", `Этап ${number}. Сдаться можно по таймеру короче общей длительности игры.`, stage.id);
     }
     const gated = Boolean(stage.riddle.trim() || stage.media?.riddle || stage.answers.length);
     const usesPoint = Boolean(gated || stage.pointLabel.trim() || stage.latitude !== null || stage.longitude !== null ||
       stage.gisUrl?.trim() || stage.yandexUrl?.trim());
-    if (usesPoint && (!stage.pointLabel.trim() || stage.latitude === null || stage.longitude === null ||
-      Math.abs(stage.latitude) > 90 || Math.abs(stage.longitude) > 180)) add("stage-point", `Этап ${number}. Укажи название точки и обе координаты.`, stage.id);
+    if (usesPoint && !stage.pointLabel.trim())
+      add("stage-point", `Этап ${number}. Укажи название или адрес точки.`, stage.id);
+    const { latitude, longitude } = stage;
+    if ((latitude !== null || longitude !== null) && (latitude === null || longitude === null ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180))
+      add("stage-coordinates", `Этап ${number}. Заполни обе координаты в допустимых пределах или оставь обе пустыми.`, stage.id);
     for (const field of mapFields) {
       if (stage[field]?.trim() && !builderMapUrl(field, stage[field]))
         add("stage-point", `Этап ${number}. Проверь HTTPS-ссылку на ${field === "gisUrl" ? "2ГИС" : "Яндекс Карты"}.`, stage.id);

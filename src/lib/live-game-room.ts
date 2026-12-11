@@ -1,7 +1,7 @@
 import type { GameMedia } from "./game-media";
 
 export type StagePoint = {
-  label: string; lat: number; lng: number;
+  label: string; lat: number | null; lng: number | null;
   maps?: { gis: string | null; yandex: string | null };
 };
 export type StageAction = "complete" | "skip_code" | "surrender";

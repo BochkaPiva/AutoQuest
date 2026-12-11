@@ -21,7 +21,7 @@ import { DraftRun } from "./draft-preview";
 import { useBuilderSave } from "./use-builder-save";
 
 type Panel = "announcement" | "route" | "stage" | "preview";
-type Dialog = "template" | "issues" | "publication" | "remove" | "codes";
+type Dialog = "template" | "issues" | "publication" | "remove" | "codes" | "reconcile";
 const scheduleFields = ["startsAt", "registrationClosesAt", "meetingPoint", "durationMinutes"];
 const mobileBuilder = "(max-width: 899px)";
 
@@ -74,6 +74,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
   const [codeScope, setCodeScope] = useState<string>();
+  const [reconcileScope, setReconcileScope] = useState<string>();
   const [checking, setChecking] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -99,8 +100,13 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const currentStageStep = stageSteps[stageStepIndex];
   const title = payload.title.trim() || "Игра без названия";
   const count = stageCount(payload.stages.length);
-  const routeMissing = useMemo(() => payload.stages.reduce((total, item) => total + codePlanSummary(item).missing, 0), [payload.stages]);
+  const codePlans = useMemo(() => payload.stages.map(stage => ({ stage, ...codePlanSummary(stage) })), [payload.stages]);
+  const routeMissing = codePlans.reduce((total, plan) => total + plan.missing, 0);
+  const routeHasSurplus = codePlans.some(plan => plan.remove.length);
+  const codeRemovals = dialog === "reconcile" ? codePlans.filter(plan => plan.remove.length &&
+    (!reconcileScope || plan.stage.id === reconcileScope)) : [];
   const problems = useMemo(() => validateBuilder(payload), [payload]);
+  const visibleIssues = issues.length ? issues : problems;
   const stageIssues = new Set(problems.map(issue => issue.step));
   const busy = !draft.ready || resolving || checking || publishing;
   const { duplicates, used } = useMemo(() => {
@@ -252,14 +258,19 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     navigate("stage", id, section);
   }
 
-  function createPlannedCodes(id?: string) {
+  function createPlannedCodes(id?: string, confirmed = false) {
     if (busy || readOnly) return;
+    if (!confirmed && codePlans.some(plan => (!id || id === plan.stage.id) && plan.remove.length)) {
+      setReconcileScope(id);
+      setDialog("reconcile");
+      return;
+    }
     draft.edit(value => {
       const result = fillCodePlan(value, id);
       setError(result.error ?? "");
-      if (result.added) {
+      if (result.added || result.removed) {
         setIssues([]);
-        setAnnouncement(`Добавлено кодов: ${result.added}`);
+        setAnnouncement(result.removed ? `Убрано кодов: ${result.removed}. Добавлено: ${result.added}.` : `Добавлено кодов: ${result.added}`);
       }
       return result.payload;
     });
@@ -330,8 +341,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   function focusIssue(issue: BuilderIssue) {
     modal.current?.close();
     if (issue.step) {
-      const section = issue.field === "stage-completion" ? "completion" : issue.field === "stage-codes" ? "codes" : issue.field === "stage-hint" ? "hint"
-        : ["stage-point", "stage-answer", "stage-solution"].includes(issue.field) ? "point" : "task";
+      const section = ["stage-completion", "stage-skips", "stage-penalty", "stage-surrender"].includes(issue.field) ? "completion"
+        : issue.field === "stage-codes" ? "codes" : issue.field === "stage-hint" ? "hint"
+        : ["stage-point", "stage-coordinates", "stage-answer", "stage-solution"].includes(issue.field) ? "point" : "task";
       navigate("stage", issue.step, section, previewFrom, announcementStep, `${issue.step}-${issue.field}`);
     } else if (issue.field === "stages") navigate("route", selected, tab, previewFrom, announcementStep, "stages");
     else openAnnouncement(scheduleFields.includes(issue.field) ? "schedule" : ["minPlayers", "maxPlayers"].includes(issue.field)
@@ -340,7 +352,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
 
   async function checkRoute(publish: boolean) {
     setError("");
-    setIssues(problems);
+    setIssues([]);
     if (problems.length) { setDialog("issues"); return; }
     if (uploads.length || uploadErrors.length) {
       setError("Заверши загрузку вложений или убери неудавшиеся файлы перед проверкой.");
@@ -550,8 +562,10 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
           ref={addStageTrigger} disabled={busy || payload.stages.length >= 99} onClick={() => setDialog("template")}><Plus />Добавить этап</button>}
         {Boolean(payload.stages.length) && <div className="builder-route-codes">
           <button type="button" className="builder-secondary" onClick={() => openCodeSheet()}>Коды маршрута</button>
-          {!readOnly && routeMissing > 0 && <button type="button" className="builder-secondary"
-            disabled={busy} onClick={() => createPlannedCodes()}>Догенерировать по маршруту · {routeMissing}</button>}
+          {!readOnly && (routeMissing > 0 || routeHasSurplus) && <button type="button" className="builder-secondary"
+            disabled={busy} onClick={() => createPlannedCodes()}>
+            {routeHasSurplus ? "Сверить коды маршрута" : `Догенерировать по маршруту · ${routeMissing}`}
+          </button>}
         </div>}
       </aside>
 
@@ -646,8 +660,17 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
 
     </div>
     <div className="builder-dock">
-      <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
-        <span>{status}</span>{announcement && announcement !== status && <small>{announcement}</small>}
+      <div className="builder-dock-meta">
+        <div className="builder-dock-status" role="status" data-state={!nowOnline || dirty || uploadErrors.length ? "waiting" : "saved"}>
+          <span>{status}</span>{announcement && announcement !== status && <small>{announcement}</small>}
+        </div>
+        {!readOnly && panel !== "preview" && <button type="button" className="builder-issues-trigger"
+          aria-label={visibleIssues.length ? `Замечания к игре · ${visibleIssues.length}` : "Замечания к игре"}
+          aria-haspopup="dialog" title="Замечания к игре"
+          data-attention={visibleIssues.length > 0} onClick={() => setDialog("issues")}>
+          {visibleIssues.length ? <AlertTriangle aria-hidden="true" /> : <Check aria-hidden="true" />}
+          {visibleIssues.length > 0 && <span>{visibleIssues.length}</span>}
+        </button>}
       </div>
       <div className="builder-dock-actions">
         {panel === "preview" ? <button className="builder-secondary" type="button" onClick={closePreview}><ArrowLeft />К редактору</button>
@@ -691,9 +714,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         }
         setDialog(undefined);
       }}
-      aria-busy={publishing || undefined} data-swipe-sheet="" data-confirmation={dialog === "publication" || dialog === "remove" || undefined}
+      aria-busy={publishing || undefined} data-swipe-sheet="" data-confirmation={["publication", "remove", "reconcile"].includes(dialog ?? "") || undefined}
       onCancel={event => { if (publishing) event.preventDefault(); }}>
-      {dialog !== "publication" && dialog !== "remove" && <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />}
+      {dialog !== "publication" && dialog !== "remove" && dialog !== "reconcile" && <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />}
       {dialog === "codes" && <BuilderCodeSheet stages={payload.stages} initialStage={codeScope} title={title}
         close={() => modal.current?.close()} />}
       {dialog === "template" && <>
@@ -710,11 +733,11 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         <button type="button" className="builder-secondary builder-dialog-wide" onClick={() => modal.current?.close()}>Отмена</button>
       </>}
       {dialog === "issues" && <>
-        <h2 id="builder-dialog-title">Нужно исправить {issues.length} {issues.length % 100 >= 11 && issues.length % 100 <= 14 ? "пунктов" :
-          issues.length % 10 === 1 ? "пункт" : issues.length % 10 >= 2 && issues.length % 10 <= 4 ? "пункта" : "пунктов"}</h2>
-        <p>Маршрут пока не готов к публикации.</p>
+        <h2 id="builder-dialog-title">Замечания к игре{visibleIssues.length ? ` · ${visibleIssues.length}` : ""}</h2>
+        <p>{visibleIssues.length ? "Выбери замечание, чтобы перейти к нужному полю."
+          : "В черновике нет замечаний. Перед отправкой маршрут ещё проверит сервер."}</p>
         <div className="builder-dialog-list">
-          {issues.map((issue, index) => {
+          {visibleIssues.map((issue, index) => {
             const order = issue.step ? payload.stages.findIndex(value => value.id === issue.step) : -1;
             return <button key={index} type="button" onClick={() => focusIssue(issue)}>
               <AlertTriangle /><span><strong>{order >= 0 ? `Этап ${String(order + 1).padStart(2, "0")} · ${payload.stages[order].title || "Без названия"}`
@@ -722,7 +745,26 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
             </button>;
           })}
         </div>
-        <button type="button" className="builder-secondary builder-dialog-wide" onClick={() => modal.current?.close()}>Вернуться к маршруту</button>
+        <button type="button" className="builder-secondary builder-dialog-wide" onClick={() => modal.current?.close()}>Закрыть</button>
+      </>}
+      {dialog === "reconcile" && <>
+        <h2 id="builder-dialog-title">Обновить список кодов?</h2>
+        <p>Эти коды сверх плана исчезнут из черновика и выгрузки. Если список уже распечатан, напечатай его снова.</p>
+        <ul className="builder-code-removals">
+          {codeRemovals.map(({ stage, rows }) => <li key={stage.id}>
+            <strong>{stage.title || "Этап без названия"}</strong>
+            {rows.filter(row => row.remove.length).map(row => <span key={row.category}>
+              Класс {row.category} · {row.remove.map(index => stage.codes[index].value).join(", ")}
+            </span>)}
+          </li>)}
+        </ul>
+        <div className="builder-dialog-actions">
+          <button type="button" className="builder-secondary" onClick={() => modal.current?.close()}>Отмена</button>
+          <button type="button" className="builder-primary" disabled={busy || readOnly || !codeRemovals.length} onClick={() => {
+            createPlannedCodes(reconcileScope, true);
+            modal.current?.close();
+          }}>Обновить коды</button>
+        </div>
       </>}
       {dialog === "publication" && <>
         <h2 id="builder-dialog-title">Отправить маршрут на согласование?</h2>

@@ -1,12 +1,36 @@
 import { AlertCircle, ListChecks, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { SelectField } from "@/components/select-field";
-import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageCodes, maxStageHints, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
+import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageCodes, maxStageHints, stageCompletionLimits, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
 import { codePlanSummary } from "@/lib/builder-code-plan";
 import type { GameMediaSlot } from "@/lib/game-media";
 import { maxRiddleAnswerLength, maxRiddleVariants } from "@/lib/game-riddle";
 import { BuilderMedia } from "./builder-media";
 import { FieldHint, type AnnouncementStep, type StageTab } from "./builder-flow";
+
+function WholeNumberField({ value, onValue, emptyAs = null, ...props }:
+  Omit<ComponentProps<"input">, "type" | "value" | "onChange" | "inputMode" | "step"> & {
+    value: number | null;
+    emptyAs?: 0 | null;
+    onValue: (value: number | null) => void;
+  }) {
+  const [cleared, setCleared] = useState(false);
+  return <input {...props} type="number" step={1} inputMode="numeric"
+    value={cleared && value === emptyAs ? "" : value === null ? "" : String(value)}
+    onBlur={() => setCleared(false)} onChange={event => {
+      const input = event.currentTarget;
+      if (input.validity.badInput) return;
+      if (input.value === "") {
+        setCleared(true);
+        onValue(emptyAs);
+      } else if (Number.isSafeInteger(input.valueAsNumber)) {
+        const number = input.valueAsNumber;
+        if (input.value !== String(number)) input.value = String(number);
+        setCleared(false);
+        onValue(number);
+      }
+    }} />;
+}
 
 export function AnnouncementFields({ step, payload, update, city, timeZone, draft, readOnly, setUploadBusy, setUploadError }: {
   step: AnnouncementStep; payload: BuilderPayload; update: (patch: Partial<BuilderPayload>) => void; city: string; timeZone: string;
@@ -53,8 +77,8 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
           }} />
         </label>
         <label className="builder-field">Длительность, мин
-          <input id="durationMinutes" type="number" min={1} max={1440} value={payload.durationMinutes || ""}
-            onChange={event => update({ durationMinutes: Number(event.target.value) })} />
+          <WholeNumberField id="durationMinutes" min={1} max={1440} value={payload.durationMinutes || null}
+            onValue={value => update({ durationMinutes: value ?? 0 })} />
         </label>
       </div>
       <div className="builder-field">
@@ -82,12 +106,12 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
     <div className="builder-fields builder-flow-body" hidden={step !== "options"}>
       <div className="builder-grid-two">
         <label className="builder-field">Игроков от
-          <input id="minPlayers" type="number" min={1} max={20} value={payload.minPlayers || ""}
-            onChange={event => update({ minPlayers: Number(event.target.value) })} />
+          <WholeNumberField id="minPlayers" min={1} max={20} value={payload.minPlayers || null}
+            onValue={value => update({ minPlayers: value ?? 0 })} />
         </label>
         <label className="builder-field">Игроков до
-          <input id="maxPlayers" type="number" min={1} max={20} value={payload.maxPlayers || ""}
-            onChange={event => update({ maxPlayers: Number(event.target.value) })} />
+          <WholeNumberField id="maxPlayers" min={1} max={20} value={payload.maxPlayers || null}
+            onValue={value => update({ maxPlayers: value ?? 0 })} />
         </label>
       </div>
       <div className="builder-condition">
@@ -140,12 +164,12 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
           <input id={`${stage.id}-stage-point`} value={stage.pointLabel} maxLength={220} onChange={event => update({ pointLabel: event.target.value })} />
         </label>
         <div className="builder-grid-two">
-          <label className="builder-field">Широта
-            <input type="number" step="any" min={-90} max={90} inputMode="decimal" value={stage.latitude ?? ""}
+          <label className="builder-field">Широта <small>Необязательно</small>
+            <input id={`${stage.id}-stage-coordinates`} type="number" step="any" min={-90} max={90} inputMode="decimal" value={stage.latitude ?? ""}
               aria-invalid={stage.latitude !== null && Math.abs(stage.latitude) > 90}
               onChange={event => update({ latitude: event.target.value === "" ? null : event.target.valueAsNumber })} />
           </label>
-          <label className="builder-field">Долгота
+          <label className="builder-field">Долгота <small>Необязательно</small>
             <input type="number" step="any" min={-180} max={180} inputMode="decimal" value={stage.longitude ?? ""}
               aria-invalid={stage.longitude !== null && Math.abs(stage.longitude) > 180}
               onChange={event => update({ longitude: event.target.value === "" ? null : event.target.valueAsNumber })} />
@@ -165,7 +189,7 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
             <input type="url" value={stage.yandexUrl ?? ""} maxLength={2000} onChange={event => update({ yandexUrl: event.target.value })} />
           </label>
         </div>
-        <FieldHint label="Как игроки увидят карту?">Укажи название и координаты точки. Кнопки 2ГИС и Яндекс Карт появятся для тех ссылок, которые ты добавишь.</FieldHint>
+        <FieldHint label="Как игроки увидят карту?">Достаточно названия или адреса точки. Добавь ссылки на 2ГИС, Яндекс Карты или обе сразу. Если указываешь координаты, заполни широту и долготу.</FieldHint>
         <label className="builder-check"><input type="checkbox" checked={gated}
           onChange={event => update(event.target.checked ? { answers: [""] }
             : { riddle: "", answers: [], reviewSolution: undefined, media: { ...stage.media, riddle: undefined },
@@ -188,23 +212,23 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
         <h3 id={`${stage.id}-plan`}>План обязательных кодов</h3>
         <p className="builder-muted">Укажи общее количество каждого класса на локации.</p>
         <div className="builder-code-plan-grid">
-          {plan.rows.map(({ category, target, ready }) => <label className="builder-field" key={category}>
+          {plan.rows.map(({ category, target, ready, remove }) => <label className="builder-field" key={category}>
             <span>Класс <strong>{category}</strong></span>
-            <input aria-label={`План класса ${category}`} type="number" min={0} max={maxStageCodes} step={1}
-              inputMode="numeric" placeholder="0" value={target || ""}
-              onChange={event => {
-                const value = event.target.value === "" ? 0 : event.target.valueAsNumber;
-                if (Number.isInteger(value) && value >= 0 && value <= maxStageCodes) {
-                  update({ codePlan: { ...stage.codePlan, [category]: value } });
+            <WholeNumberField aria-label={`План класса ${category}`} min={0} max={maxStageCodes}
+              placeholder="0" value={target || null}
+              onValue={value => {
+                if (value === null || (value >= 0 && value <= maxStageCodes)) {
+                  update({ codePlan: { ...stage.codePlan, [category]: value ?? 0 } });
                 }
               }} />
-            <small>Готово {ready}</small>
+            <small>Готово {ready}{remove.length > 0 && <span className="builder-plan-surplus"> · лишних {remove.length}</span>}</small>
           </label>)}
         </div>
         {plan.overLimit && <p className="builder-code-error" role="status">Лимит на этап — {maxStageCodes} кодов вместе с бонусами. Уменьши план.</p>}
         <div className="builder-actions">
-          {!readOnly && <button className="builder-primary" type="button" disabled={!plan.missing || plan.overLimit} onClick={generate}>
-            Догенерировать{plan.missing ? ` · ${plan.missing}` : ""}
+          {!readOnly && <button className="builder-primary" type="button" disabled={(!plan.missing && !plan.remove.length) || plan.overLimit}
+            onClick={() => { setEditing(undefined); generate(); }}>
+            {plan.remove.length ? "Сверить с планом" : `Догенерировать${plan.missing ? ` · ${plan.missing}` : ""}`}
           </button>}
           {!readOnly && <button className="builder-secondary" type="button" onClick={openCodeSheet}>
             <ListChecks aria-hidden="true" />Список кодов</button>}
@@ -263,8 +287,8 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
           <textarea value={stage.hint} rows={3} maxLength={1200} onChange={event => update({ hint: event.target.value })} />
         </label>
         <label className="builder-field">Открыть через, сек
-          <input id={`${stage.id}-stage-hint`} type="number" min={0} max={86400} value={stage.hintDelaySeconds}
-            onChange={event => update({ hintDelaySeconds: Number(event.target.value) })} />
+          <WholeNumberField id={`${stage.id}-stage-hint`} min={0} max={86400} value={stage.hintDelaySeconds} emptyAs={0}
+            onValue={value => update({ hintDelaySeconds: value ?? 0 })} />
         </label>
         <BuilderMedia {...mediaProps} slot="hint" asset={stage.media?.hint} />
         {!readOnly && <button className="builder-text" type="button" onClick={() => update({
@@ -292,8 +316,8 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
                 onValueChange={value => patch({ phase: value === "riddle" ? "riddle" : "search" })}
                 options={[{ value: "riddle", label: "Загадки", disabled: !gated }, { value: "search", label: "Поиска кодов" }]} />
               <label className="builder-field">Задержка, сек
-                <input type="number" min={0} step={1} max={86399} value={hint.delaySeconds}
-                  onChange={event => patch({ delaySeconds: Number(event.target.value) })} />
+                <WholeNumberField min={0} max={86399} value={hint.delaySeconds} emptyAs={0}
+                  onValue={value => patch({ delaySeconds: value ?? 0 })} />
               </label>
             </div>
             <label className="builder-field">Текст подсказки
@@ -317,35 +341,47 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
 function StageCompletionFields({ stage, update }: { stage: BuilderStage; update: (patch: Partial<BuilderStage>) => void }) {
   const required = stage.codes.filter(code => !code.isBonus).length;
   const completion = stage.completion;
+  const { target, valid, maxSkips } = stageCompletionLimits(required, completion?.threshold ?? null);
+  const badSkips = Boolean(completion && (completion.skipLimit < 0 || completion.skipLimit > maxSkips));
   function change(patch: Partial<StageCompletion>) {
     update({ completion: { ...(completion ?? defaultStageCompletion), ...patch } });
   }
   return <section className="builder-fields builder-completion">
     <label className="builder-check">
-      <input id={`${stage.id}-stage-completion`} type="checkbox" checked={Boolean(completion)}
+      <input type="checkbox" checked={Boolean(completion)}
         onChange={event => update({ completion: event.target.checked ? { ...defaultStageCompletion } : undefined })} />
       Экипаж подтверждает сдачу
     </label>
     {completion ? <>
       <label className="builder-field">Порог основных кодов
-        <input type="number" min={1} max={Math.max(1, required)} step={1} inputMode="numeric"
-          placeholder={required ? String(required) : "Все основные коды"} value={completion.threshold ?? ""}
-          onChange={event => change({ threshold: event.target.value ? event.target.valueAsNumber : null })} />
+        <WholeNumberField id={`${stage.id}-stage-completion`} min={1} max={Math.max(1, required)}
+          placeholder={required ? String(required) : "Все основные коды"} value={completion.threshold}
+          aria-invalid={Boolean(required && !valid)} aria-describedby={`${stage.id}-completion-count`}
+          onValue={value => change({ threshold: value })} />
+        <small id={`${stage.id}-completion-count`}>{required
+          ? valid ? `Порог ${target} из ${required} основных кодов.` : `Укажи порог от 1 до ${required}.`
+          : "Сначала добавь основные коды."}</small>
       </label>
       <div className="builder-grid-two">
         <label className="builder-field">Доступно сливов
-          <input type="number" min={0} max={completion.threshold ?? required} step={1} inputMode="numeric" value={completion.skipLimit}
-            onChange={event => change({ skipLimit: Number(event.target.value) })} />
+          <WholeNumberField id={`${stage.id}-stage-skips`} min={0} max={maxSkips} value={completion.skipLimit} emptyAs={0}
+            aria-invalid={badSkips} aria-describedby={`${stage.id}-skip-limit`}
+            onValue={value => change({ skipLimit: value ?? 0 })} />
+          <small id={`${stage.id}-skip-limit`} className={badSkips ? "builder-code-error" : undefined}>
+            {valid ? `Максимум при этом пороге: ${maxSkips}.` : "Укажи допустимый порог, чтобы рассчитать лимит."}
+          </small>
         </label>
         <label className="builder-field">Штраф за слив, мин
-          <input type="number" min={completion.skipLimit > 0 ? 1 : 0} max={1440} step={1} inputMode="numeric"
-            disabled={!completion.skipLimit} value={completion.skipPenaltyMinutes}
-            onChange={event => change({ skipPenaltyMinutes: Number(event.target.value) })} />
+          <WholeNumberField id={`${stage.id}-stage-penalty`} min={completion.skipLimit > 0 ? 1 : 0} max={1440}
+            disabled={!completion.skipLimit} value={completion.skipPenaltyMinutes} emptyAs={0}
+            onValue={value => change({ skipPenaltyMinutes: value ?? 0 })} />
+          <small>{completion.skipLimit > 0 && !badSkips
+            ? `Штраф за все сливы: ${completion.skipLimit * completion.skipPenaltyMinutes} мин.` : "За каждый использованный слив."}</small>
         </label>
       </div>
       <label className="builder-field">Можно сдаться через, мин
-        <input type="number" min={1} max={1439} step={1} inputMode="numeric" value={completion.surrenderAfterMinutes ?? ""}
-          onChange={event => change({ surrenderAfterMinutes: event.target.value ? event.target.valueAsNumber : null })} />
+        <WholeNumberField id={`${stage.id}-stage-surrender`} min={1} max={1439} value={completion.surrenderAfterMinutes}
+          onValue={value => change({ surrenderAfterMinutes: value })} />
       </label>
       <FieldHint label="Что такое порог, слив и сдача?">Пустой порог означает все основные коды. Слив заменяет один код и добавляет штрафное время. Таймер сдачи идёт с открытия локации. Если поле таймера пустое, кнопка «Сдаться» не появится.</FieldHint>
     </> : <p className="builder-muted">Этап закрывается после последнего основного кода.</p>}

@@ -199,7 +199,7 @@ begin
         jsonb_build_object('value','BN001','difficulty','A','isBonus',true),jsonb_build_object('value','BN002','difficulty','A','isBonus',true),
         jsonb_build_object('value','BN004','difficulty','A','isBonus',true),jsonb_build_object('value','BN005','difficulty','A','isBonus',true))),
       jsonb_build_object('id',gen_random_uuid(),'title','Финиш','task','Найди последний код',
-        'pointLabel','Последняя точка','latitude',55.01,'longitude',73.39,
+        'pointLabel','Последняя точка','yandexUrl','https://yandex.ru/maps/',
         'riddle','Загадка финала','answers',jsonb_build_array('Финиш'),
         'completion',jsonb_build_object('surrenderAfterMinutes',1),
         'codes',jsonb_build_array(jsonb_build_object('value','AB126','difficulty','N'),
@@ -232,6 +232,14 @@ begin
     perform public.game_builder_check(draft,v,jsonb_set(payload,'{stages,0,completion,threshold}','4'));
     raise exception 'unreachable threshold accepted';
   exception when raise_exception then assert sqlerrm = 'builder_invalid_completion'; end;
+  begin
+    perform public.game_builder_check(draft,v,jsonb_set(payload,'{stages,0,completion,threshold}','3'));
+    raise exception 'a skip was accepted at the full threshold';
+  exception when raise_exception then assert sqlerrm = 'builder_invalid_completion'; end;
+  begin
+    perform public.game_builder_check(draft,v,jsonb_set(payload,'{stages,1,latitude}','55.01'));
+    raise exception 'a partial coordinate pair was accepted';
+  exception when raise_exception then assert sqlerrm = 'builder_invalid_point'; end;
   begin
     perform public.game_builder_check(draft,v,jsonb_set(payload,'{stages,0,hints,1,delaySeconds}','90000'));
     raise exception 'unreachable hint accepted';
@@ -433,6 +441,11 @@ begin
   assert public.submit_game_room_code(game,1,'BN002')->>'result' = 'bonus';
   assert public.submit_game_room_code(game,2,'BN002')->>'result' = 'duplicate';
   assert public.submit_game_room_riddle(game,2,'Финиш')->>'result' = 'point_opened';
+  assert public.game_room(game)->'stage'->'point'->>'label' = 'Последняя точка';
+  assert public.game_room(game)->'stage'->'point'->'lat' = 'null'::jsonb;
+  assert public.game_room_history(game)->'stages'->1->'point'->'lat' = 'null'::jsonb;
+  assert public.game_room_history(game)->'stages'->1->'point'->'lng' = 'null'::jsonb;
+  assert public.game_room_history(game)->'stages'->1->'point'->'maps'->>'yandex' = 'https://yandex.ru/maps/';
   assert public.game_stage_respond(game,2,'surrender',gen_random_uuid())->>'result' = 'timer_required';
 
   -- Move the team clock on the second stage while keeping a plausible overall race time.
