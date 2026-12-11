@@ -1,0 +1,11 @@
+.rewards { list-style: none; margin: 0; padding: 0; }
+.rewards li { display: grid; align-items: center; grid-template-columns: 35px minmax(0, 1fr) auto; gap: 10px;
+  min-height: 62px; padding-block: 8px; }
+.rewards li + li { border-top: 1px solid var(--line); }
+.rewards strong, .rewards small { display: block; overflow-wrap: anywhere; }
+.rewards small, .status { color: var(--subtle); font-size: .79rem; }
+.mark { width: 35px; height: 35px; display: grid; place-items: center; background: var(--control);
+  color: var(--subtle); border-radius: 9px; }
+.mark svg { width: 17px; height: 17px; }
+.rewards li[data-earned="true"] :is(.mark, .status) { color: var(--accent); }
+.status { font-variant-numeric: tabular-nums; white-space: nowrap; }

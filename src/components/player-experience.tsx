@@ -12,6 +12,9 @@ export function PlayerExperience({ experience }: { experience?: PlayerExperience
   </span>;
 
   if (xp === undefined) return <div className="player-experience player-experience-public">{badge}</div>;
+  if (nextLevelXp === null) return <div className="player-experience player-experience-public">
+    {badge}<span className="player-experience-count"><strong>{format.format(xp)}</strong> XP</span>
+  </div>;
 
   return <div className="player-experience">
     {badge}

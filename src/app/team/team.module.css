@@ -30,6 +30,19 @@
 .manageAction:hover { background: var(--color-surface-hover); }
 .manageAction:focus-visible { outline-offset: -2px; }
 .saved { margin-top: 12px; }
+.memberScore { display: flex; align-items: center; justify-self: end; gap: 7px; }
+.memberXp { white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }
+.memberScore .memberXp small { display: inline; }
+.memberScore svg { width: 18px; height: 18px; }
+.guestCopy { color: var(--subtle); font-size: .88rem; margin-block-end: 10px; }
+.guestGames { list-style: none; margin: 0; padding: 0; }
+.guestGames li + li { border-top: 1px solid var(--line); }
+.guestGames a { display: grid; align-items: center; grid-template-columns: 19px minmax(0, 1fr) 16px;
+  gap: 12px; min-height: 56px; padding: 8px; border-radius: var(--radius-md); }
+.guestGames a:hover { background: var(--control); }
+.guestGames svg { width: 17px; height: 17px; color: var(--subtle); }
+.guestGames strong, .guestGames small { display: block; overflow-wrap: anywhere; }
+.guestGames small { color: var(--subtle); margin-block-start: 2px; }
 .mainAction { width: min(100%, 360px); }
 .sheetBody { width: 100%; }
 .sheetBody > form { text-align: start; }

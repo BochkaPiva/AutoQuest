@@ -5,6 +5,7 @@ import { PlayerAvatar } from "@/components/player-card";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
 import { historyDate, historyOutcomes, profileBanner, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
 import { playerHandle } from "@/lib/player-identity";
+import { playerMedals, playerTitle } from "@/lib/player-rewards";
 import { CopyHandle, OpenProfileSheet } from "./profile-overlays";
 
 export function ProfileTop({ back, title, action }: { back?: string; title?: string; action?: React.ReactNode }) {
@@ -73,7 +74,10 @@ export function ProfileProgress({ experience }: { experience: PlayerCardData["ex
   const { level, xp, levelStartXp, nextLevelXp } = experience;
   return <div className="player-profile-progress">
     <span className="player-profile-level"><strong>{String(level).padStart(2, "0")}</strong><small>Уровень</small></span>
-    {xp !== undefined && <div className="player-profile-xp">
+    {xp !== undefined && nextLevelXp === null && <div className="player-profile-xp">
+      <div><span>Максимальный уровень</span><span>{xp} XP</span></div>
+    </div>}
+    {xp !== undefined && nextLevelXp !== null && <div className="player-profile-xp">
       <div><span>До уровня {level + 1}</span><span>{xp} / {nextLevelXp} XP</span></div>
       <progress value={xp - levelStartXp} max={nextLevelXp - levelStartXp} aria-label="Опыт до следующего уровня" />
     </div>}
@@ -108,8 +112,15 @@ export function ProfileCrew({ data }: { data: PlayerCardData }) {
   </PlayerSection>;
 }
 
-export function ProfileAchievements() {
+export function ProfileAchievements({ data }: { data: PlayerCardData }) {
+  const progression = data.progression;
+  const medals = progression ? playerMedals.filter(medal => progression[medal.metric] >= medal.goal).length : 0;
+  const title = data.experience && playerTitle(data.experience.level);
+  if (!data.own) return title ? <PlayerSection className="player-profile-achievements" title="Титул">
+    <PlayerRow icon={Trophy} title={title.name} detail={`Уровень ${title.level}`} />
+  </PlayerSection> : null;
   return <PlayerSection className="player-profile-achievements" title="Достижения">
-    <PlayerRow icon={Trophy} title="Начни коллекцию" detail="Награды за участие и победы" />
+    <PlayerRow href="/account/arsenal?tab=medals" icon={Trophy} title={`Медали · ${medals} из ${playerMedals.length}`}
+      detail={title ? `Титул «${title.name}»` : "За коды, загадки, финиши и победы"} />
   </PlayerSection>;
 }

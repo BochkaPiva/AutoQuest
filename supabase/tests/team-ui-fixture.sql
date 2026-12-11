@@ -36,3 +36,11 @@ values
 on conflict (user_id) do nothing;
 
 delete from madzone.team_invites where team_id = 'd1150000-0000-4000-8000-000000004100';
+
+insert into madzone.games (id, city_slug, title, starts_at, registration_closes_at, published, min_players, max_players)
+values ('d1150000-0000-4000-8000-000000004101', 'omsk', 'Гостевой маршрут', now() + interval '2 days',
+  now() + interval '1 day', true, 2, 3)
+on conflict (id) do update set starts_at = excluded.starts_at, registration_closes_at = excluded.registration_closes_at;
+
+delete from madzone.game_entries
+where game_id = 'd1150000-0000-4000-8000-000000004101' and team_id = 'd1150000-0000-4000-8000-000000004100';

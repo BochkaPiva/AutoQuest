@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { isGameId } from "@/lib/game-registration";
 import { serverSupabase } from "@/lib/supabase/server";
 import { normalizeHandle } from "@/lib/player-identity";
@@ -9,7 +9,7 @@ export type RosterFeedback = { error?: string; notice?: string };
 
 const errors: Record<string, string> = {
   registration_closed: "Приём заявок завершён.",
-  not_captain: "Состав может менять капитан экипажа.",
+  not_captain: "Состав могут менять капитан и заместитель.",
   roster_locked: "Состав уже утверждён.",
   roster_missing: "Сначала выберите участников.",
   invalid_roster_size: "Проверьте размер состава по условиям игры.",
@@ -46,6 +46,7 @@ export async function saveRoster(game: string, _state: RosterFeedback, form: For
     ? await supabase.rpc("submit_game_roster_with_lead", { game, members, guests, lead: stageLead })
     : await supabase.rpc(intent === "lock" ? "submit_game_roster" : "edit_game_roster", { game, members, guests });
   if (error) return { error: message(error) };
+  revalidatePath("/team");
   refresh();
 
   return { notice: intent === "lock" ? "Состав утверждён." : "Черновик сохранён." };
@@ -63,6 +64,20 @@ export async function answerGuest(
   if (!supabase || !session?.data?.claims.sub) return { error: "Войдите снова, чтобы продолжить." };
   const { error } = await supabase.rpc("answer_game_guest", { game, team, accept: intent === "accept" });
   if (error) return { error: message(error) };
+  revalidatePath("/team");
   refresh();
   return { notice: intent === "accept" ? "Участие подтверждено." : "Приглашение отклонено." };
+}
+
+export async function inviteGuestToGame(game: string, value: string): Promise<RosterFeedback> {
+  const nickname = normalizeHandle(value);
+  if (!isGameId(game) || !nickname) return { error: errors.invalid_guests };
+  const supabase = await serverSupabase();
+  const session = await supabase?.auth.getClaims();
+  if (!supabase || !session?.data?.claims.sub) return { error: "Войдите снова, чтобы продолжить." };
+  const { error } = await supabase.rpc("invite_game_guest", { game, nickname });
+  if (error) return { error: message(error) };
+  revalidatePath("/team");
+  refresh();
+  return { notice: "Приглашение отправлено." };
 }

@@ -19,18 +19,30 @@ export type GameResults = {
   disqualified?: { name: string; reason: string | null }[];
 };
 
-export type SeasonRanking = {
+type SeasonScope = {
   startsOn: string;
   endsOn: string;
-  seasonLabel: string;
   seasons?: string[];
   cities: { slug: string; name: string }[];
   total?: number;
+};
+
+export type SeasonRanking = SeasonScope & {
+  seasonLabel: string;
   own?: { teamId: string; team: string; place: number; points: number } | null;
   standings: {
     place: number; team: string; points: number; games: number; wins: number;
     teamId?: string; hasPicture?: boolean; motto?: string | null;
   }[];
+};
+
+export type PlayerStanding = {
+  nickname: string; avatarVersion: string | null; place: number; points: number; codes: number; riddles: number;
+};
+
+export type PlayerSeasonRanking = SeasonScope & {
+  own: PlayerStanding | null;
+  standings: PlayerStanding[];
 };
 
 export function timeOnRoute(seconds: number) {

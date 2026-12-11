@@ -52,7 +52,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         <ProfileStats data={data} />
       </div>
       <ProfileCrew data={data} />
-      <ProfileAchievements />
+      <ProfileAchievements data={data} />
       <ProfileHistory data={data} />
     </div> : <div className="player-panel"><h1>Профиль</h1>
       <p className="empty-state" role="alert">Не удалось загрузить профиль. Попробуй обновить страницу.</p>

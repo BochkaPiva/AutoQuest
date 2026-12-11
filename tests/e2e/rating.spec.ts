@@ -60,6 +60,30 @@ test("рейтинг сохраняет сезон и город, выделяе
   await expect(page).toHaveURL(/\/rating\?season=2025-12-01$/);
   await expect(own).toBeVisible();
 
+  await page.getByRole("link", { name: "Игроки", exact: true }).click();
+  await expect(page).toHaveURL(/season=2025-12-01&tab=players$/);
+  const personal = page.getByRole("table", { name: "Личный зачёт" });
+  const ownPlayer = personal.getByRole("row", { name: /rating_player_qa/ });
+  await expect(ownPlayer.getByRole("cell").first()).toHaveText("1");
+  await expect(personal.getByRole("row").last().getByRole("cell").first()).toHaveText("1");
+  await expect(ownPlayer.getByRole("cell").last()).toHaveText("3");
+  await expect(ownPlayer).toContainText("Коды 3");
+  await expect(page.getByRole("region", { name: "Твоя позиция" })).toContainText("1 из 2");
+  await city.click();
+  await cities.getByRole("link", { name: "Новосибирск" }).click();
+  await expect(page).toHaveURL(/city=novosibirsk&season=2025-12-01&tab=players$/);
+  await expect(page.getByRole("heading", { name: "Пока нет результатов" })).toBeVisible();
+  await page.goBack();
+  await ownPlayer.getByRole("link", { name: /rating_player_qa/ }).click();
+  await expect(page.getByText("80 / 150 XP")).toBeVisible();
+  await page.getByRole("link", { name: /Медали/ }).click();
+  await expect(page.getByText("Первый след", { exact: true })).toBeVisible();
+  await expect(page.getByText("Получена", { exact: true })).toHaveCount(4);
+  await page.getByRole("link", { name: "Титулы", exact: true }).click();
+  await expect(page.getByText("Новичок", { exact: true })).toBeVisible();
+  await expect(page.getByText("Текущий", { exact: true })).toBeVisible();
+  await page.goto("/rating?season=2025-12-01");
+
   const rules = page.getByRole("button", { name: "Правила зачёта" });
   const rulesDialog = page.getByRole("dialog", { name: "Правила зачёта" });
   for (const [width, theme] of [[320, "dark"], [390, "light"], [1440, "dark"]] as const) {
