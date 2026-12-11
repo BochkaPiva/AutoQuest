@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import styles from "./rating.module.css";
+
+const subscribe = () => () => {};
 
 export function SeasonPicker({ picked, label, seasons }: {
   picked: string; label: string; seasons: { date: string; label: string; href: string }[];
@@ -11,6 +13,7 @@ export function SeasonPicker({ picked, label, seasons }: {
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const optionsId = useId();
 
   useEffect(() => {
@@ -32,7 +35,7 @@ export function SeasonPicker({ picked, label, seasons }: {
     }
   }}>
     <button ref={trigger} type="button" className={styles.seasonTrigger} aria-label={`Выбрать сезон. Сейчас ${label}`}
-      aria-controls={optionsId} aria-expanded={open} onClick={() => setOpen(current => !current)}>
+      aria-controls={optionsId} aria-expanded={open} disabled={!ready} onClick={() => setOpen(current => !current)}>
       {label}<ChevronDown aria-hidden="true" />
     </button>
     <ul className={styles.seasonOptions} id={optionsId} role="list" aria-label="Сезоны" hidden={!open}>

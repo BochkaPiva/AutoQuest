@@ -11,8 +11,9 @@ test("рейтинг сохраняет сезон и город, выделяе
   await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto("/rating");
-  const season = page.getByLabel(/^Выбрать сезон/);
+  const season = page.getByRole("button", { name: /^Выбрать сезон/ });
   const seasonOptions = page.getByRole("list", { name: "Сезоны" });
+  await expect(season).toBeEnabled();
   await season.press("Enter");
   await expect(seasonOptions).toBeVisible();
   await season.press("Escape");

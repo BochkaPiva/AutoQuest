@@ -40,6 +40,9 @@ test("шестерёнка открывает настройки через Z-Sw
   await page.goto("/account");
   const gear = page.getByRole("link", { name: "Настройки", exact: true });
   const shift = page.locator(".workspace-shift");
+  const profileHeading = page.getByRole("heading", { name: "@notices_player", exact: true });
+  const settingsHeading = page.getByRole("heading", { name: "Настройки", exact: true });
+  await expect(profileHeading).toBeVisible();
   await context.setOffline(true);
   await gear.click();
   await expect(page.getByText("Нет связи. Повтори переход после подключения.")).toBeVisible();
@@ -55,12 +58,11 @@ test("шестерёнка открывает настройки через Z-Sw
     await gear.click();
     await expect(shift).toBeVisible();
     await expect(shift).toBeHidden();
-    await expect(page.locator(".app-content")).toHaveCSS("visibility", "hidden");
-    await expect(page.getByText("Пространство ещё загружается…")).toBeVisible();
+    await expect(profileHeading).toBeHidden();
+    await expect(settingsHeading).toBeHidden();
   } finally { release(); }
-  const heading = page.getByRole("heading", { name: "Настройки", exact: true });
   await expect(page).toHaveURL(/\/account\/settings$/);
-  await expect(heading).toBeFocused();
+  await expect(settingsHeading).toBeFocused();
   await page.unroute(settingsPage);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("navigation", { name: "Навигация" }).getByRole("link", { name: "Профиль" }).click();
@@ -69,7 +71,7 @@ test("шестерёнка открывает настройки через Z-Sw
   await expect(shift).toBeHidden();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await gear.click();
-  await expect(heading).toBeVisible();
+  await expect(settingsHeading).toBeVisible();
   await expect(shift).toBeHidden();
 });
 
