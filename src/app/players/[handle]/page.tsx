@@ -36,7 +36,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ handle:
         <ProfileStats data={player} />
       </div>
       <ProfileCrew data={player} />
-      <ProfileAchievements />
+      <ProfileAchievements data={player} />
       <ProfileHistory data={player} />
     </div>
   </main>;

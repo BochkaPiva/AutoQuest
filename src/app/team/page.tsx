@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Pencil, ShieldCheck, UserRoundPlus } from "lucide-react";
+import { CalendarDays, ChevronRight, Pencil, ShieldCheck, TicketPlus, UserRoundPlus } from "lucide-react";
 import { DemoRunSummary } from "@/components/demo-run-summary";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
@@ -39,6 +39,12 @@ type CrewDetails = {
   upcoming: { id: string; title: string; startsAt: string; timeZone: string } | null;
   outgoing: { id: string; nickname: string | null }[];
 };
+type TeamPlayerWorkspace = {
+  members: Record<string, number>;
+  games: { id: string; title: string; startsAt: string; city: string; timeZone: string }[];
+  invites: { gameId: string; title: string; teamId: string; teamName: string; status: "pending" | "accepted" }[];
+};
+const xpFormat = new Intl.NumberFormat("ru");
 
 function CrewMobileTools({ cover }: { cover?: boolean }) {
   return <div className={cover ? "crew-cover-theme mobile-theme" : "mobile-theme"}>
@@ -50,7 +56,9 @@ function CrewHeader() {
   return <header className="crew-heading"><h1>Команда</h1><CrewMobileTools /></header>;
 }
 
-function CrewSheet({ team, details, profile, saved }: { team: Crew; details: CrewDetails | null; profile: TeamProfile | null; saved: boolean }) {
+function CrewSheet({ team, details, profile, saved, players }: {
+  team: Crew; details: CrewDetails | null; profile: TeamProfile | null; saved: boolean; players: TeamPlayerWorkspace | null;
+}) {
   const upcoming = details?.upcoming;
   const deputies = new Set(profile?.deputies);
   const canManage = team.isCaptain || profile?.canManage;
@@ -87,13 +95,28 @@ function CrewSheet({ team, details, profile, saved }: { team: Crew; details: Cre
                 {nickname ? <PlayerCard player={{ nickname, avatarVersion: avatarVersion ?? null }}
                   role={[displayName, isCaptain ? "Капитан" : deputies.has(id) ? "Заместитель" : null].filter(Boolean).join(" · ")} />
                   : <><PlayerMark nickname={nickname} /><span><strong>{playerHandle(nickname)}</strong>{isCaptain && <small>Капитан</small>}</span></>}
-                {isCaptain && <Icon name="crown" className="captain-mark" />}
+                <span className={styles.memberScore}>
+                  {players?.members[id] !== undefined && <span className={styles.memberXp}>{xpFormat.format(players.members[id])} <small>XP</small></span>}
+                  {isCaptain && <Icon name="crown" className="captain-mark" />}
+                </span>
               </li>
             ))}
           </ul>
         </div>
         {canManage && <div className={styles.manageActions}>
           <TeamDialog title="Пригласить игрока" icon={<UserRoundPlus aria-hidden="true" />}><TeamInviteSearch /></TeamDialog>
+          <TeamDialog title="Пригласить гостя" icon={<TicketPlus aria-hidden="true" />}>
+            {players ? <>
+              <p className={styles.guestCopy}>Выбери игру. После ответа гостя ты сможешь включить его в стартовый состав.</p>
+              {players.games.length ? <ul className={styles.guestGames} aria-label="Игры с открытой заявкой">
+                {players.games.map(game => <li key={game.id}><Link href={`/games/${game.id}/roster?tab=guests`}>
+                  <CalendarDays aria-hidden="true" /><span><strong>{game.title}</strong><small>{game.city} · {new Intl.DateTimeFormat("ru", {
+                    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: game.timeZone,
+                  }).format(new Date(game.startsAt))}</small></span><ChevronRight aria-hidden="true" />
+                </Link></li>)}
+              </ul> : <p className="form-note">Сейчас нет игр, для которых можно редактировать состав.</p>}
+            </> : <p className="form-note" role="alert">Не удалось загрузить список игр. Обнови страницу.</p>}
+          </TeamDialog>
           {profile && <Link href="/team/edit" className={styles.manageAction}>
             <Pencil aria-hidden="true" /><span>Редактировать карточку</span><ChevronRight className={styles.forward} aria-hidden="true" />
           </Link>}
@@ -154,14 +177,16 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const { supabase } = await requirePlayer("/team");
   const query = await searchParams;
   const search = typeof query.crew === "string" ? query.crew.trim().slice(0, 40) : "";
-  const [reply, eligibility, details, creation, profile, join] = await Promise.all([
+  const [reply, eligibility, details, creation, profile, join, playerWorkspace] = await Promise.all([
     supabase.rpc("team_workspace"), supabase.rpc("telegram_team_allowed"), supabase.rpc("team_screen_details"),
     supabase.rpc("my_team_creation"), supabase.rpc("team_profile"),
     supabase.rpc("team_join_workspace", search ? { search } : {}),
+    supabase.rpc("team_player_workspace"),
   ]);
   const workspace = reply.data as Workspace | null;
   const canJoin = eligibility.data === true;
   const applications = join.data as TeamApplications | null;
+  const players = playerWorkspace.data as TeamPlayerWorkspace | null;
   return (
     <main className={`crew-frame ${styles.workspace}`} id="main">
       {reply.error || !workspace ? (
@@ -171,8 +196,18 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         </form></>
       ) : workspace.team ? (
         <CrewSheet team={workspace.team} details={details.data as CrewDetails | null} profile={profile.data as TeamProfile | null}
-          saved={query.card === "saved"} />
+          saved={query.card === "saved"} players={players} />
       ) : <CrewEmpty workspace={workspace} canJoin={eligibility.error ? null : canJoin} creation={creation.data as TeamCreation | null} />}
+      {!!players?.invites.length && <section className="crew-section" aria-labelledby="team-guests">
+        <h2 id="team-guests">Гостевые приглашения</h2>
+        <ul className={styles.guestGames}>{players.invites.map(invite => <li key={`${invite.gameId}/${invite.teamId}`}>
+          <Link href={`/games/${invite.gameId}/roster`}>
+            <TicketPlus aria-hidden="true" /><span><strong>{invite.title}</strong>
+              <small>{invite.teamName} · {invite.status === "accepted" ? "Участие подтверждено" : "Ждёт ответа"}</small></span>
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        </li>)}</ul>
+      </section>}
       {!reply.error && workspace && workspace.invites.length > 0 && (
         <section className="crew-invites" id="crew-invites" aria-label="Приглашения">
           <h2>Входящие приглашения</h2>

@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import sharp from "sharp";
 
-async function signIn(context: BrowserContext, baseURL: string, role: "captain" | "deputy" | "member") {
+async function signIn(context: BrowserContext, baseURL: string, role: "captain" | "deputy" | "member" | "signal2") {
   const cookies: { name: string; value: string }[] = [];
   const auth = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: { getAll: () => cookies, setAll: (next) => { cookies.splice(0, cookies.length, ...next); } },
@@ -12,6 +12,37 @@ async function signIn(context: BrowserContext, baseURL: string, role: "captain" 
   await context.clearCookies();
   await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL, httpOnly: true })));
 }
+
+test("капитан приглашает гостя из команды, гость видит приглашение и принимает его", async ({ page, context, browser, baseURL }) => {
+  await signIn(context, baseURL!, "captain");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/team");
+  await expect(page.getByRole("list", { name: "Участники" })).toContainText("0 XP");
+  await page.getByRole("button", { name: "Пригласить гостя", exact: true }).click();
+  const games = page.getByRole("dialog", { name: "Пригласить гостя" });
+  await games.getByRole("link", { name: /Гостевой маршрут/ }).click();
+  await expect(page).toHaveURL(/\/roster\?tab=guests$/);
+  await expect(page.getByRole("button", { name: /^Гости/ }).first()).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Пригласить гостя", exact: true }).click();
+  const guestPicker = page.getByRole("dialog", { name: "Пригласить гостя" });
+  await guestPicker.getByLabel("@ник гостя").fill("crew_ui_signal2");
+  await guestPicker.getByRole("button", { name: "Найти игрока" }).click();
+  await guestPicker.getByRole("button", { name: "Отправить приглашение" }).click();
+  await expect(guestPicker).toBeHidden();
+  await expect(page.getByText("Ждём ответа", { exact: true })).toBeVisible();
+
+  const guest = await browser.newContext({ baseURL });
+  try {
+    await signIn(guest, baseURL!, "signal2");
+    const inbox = await guest.newPage();
+    await inbox.goto("/team");
+    await inbox.getByRole("region", { name: "Гостевые приглашения" }).getByRole("link", { name: /Гостевой маршрут/ }).click();
+    await inbox.getByRole("button", { name: "Принять", exact: true }).click();
+    await expect(inbox.getByText("Вы подтвердили участие")).toBeVisible();
+  } finally { await guest.close(); }
+  await page.reload();
+  await expect(page.getByText("Гость подтвердил участие", { exact: true })).toBeVisible();
+});
 
 test("капитан ищет игрока в шторке и повторяет запрос после сбоя", async ({ page, context, baseURL }) => {
   await signIn(context, baseURL!, "captain");
@@ -71,6 +102,7 @@ test("заместитель редактирует карточку на отд
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/team");
   await expect(page.getByRole("button", { name: "Управление ролями" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Пригласить гостя" })).toBeVisible();
   await page.getByRole("link", { name: "Редактировать карточку" }).click();
   await expect(page).toHaveURL(/\/team\/edit$/);
   await expect(page.getByRole("heading", { name: "Карточка экипажа" })).toBeVisible();
@@ -100,6 +132,7 @@ test("заместитель редактирует карточку на отд
   await expect(page).toHaveURL(/\/team$/);
   await expect(page.getByRole("link", { name: "Редактировать карточку" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Пригласить игрока" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Пригласить гостя" })).toHaveCount(0);
   const search = await page.request.get("/api/team/invite-search?q=crew_ui_signal");
   expect(search.status()).toBe(403);
 });

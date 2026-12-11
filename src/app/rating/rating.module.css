@@ -1,5 +1,10 @@
 .rating { width: min(940px, calc(100% - 32px)); }
 .title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tabs { display: flex; align-items: center; gap: 6px; margin-block: 10px 4px; }
+.tabs a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 16px; border-radius: 999px;
+  color: var(--subtle); font-weight: 630; }
+.tabs a:hover { background: var(--control); color: var(--ink); }
+.tabs a[aria-current] { background: var(--action); color: var(--action-text); }
 .title h1 { font: 680 clamp(1.9rem, 8.5vw, 2.85rem)/1.12 var(--font-section); letter-spacing: -.05em; }
 .seasonPicker { position: relative; z-index: 4; flex: none; }
 .seasonTrigger, .iconButton {

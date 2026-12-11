@@ -9,7 +9,7 @@ import { SelectField } from "@/components/select-field";
 import { guestLabels, type RosterWorkspace } from "@/lib/game-registration";
 import { normalizeHandle, playerHandle } from "@/lib/player-identity";
 import { findPlayerByHandle } from "@/app/player-lookup";
-import { answerGuest, saveRoster, type RosterFeedback } from "./actions";
+import { answerGuest, inviteGuestToGame, saveRoster, type RosterFeedback } from "./actions";
 
 function Feedback({ state }: { state: RosterFeedback }) {
   if (state.error) return <p className="form-note error" role="alert">{state.error}</p>;
@@ -32,12 +32,13 @@ async function submitRosterAction(
   }
 }
 
-export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, hasStageCompletion }: {
+export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, hasStageCompletion, initialView }: {
   game: string; roster: NonNullable<RosterWorkspace["captainRoster"]>; min: number; max: number;
   deadline: string; deadlineLabel: string;
   hasStageCompletion?: boolean;
+  initialView: "members" | "guests";
 }) {
-  const [view, setView] = useState<"members" | "guests">("members");
+  const [view, setView] = useState(initialView);
   const [pickedLead, setPickedLead] = useState("");
   const [selected, setSelected] = useState(() => roster.members.filter((member) => member.selected).map((member) => member.id));
   const [guests, setGuests] = useState(() => roster.guests.map(({ id }) => id));
@@ -50,17 +51,13 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
   const guestField = useRef<HTMLInputElement>(null);
   const guestTab = useRef<HTMLButtonElement>(null);
   useDialogMotion(guestDialog, "(max-width: 850px)");
-  const accepted = roster.guests.filter(guest => guest.status === "accepted" && guests.includes(guest.id));
+  const accepted = roster.guests.filter(guest => guest.status === "accepted" &&
+    (guests.includes(guest.id) || guest.nickname !== null && guests.includes(guest.nickname)));
   const confirmedCount = selected.length + accepted.length;
+  const unresolvedGuests = guests.length - accepted.length;
   const count = selected.length + guests.length;
   const [state, action, pending] = useActionState(
-    (previous: RosterFeedback, form: FormData) => {
-      if (form.get("intent") === "lock") {
-        form.delete("guests");
-        accepted.forEach(guest => form.append("guests", guest.id));
-      }
-      return submitRosterAction(saveRoster.bind(null, game), previous, form);
-    }, {},
+    (previous: RosterFeedback, form: FormData) => submitRosterAction(saveRoster.bind(null, game), previous, form), {},
   );
 
   useEffect(() => {
@@ -102,12 +99,8 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
     if (!foundGuest || finding || pending) return;
     setFinding(true);
     setGuestError("");
-    const form = new FormData();
-    form.set("intent", "save");
-    selected.forEach(id => form.append("members", id));
-    [...guests, foundGuest].forEach(guest => form.append("guests", guest));
     try {
-      const outcome = await submitRosterAction(saveRoster.bind(null, game), {}, form);
+      const outcome = await inviteGuestToGame(game, foundGuest);
       if (outcome.error) { setGuestError(outcome.error); return; }
       setGuests(current => [...current, foundGuest]);
       setGuestInput("");
@@ -172,7 +165,7 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
               onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchGuest(); } }} />
             {guestError && <p id="guest-nickname-error" className="form-note error" role="alert">{guestError}</p>}
             {foundGuest ? <div className="roster-guest-match"><PlayerMark nickname={foundGuest} /><strong>{playerHandle(foundGuest)}</strong>
-              <button type="button" className="button primary" onClick={() => void inviteGuest()} disabled={finding}>Пригласить</button></div>
+              <button type="button" className="button primary" onClick={() => void inviteGuest()} disabled={finding}>Отправить приглашение</button></div>
               : <button type="button" className="button primary" onClick={() => void searchGuest()} disabled={finding || !guestInput.trim()}>
                 {finding ? "Ищем…" : "Найти игрока"}</button>}
             <button type="button" className="button secondary" disabled={finding} onClick={() => guestDialog.current?.close()}>Закрыть</button>
@@ -194,8 +187,10 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
         {hasStageCompletion && <StageLeadPicker members={[...roster.members.filter(member => selected.includes(member.id)), ...accepted]}
           picked={pickedLead} onPick={setPickedLead} disabled={pending} />}
         <Feedback state={state} />
+        {unresolvedGuests > 0 && <p className="form-note">Перед подтверждением дождитесь ответов гостей или уберите их из состава.</p>}
         <button className="button secondary" type="submit" name="intent" value="save" disabled={pending}>Сохранить черновик</button>
-        <button className="button primary" type="submit" name="intent" value="lock" disabled={pending || confirmedCount < min}>Подтвердить состав</button>
+        <button className="button primary" type="submit" name="intent" value="lock"
+          disabled={pending || confirmedCount < min || unresolvedGuests > 0}>Подтвердить состав</button>
         {pending && <p className="form-note" role="status">Сохраняем состав…</p>}
       </div>
     </form>

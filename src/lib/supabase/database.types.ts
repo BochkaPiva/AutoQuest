@@ -218,6 +218,9 @@ export type Database = {
 "game_telegram_delivery":
 { Args: { "game": string }; Returns: Json
                            },
+"invite_game_guest":
+{ Args: { "game": string,"nickname": string }; Returns: undefined
+                           },
 "invite_to_team":
 { Args: { "player_nickname": string }; Returns: undefined
                            },
@@ -314,6 +317,9 @@ export type Database = {
 "save_player_profile":
 { Args: { "p_city": string,"p_edit_name"?: boolean,"p_name"?: string,"p_nickname": string }; Returns: undefined
                            },
+"season_player_ranking":
+{ Args: { "city"?: string,"season_start"?: string }; Returns: Json
+                           },
 "season_team_ranking":
 { Args: { "city"?: string,"season_start"?: string }; Returns: Json
                            },
@@ -357,6 +363,9 @@ export type Database = {
                            },
 "team_picture":
 { Args: { "application": boolean,"id": string }; Returns: string
+                           },
+"team_player_workspace":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "team_profile":
 { Args: Record<PropertyKey, never>; Returns: Json

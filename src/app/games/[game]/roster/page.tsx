@@ -18,8 +18,10 @@ function RosterError({ game, message }: { game: string; message: string }) {
   </form>;
 }
 
-export default async function RosterPage({ params }: { params: Promise<{ game: string }> }) {
-  const { game: gameId } = await params;
+export default async function RosterPage({ params, searchParams }: {
+  params: Promise<{ game: string }>; searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ game: gameId }, query] = await Promise.all([params, searchParams]);
   if (!isGameId(gameId)) notFound();
   const { supabase } = await requirePlayer(`/games/${gameId}/roster`);
   const [announcement, result] = await Promise.all([
@@ -55,6 +57,7 @@ export default async function RosterPage({ params }: { params: Promise<{ game: s
             ))}</ul>
           </section> : roster && workspace.registrationOpen ?
             <RosterForm game={gameId} roster={roster} min={game.minPlayers} max={game.maxPlayers}
+              initialView={query.tab === "guests" ? "guests" : "members"}
               hasStageCompletion={workspace.hasStageCompletion}
               deadline={game.registrationClosesAt}
               deadlineLabel={`${gameDate(game, game.registrationClosesAt)}, ${gameTime(game, game.registrationClosesAt)}`} />
