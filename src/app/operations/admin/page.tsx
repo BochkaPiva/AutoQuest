@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
-import { secondFactorUrl } from "@/lib/auth-destination";
 import type { CityAdministration } from "@/lib/city-administration";
 import { OperationsNavigation } from "@/components/operations-navigation";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { AddCity, CityAccess, CityInvites, CityList, type CityEvent } from "./city-access";
+import { AdminFactor } from "./admin-factor";
 import { CityGameReview } from "./city-game-review";
 import { controlUrl } from "./control-shell";
 import { PlatformControl, type AdminQuery } from "./platform-control";
@@ -29,7 +28,6 @@ export default async function AdministrationPage({ searchParams }: { searchParam
   const detail = Boolean(city && selected?.slug === city) || workspace?.cities.length === 1 && !workspace.owner;
   const inviting = Boolean(workspace?.invites.length) && !selected;
   const history = view === "history" && selected ? await supabase.rpc("city_role_history", { city: selected.slug }) : null;
-  const securityUrl = secondFactorUrl(selected && detail ? `${destination}?city=${selected.slug}` : destination);
   return <main className="city-admin work-shell" id="main" data-detail={detail} data-view={view ?? "city"} data-invitation={inviting}>
     <OperationsNavigation active="cities" title={inviting ? "Назначение" : detail ? "Города" : "Командование"}
       back={detail ? destination : "/account/settings"} subtitle={inviting ? "Командование" : detail ? "Командование" : "Профиль"} />
@@ -41,7 +39,7 @@ export default async function AdministrationPage({ searchParams }: { searchParam
       <>
         {Boolean(workspace.invites.length) && <CityInvites invites={workspace.invites} fresh={workspace.fresh} />}
         {workspace.hasAdminRole && !workspace.fresh &&
-          <Link className="button secondary city-mfa" href={securityUrl}>Подтвердить второй фактор</Link>}
+          <AdminFactor className="button secondary city-mfa" destination={selected && detail ? `${destination}?city=${selected.slug}` : destination} />}
         {selected ? <div className="city-admin-layout">
           <CityList cities={workspace.cities} selected={selected.slug} />
           <CityAccess key={selected.slug} city={selected} owner={workspace.owner} view={view} request={randomUUID()}

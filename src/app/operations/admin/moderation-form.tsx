@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useRef, useState, type ReactNode } from "react";
-import { secondFactorUrl } from "@/lib/auth-destination";
+import { AdminFactor } from "./admin-factor";
 import { ControlDialog } from "./control-interactions";
 import { moderate } from "./moderation-actions";
 
@@ -33,7 +32,8 @@ export function ModerationForm({ request, target, action, label, title = label, 
         {children}
         {reason && <label>{action === "revise_game" ? "Замечание" : "Причина решения"}<textarea rows={3} name="reason"
           value={text} onChange={event => setText(event.target.value)} minLength={3} maxLength={300} required /></label>}
-        {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
+        {state.mfa ? <AdminFactor destination={destination} automatic onVerified={() => form.current?.requestSubmit()} />
+          : state.error && <p className="form-note error" role="alert">{state.error}</p>}
         <div className="control-dialog-actions"><button type="button" className="control-button" onClick={() => form.current?.closest("dialog")?.close()} disabled={pending}>Отмена</button>
           <button type="submit" className={`control-button ${danger ? "is-danger" : "is-primary"}`}
             disabled={pending || reason && text.trim().length < 3}>{pending ? "Сохраняем…" : confirm}</button></div>

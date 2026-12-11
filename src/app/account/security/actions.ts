@@ -31,17 +31,30 @@ export async function setupTotp(): Promise<SecurityState> {
   return { enrollment: { id: data.id, qr: src, secret: data.totp.secret } };
 }
 
-export async function verifyTotp(next: string, form: FormData, arrival: boolean): Promise<{ error: string }> {
-  const id = form.get("factor");
-  const code = form.get("code");
+export async function listVerifiedTotp() {
   const session = await playerSession();
-  if (!session || !isGameId(id) || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) {
+  if (!session || !playerIsReady(session.profile)) return { error: "Войди снова." };
+  const { data, error } = await session.supabase.auth.mfa.listFactors();
+  if (error) return { error: "Не удалось загрузить аутентификаторы." };
+  return { factors: data.totp.map((factor, index) => ({ id: factor.id, label: factor.friendly_name ?? `Аутентификатор ${index + 1}` })) };
+}
+
+export async function confirmTotp(id: unknown, code: unknown): Promise<{ error?: string }> {
+  const session = await playerSession();
+  if (!session || !playerIsReady(session.profile)) return { error: "Войди снова." };
+  if (!isGameId(id) || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) {
     return { error: "Введите шесть цифр из приложения." };
   }
   const { error } = await session.supabase.auth.mfa.challengeAndVerify({ factorId: id, code: code.trim() });
   if (error) return { error: error.status === 429 ? "Слишком много попыток. Попробуйте чуть позже."
     : !error.status || error.status >= 500 ? "Не удалось проверить код. Попробуйте ещё раз."
     : "Код не подошёл. Проверьте аутентификатор и попробуйте следующий код." };
+  return {};
+}
+
+export async function verifyTotp(next: string, form: FormData, arrival: boolean): Promise<{ error: string }> {
+  const { error } = await confirmTotp(form.get("factor"), form.get("code"));
+  if (error) return { error };
   const destination = authDestination(next);
   redirect(arrival ? authArrivalUrl(destination) : destination);
 }

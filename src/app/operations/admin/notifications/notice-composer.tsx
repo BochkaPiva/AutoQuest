@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { ArrowDown, Bell, Check, CircleHelp, RadioTower, Send } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { SelectField } from "@/components/select-field";
-import { secondFactorUrl } from "@/lib/auth-destination";
 import { commandNotificationsPath, noticeAudiences, type CommandNoticeWorkspace, type NoticeCounts, type NoticeScope } from "@/lib/command-notifications";
+import { AdminFactor } from "../admin-factor";
 import { previewNotice, sendNotice, type ComposerValues } from "./actions";
 
 const feedback: Record<string, string> = {
@@ -13,7 +12,6 @@ const feedback: Record<string, string> = {
   changed: "Аудитория или доступность каналов изменились. Проверь получателей ещё раз.",
   expired: "Предпросмотр устарел. Проверь получателей ещё раз.",
   forbidden: "Текущая роль не позволяет отправить сообщение этой аудитории.",
-  mfa: "Для отправки подтверди второй фактор и вернись к сообщению.",
   format: "Проверь аудиторию, заголовок и текст.",
   empty: "Для выбранной аудитории сейчас нет получателей.",
 };
@@ -24,6 +22,13 @@ function countsView(counts: NoticeCounts) {
     <div><dt>Push-устройств</dt><dd>{counts.push}</dd></div>
     <div><dt>В Telegram</dt><dd>{counts.telegram}</dd></div>
   </dl>;
+}
+
+function MissingSubscriptions({ counts, push, telegram }: { counts: NoticeCounts; push: boolean; telegram: boolean }) {
+  return <>
+    {push && !counts.push && <p className="control-muted">В этой аудитории нет устройств с подпиской на Push для выбранного типа сообщений.</p>}
+    {telegram && !counts.telegram && <p className="control-muted">В этой аудитории никто не включил Telegram для выбранного типа сообщений с доступным чатом ШУМа.</p>}
+  </>;
 }
 
 export function NoticeComposer({ workspace, channels }: {
@@ -132,23 +137,23 @@ export function NoticeComposer({ workspace, channels }: {
             <p>{values.body.trim() || "Здесь появится текст сообщения."}</p>
           </div>
         </article>
-        {result && <div role="alert" className="notice-feedback">
+        {result === "mfa" ? <AdminFactor destination={commandNotificationsPath} automatic onVerified={confirm} />
+          : result && <div role="alert" className="notice-feedback">
           <p>{feedback[result] ?? feedback.unavailable}</p>
-          {result === "mfa" && <Link href={secondFactorUrl(commandNotificationsPath)} target="_blank" rel="noopener noreferrer">
-            Подтвердить в новой вкладке
-          </Link>}
         </div>}
         {review ? <>
           {countsView(review.counts)}
+          <MissingSubscriptions counts={review.counts} push={values.push} telegram={values.telegram} />
           {review.counts.deferred > 0 && <p className="control-muted">Уведомлений после тихих часов: {review.counts.deferred}.</p>}
-          {!workspace.fresh && <p className="control-muted">Для отправки нужен второй фактор, подтверждённый за последние пять минут.</p>}
           <button type="button" className="control-button is-primary" disabled={pending} onClick={confirm}>
             <Send aria-hidden="true" />{pending ? "Отправляем…" : "Отправить сообщение"}
           </button>
         </> : sent ? <div className="notice-sent" role="status">
           <h3><Check aria-hidden="true" />Сообщение опубликовано</h3>
           {countsView(sent)}
-          <p>Внешние уведомления поставлены в очередь.</p>
+          {sent.push + sent.telegram > 0 ? <p>Внешние уведомления поставлены в очередь.</p>
+            : <p>Сообщение опубликовано только в приложении.</p>}
+          <MissingSubscriptions counts={sent} push={values.push} telegram={values.telegram} />
           <button type="button" className="control-button" onClick={() => { update(defaults); formHeading.current?.focus(); }}>Новое сообщение</button>
         </div> : <p className="control-muted notice-awaiting"><RadioTower aria-hidden="true" />
           После проверки здесь появится число получателей по каналам.</p>}

@@ -5,7 +5,6 @@ import { SelectField } from "@/components/select-field";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Bell, ChevronRight, ClipboardCheck, LayoutGrid, MapPin, Plus, Route, ShieldCheck } from "lucide-react";
-import { secondFactorUrl } from "@/lib/auth-destination";
 import { cityActions, type CityAction, type CityAdministration } from "@/lib/city-administration";
 import { commandNotificationsPath } from "@/lib/command-notifications";
 import { normalizeHandle, playerHandle } from "@/lib/player-identity";
@@ -15,14 +14,16 @@ import { addManagedCity, changeCityAccess } from "./actions";
 import { auditLabel } from "./control-data";
 import { RoleFields, roleTerm } from "./role-fields";
 import { ControlDialog } from "./control-interactions";
+import { AdminFactor } from "./admin-factor";
 
-const securityUrl = secondFactorUrl("/operations/admin");
+const destination = "/operations/admin";
 type City = CityAdministration["cities"][number];
 export type CityEvent = { id: string; at: string; action: CityAction | "create_city"; actor: string | null; player: string | null };
 const teamActions: CityAction[] = ["grant_author", "revoke_author", "grant_operator", "revoke_operator"];
 
-function Feedback({ state }: { state: Awaited<ReturnType<typeof changeCityAccess>> }) {
-  return state.error ? <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={securityUrl}>Подтвердить</Link>}</p>
+function Feedback({ state, onVerified }: { state: Awaited<ReturnType<typeof changeCityAccess>>; onVerified?: () => void }) {
+  return state.mfa ? <AdminFactor destination={destination} automatic onVerified={onVerified} />
+    : state.error ? <p className="form-note error" role="alert">{state.error}</p>
     : state.notice ? <p className="form-note success" role="status">{state.notice}</p> : null;
 }
 
@@ -45,11 +46,11 @@ export function AddCity() {
   const form = useRef<HTMLFormElement>(null);
   const [state, submit, pending] = useActionState(addManagedCity, {});
   return <ControlDialog title="Добавить город" trigger={<><Plus aria-hidden="true" />Добавить город</>}>
-      <form ref={form} className="control-form" action={submit} aria-busy={pending}>
+      <form ref={form} className="control-form" action={submit} aria-busy={pending} onReset={event => event.preventDefault()}>
         <label>Название<input className="field" name="name" required maxLength={100} /></label>
         <label>Код города<input className="field" name="slug" required maxLength={63} placeholder="omsk" autoCapitalize="none" /></label>
         <label>Часовой пояс<input className="field" name="time-zone" required maxLength={100} placeholder="Asia/Omsk" /></label>
-        <Feedback state={state} />
+        <Feedback state={state} onVerified={() => form.current?.requestSubmit()} />
         <div className="control-dialog-actions">
           <button type="button" className="control-button" disabled={pending} onClick={() => form.current?.closest("dialog")?.close()}>Отмена</button>
           <button type="submit" className="control-button is-primary" disabled={pending}>{pending ? "Добавляем…" : "Добавить"}</button>
@@ -78,7 +79,7 @@ export function CityInvites({ invites, fresh }: { invites: CityAdministration["i
       </div> : <div className="city-access-buttons">
         <button className="button secondary" type="button" onClick={() => setConfirmation(invite.id)}>Отказаться</button>
         {fresh ? <button className="button primary" type="submit" name="action" value="accept" disabled={pending}>Подтвердить</button>
-          : <Link className="button primary" href={securityUrl}>Настроить 2FA</Link>}
+          : <AdminFactor className="button primary" destination={destination} />}
       </div>}
     </form>)}
     <Feedback state={state} />
@@ -88,6 +89,7 @@ export function CityInvites({ invites, fresh }: { invites: CityAdministration["i
 export function CityAccess({ city, owner, view, history, request }: {
   city: City; owner: boolean; view?: string; history: CityEvent[] | null; request: string;
 }) {
+  const form = useRef<HTMLFormElement>(null);
   const options = owner ? ([
     "invite", ...(city.pending ? ["cancel_invite"] : []), ...(city.admin ? ["revoke_admin"] : []),
     ...(!city.pending && !city.admin ? ["appoint_self"] : []), ...teamActions,
@@ -139,7 +141,8 @@ export function CityAccess({ city, owner, view, history, request }: {
       <span>{city.authors.length} картографов</span>
       <span>{city.games.length} игр</span>
     </div>
-    {view !== "history" && <form className="city-access-form city-assignment-form" action={submit} aria-busy={pending}>
+    {view !== "history" && <form ref={form} className="city-access-form city-assignment-form" action={submit} aria-busy={pending}
+      onReset={event => event.preventDefault()}>
       <h3>Назначить игрока</h3>
       <input type="hidden" name="city" value={city.slug} />
       <input type="hidden" name="request" value={request} />
@@ -157,7 +160,7 @@ export function CityAccess({ city, owner, view, history, request }: {
       {(action === "grant_author" || action === "invite") && <RoleFields key={`${action}:${nickname}`}
         limit={action === "grant_author" ? city.authorGrants?.find(grant => grant.nickname === normalizeHandle(nickname))?.remaining ?? 1 : undefined}
         expiresAt={city.authorGrants?.find(grant => grant.nickname === normalizeHandle(nickname))?.expiresAt} />}
-      <Feedback state={state} />
+      <Feedback state={state} onVerified={() => form.current?.requestSubmit()} />
       {action && <button className="button primary" disabled={pending || action === "invite" && lookup?.nickname !== candidate}>{pending ? "Подтверждаем…" :
         action === "invite" ? "Отправить приглашение" : cityActions[action]}</button>}
     </form>}

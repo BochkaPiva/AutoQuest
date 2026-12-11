@@ -219,6 +219,8 @@ test("комендант проверяет свой город, отправл�
     expect(before.notices.some((notice: { title: string }) => notice.title === title)).toBe(false);
     await page.getByRole("button", { name: "Отправить сообщение" }).click();
     await expect(page.getByRole("heading", { name: "Сообщение опубликовано" })).toBeVisible();
+    await expect(page.getByText("Сообщение опубликовано только в приложении.")).toBeVisible();
+    await expect(page.getByText("Внешние уведомления поставлены в очередь.")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "История отправок" }).getByText(title)).toHaveCount(1);
 
     await player.setViewportSize({ width: 390, height: 844 });
@@ -263,9 +265,18 @@ test("комендант проверяет свой город, отправл�
 test("владелец видит глобальную аудиторию, а для чтения нужен второй фактор", async ({ page, context, baseURL }) => {
   await login(context, baseURL!, "owner");
   await page.goto(composer);
-  await expect(page.getByRole("link", { name: "Подтвердить второй фактор" })).toBeVisible();
-  await login(context, baseURL!, "owner", true);
-  await page.reload();
+  await page.getByRole("button", { name: "Подтвердить второй фактор" }).click();
+  const factor = page.getByRole("dialog", { name: "Подтверди второй фактор" });
+  const code = factor.getByLabel("Код из приложения");
+  await expect(factor).toBeVisible();
+  await code.fill(testTotp() === "000000" ? "999999" : "000000");
+  await factor.getByRole("button", { name: "Подтвердить", exact: true }).click();
+  await expect(factor.getByRole("alert")).toContainText("Код не подошёл");
+  await expect(page).toHaveURL(new RegExp(`${composer}$`));
+  await code.fill(testTotp());
+  await factor.getByRole("button", { name: "Подтвердить", exact: true }).click();
+  await expect(factor).not.toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${composer}$`));
   await page.getByRole("combobox", { name: "Аудитория" }).click();
   await page.getByRole("option", { name: "Все города" }).click();
   await expect(page.getByRole("combobox", { name: "Город", exact: true })).toHaveCount(0);

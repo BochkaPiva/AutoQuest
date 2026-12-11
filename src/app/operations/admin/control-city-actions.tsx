@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { SelectField } from "@/components/select-field";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { secondFactorUrl } from "@/lib/auth-destination";
+import { AdminFactor } from "./admin-factor";
 import { normalizeHandle } from "@/lib/player-identity";
 import { findPlayerByHandle } from "@/app/player-lookup";
 import { changeCityAccess } from "./actions";
@@ -104,7 +103,8 @@ export function CityDecision({ action, label, slug, name, request, destination, 
       {(action === "invite" || action === "grant_author" || action === "grant_owner") &&
         <RoleFields limit={action === "grant_author" ? limit ?? 1 : undefined} expiresAt={expiresAt} />}
       <p className="control-form-hint">{context}</p>
-      {state.error && <p className="form-note error" role="alert">{state.error} {state.mfa && <Link href={secondFactorUrl(destination)}>Подтвердить</Link>}</p>}
+      {state.mfa ? <AdminFactor destination={destination} automatic onVerified={() => form.current?.requestSubmit()} />
+        : state.error && <p className="form-note error" role="alert">{state.error}</p>}
       <div className="control-dialog-actions"><button type="button" className="control-button" disabled={pending} onClick={() => form.current?.closest("dialog")?.close()}>Отмена</button>
         {state.conflict ? <button type="button" className="control-button is-primary" onClick={() => {
           form.current?.closest("dialog")?.close();
