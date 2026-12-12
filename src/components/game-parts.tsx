@@ -1,20 +1,33 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { Icon } from "./icons";
+import type { CrewClockState } from "@/lib/live-game-room";
 
-export function GameTimer({ seconds }: { seconds: number | null }) {
-  const formatted = seconds === null ? "–:–:–" : [
+function clockText(seconds: number) {
+  return [
     Math.floor(seconds / 3600),
     Math.floor(seconds / 60) % 60,
     seconds % 60,
   ].map((part) => String(part).padStart(2, "0")).join(":");
+}
 
+export function GameTimer({ seconds }: { seconds: number | null }) {
   return <section className="game-timer" aria-label="Таймер игры">
     <span>До конца игры</span>
-    <div role="timer" aria-label={seconds === null ? "Синхронизация таймера" : undefined}>{formatted}</div>
+    <div role="timer" aria-label={seconds === null ? "Синхронизация таймера" : undefined}>{seconds === null ? "–:–:–" : clockText(seconds)}</div>
   </section>;
 }
 
+const crewClockLabels = {
+  waiting: "Ожидает запуска", running: "Идёт", held: "На паузе у экипажа", paused: "Общая пауза", finished: "Остановлен",
+};
+
+export function CrewClock({ seconds, state }: { seconds: number; state: CrewClockState }) {
+  return <section className="room-crew-clock" aria-label="Время экипажа">
+    <div><strong>Время экипажа</strong><small>{crewClockLabels[state]}</small></div>
+    <strong role="timer" aria-label="Часы экипажа">{clockText(seconds)}</strong>
+  </section>;
+}
 export function GameProgress({ completed, current, total }: { completed: number; current: number; total: number }) {
   return <div className="game-progress">
     <p>Задание <strong>{String(current).padStart(2, "0")}</strong> / {String(total).padStart(2, "0")}</p>

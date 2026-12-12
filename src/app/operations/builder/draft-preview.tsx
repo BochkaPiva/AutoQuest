@@ -3,7 +3,7 @@
 import { AlertTriangle, ArrowRight, Check, Lightbulb, MapPin, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { GameMediaPlayer } from "@/components/game-media-player";
-import { GameTimer, StageSegments } from "@/components/game-parts";
+import { CrewClock, GameTimer, StageSegments } from "@/components/game-parts";
 import { SelectField } from "@/components/select-field";
 import { builderCodeClass, builderMapUrl, cleanBuilderCode, codeClasses, legacyCodeClasses,
   type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
@@ -99,7 +99,7 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
   const required = stage.codes.filter(code => !code.isBonus && code.value.length === 5);
   const bonuses = stage.codes.filter(code => code.isBonus && code.value.length === 5);
   const progress = required.filter(code => found.includes(cleanBuilderCode(code.value))).length;
-  const complete = stage.completion ? closed : required.length > 0 && progress === required.length;
+  const complete = stage.clockGate ? closed : stage.completion ? closed : required.length > 0 && progress === required.length;
   const primaryMedia = stage.media?.[unlocked ? "task" : "riddle"];
   const gis = builderMapUrl("gisUrl", stage.gisUrl);
   const yandex = builderMapUrl("yandexUrl", stage.yandexUrl);
@@ -121,7 +121,8 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
     {duration !== undefined && <PreviewClock key={duration} duration={duration} />}
     <div className="builder-preview-progress">
       <div className="builder-section-row"><span>Этап {String(position).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
-        <span className="builder-badge">{unlocked ? showIntro ? "Вступление" : showPoint ? "Локация" : "Поиск кодов" : "Загадка"}</span></div>
+        <span className="builder-badge">{stage.clockGate === "pause" ? "Пауза часов" : stage.clockGate === "start" ? "Запуск часов"
+          : unlocked ? showIntro ? "Вступление" : showPoint ? "Локация" : "Поиск кодов" : "Загадка"}</span></div>
       <StageSegments completed={complete ? position : position - 1} current={position} total={total} label="Маршрут тестового прогона" />
     </div>
     {showIntro && <div>
@@ -139,7 +140,7 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
     </div>}
     <div hidden={showPoint || Boolean(showIntro && unlocked)} className="builder-run-task">
     <h3>{stage.title || "Этап без названия"}</h3>
-    {!unlocked ? (stage.riddle && <p>{stage.riddle}</p>) : <>
+    {stage.clockGate ? <p>{stage.task}</p> : !unlocked ? (stage.riddle && <p>{stage.riddle}</p>) : <>
       {hasPoint && <details className="builder-field-hint"><summary><MapPin size={16} aria-hidden="true" />Локация</summary><div>{point}</div></details>}
       {(stage.task || !primaryMedia) && <p>{stage.task || "Задание ещё пустое."}</p>}
       <p className="builder-preview-count">{progress} / {required.length} обязательных</p>
@@ -167,7 +168,9 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
       : <form onSubmit={event => {
         event.preventDefault();
         if (!unlocked) {
-          if (!validRiddleAnswer(input) || !answers.some(answer => answer.trim() && riddleMatches(answer, input))) setFeedback("Ответ не подходит.");
+          if (!validRiddleAnswer(input) || !answers.some(answer => answer.trim() && riddleMatches(answer, input)))
+            setFeedback(stage.clockGate ? "Код не подходит." : "Ответ не подходит.");
+          else if (stage.clockGate) { setClosed(true); setInput(""); onNext?.(); }
           else { setPointOpened(true); setInput(""); setFeedback("Точка открыта."); }
           return;
         }
@@ -176,10 +179,11 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
         else if (found.includes(code)) setFeedback("Этот код уже засчитан.");
         else { setFound([...found, code]); setInput(""); setFeedback("Код принят."); }
       }}>
-        <label className="builder-field">{unlocked ? "Код" : "Ответ"}
-          <input value={input} placeholder={unlocked ? "Введите код" : "Введите ответ"} onChange={event => setInput(event.target.value)} />
+        <label className="builder-field">{stage.clockGate ? "Код заглушки" : unlocked ? "Код" : "Ответ"}
+          <input value={input} placeholder={unlocked || stage.clockGate ? "Введите код" : "Введите ответ"} onChange={event => setInput(event.target.value)} />
         </label>
-        <button type="submit" className="builder-primary">{unlocked ? "Проверить код" : "Проверить ответ"}</button>
+        <button type="submit" className="builder-primary">{stage.clockGate === "pause" ? "Поставить часы на паузу"
+          : stage.clockGate === "start" ? "Запустить часы" : unlocked ? "Проверить код" : "Проверить ответ"}</button>
         <p className="builder-muted builder-preview-feedback" role="status">{feedback}</p>
       </form>}
     {(stage.hint?.trim() || stage.media?.hint) && <PreviewHint draft={draft} label="Подсказка" text={stage.hint}
@@ -192,19 +196,38 @@ export function DraftPreview({ draft, stage, intro, introMedia, duration, positi
   </section>;
 }
 
-export function DraftRun({ draft, payload, startAt, uploads }: {
-  draft: string; payload: BuilderPayload; startAt: number; uploads: string[];
+export function DraftRun({ draft, payload, startAt, uploads, review = false }: {
+  draft: string; payload: BuilderPayload; startAt: number; uploads: string[]; review?: boolean;
 }) {
   const [position, setPosition] = useState(Math.max(0, startAt));
   const [run, setRun] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [crewTime, setCrewTime] = useState(() => ({ elapsed: 0, runningSince: Date.now() }));
+  const [crewSeconds, setCrewSeconds] = useState(0);
   const stage = payload.stages[position];
   const total = payload.stages.length;
   const content = useRef<HTMLDivElement>(null);
   const failed = stage && uploads.some(key => key.startsWith(`${stage.id}/`) || position === 0 && key === `${draft}/intro`);
 
-  function move(next: number, reset = false) {
+  const lastGate = payload.stages.slice(0, position).findLast(item => item.clockGate)?.clockGate;
+  const waiting = position === 0 && stage?.clockGate === "start";
+  const held = lastGate === "pause";
+  const clockRunning = !waiting && !held && !finished;
+  const hasCrewClock = payload.stages.some(item => item.clockGate);
+  useEffect(() => {
+    if (!hasCrewClock) return;
+    const tick = () => setCrewSeconds(Math.floor((crewTime.elapsed + (clockRunning ? Date.now() - crewTime.runningSince : 0)) / 1000));
+    const timer = window.setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [hasCrewClock, clockRunning, crewTime]);
+
+  function move(next: number, reset = false, jump = false) {
     if (reset) setRun(value => value + 1);
+    const time = Date.now();
+    setCrewTime(current => ({
+      elapsed: reset || jump ? 0 : current.elapsed + (clockRunning ? time - current.runningSince : 0),
+      runningSince: time,
+    }));
     setFinished(next >= total);
     if (next < total) setPosition(next);
     requestAnimationFrame(() => {
@@ -219,20 +242,21 @@ export function DraftRun({ draft, payload, startAt, uploads }: {
     {total === 0 ? <p className="builder-muted">Добавь первый этап в маршрут, чтобы начать прогон.</p> : <>
       <div className="builder-run-tools">
         <SelectField className="builder-field" label="Перейти к этапу" value={stage?.id ?? ""} fitTrigger
-          onValueChange={value => move(payload.stages.findIndex(item => item.id === value))}
+          onValueChange={value => move(payload.stages.findIndex(item => item.id === value), false, true)}
           options={payload.stages.map((item, index) => ({ value: item.id, label: `${index + 1}. ${item.title || "Без названия"}` }))} />
         <button className="builder-icon builder-restart" type="button" aria-label="Начать прогон с начала" title="Начать прогон с начала"
           onClick={() => move(0, true)}><RotateCcw aria-hidden="true" /></button>
       </div>
-      <div className="builder-run-screen builder-flow-body" ref={content} tabIndex={-1} aria-label="Тестовая игровая комната">
+      <div className="builder-run-screen builder-flow-body" ref={content} tabIndex={-1} role="region" aria-label="Тестовая игровая комната">
         {finished ? <section className="builder-run-finish">
           <Check aria-hidden="true" />
           <h3>Прогон завершён</h3>
           <p>Можно вернуться к маршруту или пройти игру ещё раз.</p>
-          <ShumGuide scene="finish" tip="Маршрут пройден. Теперь можно показать его коменданту." />
+          <ShumGuide scene="finish" tip={review ? "Маршрут пройден. Можно вернуться к обзору проверенной версии." : "Маршрут пройден. Теперь можно показать его коменданту."} />
           <button type="button" className="builder-primary" onClick={() => move(0, true)}>Повторить прогон</button>
         </section> : <>
           <PreviewClock key={run} duration={Math.max(0, payload.durationMinutes * 60)} />
+          {hasCrewClock && <CrewClock seconds={waiting ? 0 : crewSeconds} state={waiting ? "waiting" : held ? "held" : "running"} />}
           {failed ? <p className="builder-warning"><AlertTriangle size={18} />Вложение ещё не готово. Проверь загрузку в редакторе.</p>
             : stage && <DraftPreview key={`${run}/${stage.id}`} draft={draft} stage={stage}
               intro={payload.intro} introMedia={payload.introMedia} position={position + 1} total={total}

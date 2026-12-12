@@ -4,11 +4,11 @@ import Link from "next/link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, ChevronRight, Clock3, Copy, Eye, File, GripVertical,
-  LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Trash2, UserRound } from "lucide-react";
+  LayoutGrid, MapPin, MoreHorizontal, Pause, Play, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { builderCodeClass, builderHasQuota, builderStatus, cleanBuilderCode, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
-  type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
+import { builderCodeClass, builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
+  type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type ClockGate } from "@/lib/game-builder";
 import { codePlanSummary, fillCodePlan } from "@/lib/builder-code-plan";
 import { checkSavedRoute, sendCheckedRoute } from "./builder-review";
 import { AnnouncementFields, BuilderFeedback, StageFields } from "./builder-fields";
@@ -45,6 +45,7 @@ function focusBuilderScreen(scroll: HTMLElement | Window, heading: string, top: 
 }
 
 function stageType(stage: BuilderStage) {
+  if (stage.clockGate) return clockGateLabels[stage.clockGate];
   return stage.riddle || stage.media?.riddle || stage.answers.length ? "Локация с загадкой" : "Короткая остановка";
 }
 
@@ -53,8 +54,9 @@ function stageCount(count: number) {
     count % 10 === 1 ? "этап" : count % 10 >= 2 && count % 10 <= 4 ? "этапа" : "этапов"}`;
 }
 
-export function BuilderEditor({ scenario, city, player, playerName, canManageCities, festive }: {
+export function BuilderEditor({ scenario, city, player, playerName, canManageCities, festive, reviewPath }: {
   scenario: BuilderDraft; city: BuilderCity; player: string; playerName: string; canManageCities: boolean; festive: boolean;
+  reviewPath?: string;
 }) {
   const initial = { ...emptyBuilderPayload, ...(scenario.payload ?? {}) };
   const [resolved, setResolved] = useState<Pick<BuilderDraft, "status" | "gameId" | "reviewNote">>();
@@ -282,12 +284,20 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     setDialog("codes");
   }
 
-  function addStage(withRiddle: boolean) {
+  function addStage(kind: "location" | "stop" | ClockGate) {
     if (payload.stages.length >= 99) return;
     const value = newBuilderStage();
-    value.title = withRiddle ? "Локация" : "Остановка";
-    value.answers = withRiddle ? [""] : [];
-    if (!withRiddle) {
+    if (kind === "start" || kind === "pause") {
+      value.clockGate = kind;
+      value.title = kind === "start" ? "Запуск часов" : "Пауза в очереди";
+      value.task = kind === "start" ? "Введи код, когда экипаж готов продолжить." : "Введи код, чтобы остановить часы экипажа.";
+      value.answers = [""];
+      delete value.completion;
+    } else {
+      value.title = kind === "location" ? "Локация" : "Остановка";
+      value.answers = kind === "location" ? [""] : [];
+    }
+    if (kind === "stop") {
       const taken = new Set(payload.stages.flatMap(item => item.codes).map(code => cleanBuilderCode(code.value)));
       for (let index = 0; index < 3; index += 1) {
         const code = generateBuilderCode(taken, "A");
@@ -295,7 +305,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         value.codes.push({ value: code, difficulty: "A", isBonus: false, camouflaged: false });
       }
     }
-    update({ stages: [...payload.stages, value] });
+    const firstStart = kind === "start" && !payload.stages.some(item => item.clockGate);
+    update({ stages: firstStart ? [value, ...payload.stages] : [...payload.stages, value] });
     openStage(value.id);
   }
 
@@ -556,7 +567,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         {!payload.stages.length && <p className="builder-muted builder-empty">В маршруте пока нет этапов.</p>}
         {!readOnly && <button className="builder-secondary builder-add-button" type="button"
           ref={addStageTrigger} disabled={busy || payload.stages.length >= 99} onClick={() => setDialog("template")}><Plus />Добавить этап</button>}
-        {Boolean(payload.stages.length) && <div className="builder-route-codes">
+        {payload.stages.some(item => !item.clockGate) && <div className="builder-route-codes">
           <button type="button" className="builder-secondary" onClick={() => openCodeSheet()}>Коды маршрута</button>
           {!readOnly && (routeMissing > 0 || routeHasSurplus) && <button type="button" className="builder-secondary"
             disabled={busy} onClick={() => createPlannedCodes()}>
@@ -631,9 +642,13 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
               </div>}
             </div>
           </div>
-          <FlowSteps label="Шаги этапа" steps={stageSteps} active={tab} onChange={value => openStage(previewStage.id, value)} />
-          <FlowHeading id="builder-stage-step" title={currentStageStep.title} scene={tab}
-            progress={`Настройка · ${stageStepIndex + 1} из ${stageSteps.length}`} tip={currentStageStep.tip} />
+          {!previewStage.clockGate && <FlowSteps label="Шаги этапа" steps={stageSteps} active={tab} onChange={value => openStage(previewStage.id, value)} />}
+          {previewStage.clockGate ? <FlowHeading id="builder-stage-step" title={clockGateLabels[previewStage.clockGate]} scene="task"
+            tip={previewStage.clockGate === "pause"
+              ? "Поставь после паузы этап запуска. Экипаж введёт второй код, когда подойдёт его очередь."
+              : "В начале маршрута экипаж запустит часы этим кодом. После паузы код продолжит отсчёт."} />
+            : <FlowHeading id="builder-stage-step" title={currentStageStep.title} scene={tab}
+              progress={`Настройка · ${stageStepIndex + 1} из ${stageSteps.length}`} tip={currentStageStep.tip} />}
           {payload.stages.filter(value => value.id === previewStage.id ||
             [...uploads, ...uploadErrors].some(key => key.startsWith(`${value.id}/`))).map(value => (
             <fieldset key={value.id} className="builder-fields-box" hidden={value.id !== previewStage.id} disabled={readOnly || busy}>
@@ -646,7 +661,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
           ))}
           {readOnly && tab === "codes" && <button type="button" className="builder-secondary"
             onClick={() => openCodeSheet(previewStage.id)}>Список кодов</button>}
-          <FlowPrompt key={`${previewStage.id}/${tab}/prompt`} scene={tab} tip={currentStageStep.tip} />
+          {!previewStage.clockGate && <FlowPrompt key={`${previewStage.id}/${tab}/prompt`} scene={tab} tip={currentStageStep.tip} />}
         </> : <p className="builder-muted">Добавь этап, чтобы начать собирать маршрут.</p>}
       </div>
 
@@ -678,7 +693,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
               if (next) openAnnouncement(next.value);
               else navigate("route");
             }}>{announcementStep === "card" ? "К маршруту" : "Далее"}<ArrowRight /></button>
-          </> : panel === "stage" ? <>
+          </> : panel === "stage" && previewStage?.clockGate ?
+            <button type="button" className="builder-primary" onClick={() => navigate("route")}>К маршруту<ArrowRight /></button>
+          : panel === "stage" ? <>
             <button type="button" className="builder-secondary builder-step-back" aria-label={stageStepIndex ? "Назад по шагам" : "К этапам"}
               onClick={() => {
                 if (stageStepIndex && stage) openStage(stage.id, stageSteps[stageStepIndex - 1].value);
@@ -689,7 +706,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
               if (next && stage) openStage(stage.id, next.value);
               else navigate("route");
             }}>{tab === "hint" ? "К маршруту" : "Далее"}<ArrowRight /></button>
-          </> : readOnly && gameId ? <>
+          </> : routeStatus === "pending" && reviewPath ? <Link href={reviewPath} className="builder-primary" prefetch={false}>
+            Открыть согласование<ArrowRight />
+          </Link> : readOnly && gameId && routeStatus === "published" ? <>
             <WorkspaceLink className="builder-secondary" href={`/operations/${gameId}`} onNavigate={guard}>Пульт игры</WorkspaceLink>
             <Link className="builder-primary" href={`/games/${gameId}`}>Открыть анонс<ArrowRight /></Link>
           </> : readOnly ? <button className="builder-secondary" type="button" onClick={openPreview}><Eye />Прогон</button> : <>
@@ -719,11 +738,17 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         <h2 id="builder-dialog-title">Новый этап</h2>
         <p>Выбери тип. Настройки можно изменить позже.</p>
         <div className="builder-dialog-list">
-          <button type="button" onClick={() => { modal.current?.close(); addStage(false); }}>
+          <button type="button" onClick={() => { modal.current?.close(); addStage("stop"); }}>
             <MapPin /><span><strong>Короткая остановка</strong><small>Точка сразу открыта, поиск кодов</small></span><ChevronRight />
           </button>
-          <button type="button" onClick={() => { modal.current?.close(); addStage(true); }}>
+          <button type="button" onClick={() => { modal.current?.close(); addStage("location"); }}>
             <Route /><span><strong>Локация с загадкой</strong><small>Сначала ответ, затем точка и коды</small></span><ChevronRight />
+          </button>
+          <button type="button" onClick={() => { modal.current?.close(); addStage("start"); }}>
+            <Play /><span><strong>Заглушка · запуск</strong><small>Код запускает или продолжает часы экипажа</small></span><ChevronRight />
+          </button>
+          <button type="button" onClick={() => { modal.current?.close(); addStage("pause"); }}>
+            <Pause /><span><strong>Заглушка · пауза</strong><small>Код останавливает часы экипажа, пока он ждёт</small></span><ChevronRight />
           </button>
         </div>
         <button type="button" className="builder-secondary builder-dialog-wide" onClick={() => modal.current?.close()}>Отмена</button>

@@ -74,16 +74,17 @@ export function builderCodeSheet(stages: BuilderStage[]): CodeSheetStage[] {
   for (const stage of stages) {
     for (const { value } of stage.codes) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
-  return stages.map((stage, index) => {
+  return stages.flatMap((stage, index) => {
+    if (stage.clockGate) return [];
     const valid = stage.codes.filter(code => /^[A-Z0-9]{5}$/.test(code.value) && counts.get(code.value) === 1);
-    return {
+    return [{
       id: stage.id, position: index + 1, title: stage.title.trim() || "Этап без названия",
       groups: [...codeClasses, ...legacyCodeClasses].flatMap(category => {
         const codes = valid.filter(code => builderCodeClass(code) === category);
         return codes.length ? [{ category, codes }] : [];
       }),
       missing: codePlanSummary(stage).missing, invalid: stage.codes.length - valid.length,
-    };
+    }];
   });
 }
 

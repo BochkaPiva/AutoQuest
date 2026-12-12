@@ -353,6 +353,19 @@
   letter-spacing: -.02em;
   font-weight: 800;
 }
+.room-crew-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.room-crew-clock div { display: grid; gap: .2rem; }
+.room-crew-clock small { color: var(--subtle); }
+.room-crew-clock [role="timer"] { font-family: var(--font-timer); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .game-progress { margin: var(--space-4) 0; font-size: .95rem; font-variant-numeric: tabular-nums; }
 .game-progress strong { font-size: 1.2rem; font-weight: 830; }
 .progress-segments { display: flex; gap: var(--space-1); margin-top: var(--space-2); }

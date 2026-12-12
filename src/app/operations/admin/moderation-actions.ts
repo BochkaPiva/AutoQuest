@@ -36,7 +36,7 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
     const messages: Record<string, Feedback> = {
       fresh_mfa_required: { error: "Подтверди второй фактор и повтори действие.", mfa: true },
       platform_forbidden: { error: "Действие доступно Командованию." },
-      city_review_forbidden: { error: "Решение может принять действующий комендант города для маршрута другого автора." },
+      city_review_forbidden: { error: "Решение может принять действующий комендант этого города." },
       decision_already_made: { error: "Заявка уже рассмотрена." },
       name_taken: { error: "Название экипажа занято." },
       player_in_team: { error: "Игрок уже в другом экипаже." },

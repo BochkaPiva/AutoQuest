@@ -1,4 +1,7 @@
 import type { GameMedia } from "./game-media";
+import type { ClockGate } from "./game-builder";
+
+export type CrewClockState = "waiting" | "running" | "held" | "paused" | "finished";
 
 export type StagePoint = {
   label: string; lat: number | null; lng: number | null;
@@ -28,6 +31,7 @@ export type LiveStage = {
   hint: string | null;
   hints?: LiveStageHint[];
   riddle?: string | null;
+  clockGate?: ClockGate;
   intro?: string;
   hasIntroMedia?: boolean;
   completion?: StageCompletionState;
@@ -51,6 +55,7 @@ export type LiveRoom = {
   startsAt: string;
   deadline: string | null;
   remainingSeconds: number;
+  crewClock?: { state: CrewClockState; elapsedSeconds: number };
   announcements: { version: number; message: string; at: string; kind?: "message" | "hint" }[];
   stageCount: number;
   completed: number;
@@ -64,5 +69,5 @@ export type LiveRoom = {
 export type CodeVerdict = "accepted" | "bonus" | "duplicate" | "stage_changed" | "ended"
   | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused" | "riddle_required" | "disqualified";
 
-export type RoomSubmissionReply = { result: CodeVerdict | "point_opened" | "riddle_solved"; room: LiveRoom | null };
+export type RoomSubmissionReply = { result: CodeVerdict | "point_opened" | "riddle_solved" | "gate_passed"; room: LiveRoom | null };
 export type StageActionReply = { result: StageActionResult; room: LiveRoom | null };

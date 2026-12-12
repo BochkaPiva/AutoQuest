@@ -72,6 +72,68 @@ test("обычному игроку диспетчерская недоступ�
   await expect(page.getByRole("heading", { name: "Диспетчерская" })).toHaveCount(0);
 });
 
+test("комендант отправляет свою игру, получает уведомление, прогоняет заглушку и публикует", async ({ context, page, baseURL }) => {
+  await login(context, baseURL!, "commander", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = `Контроль часов ${randomUUID().slice(0, 6)}`;
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
+  await page.getByLabel("Название игры", { exact: true }).fill(title);
+  await page.getByRole("button", { name: "Старт", exact: true }).click();
+  await page.getByLabel("Начало игры").fill("2029-03-03T22:00");
+  await page.getByLabel("Точка сбора", { exact: true }).fill("Парковка");
+  await page.getByRole("button", { name: "Маршрут · 0" }).click();
+  const templates = page.getByRole("dialog", { name: "Новый этап" });
+  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await templates.getByRole("button", { name: /Заглушка · запуск/ }).click();
+  await page.getByLabel("Код заглушки", { exact: true }).fill("Сигнал 7");
+  await expect(page.getByRole("navigation", { name: "Шаги этапа" })).toHaveCount(0);
+  await page.getByRole("button", { name: "К маршруту" }).click();
+  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await templates.getByRole("button", { name: /Короткая остановка/ }).click();
+  await page.getByLabel("Условие для экипажа").fill("Ищите отметку у входа");
+  await page.getByRole("button", { name: "Коды", exact: true }).click();
+  const generated = page.locator(".builder-code-summary strong");
+  await expect(generated).toHaveCount(3);
+  const codes = await generated.allTextContents();
+  await page.getByRole("button", { name: "К этапам", exact: true }).first().click();
+  await page.getByRole("button", { name: "На согласование", exact: true }).click();
+  await page.getByRole("dialog", { name: "Отправить маршрут на согласование?" })
+    .getByRole("button", { name: "Отправить на согласование" }).click();
+  await expect(page.getByRole("link", { name: "Открыть согласование" })).toBeVisible();
+  const review = await page.getByRole("link", { name: "Открыть согласование" }).getAttribute("href");
+  expect(review).toContain("section=game_review&city=notice-test&item=");
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Уведомления", exact: true }).click();
+  await page.getByRole("dialog", { name: "Уведомления" }).getByRole("link", { name: new RegExp(title) }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("item") === new URL(review!, baseURL).searchParams.get("item"));
+  await page.getByRole("link", { name: "Проверить игру" }).click();
+  const room = page.getByRole("region", { name: "Тестовая игровая комната" });
+  await expect(room.getByText("Ожидает запуска")).toBeVisible();
+  const answer = room.getByRole("textbox", { name: "Код заглушки" });
+  await answer.fill("Сигнал 8");
+  await room.getByRole("button", { name: "Запустить часы" }).click();
+  await expect(room.getByText("Код не подходит.")).toBeVisible();
+  await answer.fill("сигнал 7");
+  await room.getByRole("button", { name: "Запустить часы" }).click();
+  await expect(room.getByText("Ищите отметку у входа")).toBeVisible();
+  await expect(room.getByText("Идёт", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const code of codes) {
+    await room.getByRole("textbox", { name: "Код", exact: true }).fill(code);
+    await room.getByRole("button", { name: "Проверить код" }).click();
+  }
+  await room.getByRole("button", { name: "Сдать локацию" }).click();
+  await room.getByRole("button", { name: "Завершить прогон" }).click();
+  await expect(room.getByRole("heading", { name: "Прогон завершён" })).toBeVisible();
+  await page.getByRole("button", { name: "Одобрить и опубликовать" }).click();
+  await page.getByRole("dialog", { name: "Одобрить и опубликовать" }).getByRole("button", { name: "Опубликовать", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Одобрить и опубликовать" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Маршрут" }).getByText("Одобрена", { exact: true })).toBeVisible();
+});
+
 test("шестерёнка открывает настройки через Z-Sweep без вспышки профиля", async ({ context, page, baseURL }) => {
   await login(context, baseURL!, "player");
   await page.setViewportSize({ width: 390, height: 844 });

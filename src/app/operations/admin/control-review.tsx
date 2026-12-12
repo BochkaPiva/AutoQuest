@@ -5,8 +5,8 @@ import { GameMediaPlayer } from "@/components/game-media-player";
 import { GamePreparation } from "@/components/game-preparation";
 import { SelectField } from "@/components/select-field";
 import { draftMediaUrl } from "@/lib/game-media";
-import { builderCodeClass, type BuilderDraft, type BuilderStage } from "@/lib/game-builder";
-import { DraftPreview } from "../builder/draft-preview";
+import { builderCodeClass, clockGateLabels, draftBuilderPath, type BuilderDraft, type BuilderStage } from "@/lib/game-builder";
+import { DraftRun } from "../builder/draft-preview";
 import { DetailLine, Notice } from "./control-details";
 import { EmptyState, StatusLabel } from "./command-desk";
 import { StageSegments } from "./control-interactions";
@@ -15,12 +15,13 @@ import { auditLabel, handle, together, when, type ControlDetail, type ControlRow
 import { ModerationForm } from "./moderation-form";
 import "../builder/builder.css";
 
-const stageType = (stage: BuilderStage) => stage.riddle || stage.media?.riddle || stage.answers?.length ? "Загадка" : "Короткая остановка";
+const stageType = (stage: BuilderStage) => stage.clockGate ? clockGateLabels[stage.clockGate]
+  : stage.riddle || stage.media?.riddle || stage.answers?.length ? "Загадка" : "Короткая остановка";
 const stageNumber = (index: number) => String(index + 1).padStart(2, "0");
 
-export function ReviewDetail({ row, draft, detail, fields, view, step, destination }: {
+export function ReviewDetail({ row, draft, detail, fields, view, step, destination, ownDraft }: {
   row: ControlRow; draft?: BuilderDraft | null; detail: ControlDetail; fields: Record<string, string | undefined>;
-  view?: string; step?: string; destination: string;
+  view?: string; step?: string; destination: string; ownDraft: boolean;
 }) {
   const stages = draft?.payload.stages ?? [];
   const index = Math.max(0, stages.findIndex(stage => stage.id === step));
@@ -34,14 +35,6 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
   const history = <section><h3>История решений</h3>{detail.history?.length ? detail.history.map((event, position) => <div key={position}>
     <DetailLine icon={NotebookText} title={auditLabel(event.action)} sub={together(when(event.date, row.zone), handle(event.actor))} />
     {event.reason && <Notice title="Замечание">{event.reason}</Notice>}</div>) : <EmptyState>Решений пока нет.</EmptyState>}</section>;
-
-  if (view === "preview" && selected && draft) return <div className="control-preview">
-    <section><div className="control-section-head"><h3>Этапы</h3><Link href={href()}>Закрыть</Link></div>
-      {stages.map((stage, position) => <DetailLine key={stage.id} title={`${stageNumber(position)} · ${stage.title}`} href={href("preview", stage.id)} />)}
-      <Notice title="Тестовый прогон">Ответы здесь не влияют на результаты игры.</Notice></section>
-    <DraftPreview key={selected.id} draft={row.id} stage={selected} intro={draft.payload.intro} introMedia={draft.payload.introMedia}
-      duration={draft.payload.durationMinutes * 60} position={index + 1} total={stages.length} />
-  </div>;
 
   if ((view === "codes" || view === "media") && selected) return <>
     <header className="control-entity-head"><div><h2>{view === "codes" ? "Коды этапа" : "Материалы этапа"}</h2><p>{selected.title} · этап {stageNumber(index)} / {stageNumber(stages.length - 1)}</p></div>
@@ -71,20 +64,22 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
     <nav className="control-tabs" aria-label="Разделы проверки маршрута">
       <Link href={href()} aria-current={!view ? "page" : undefined}>Обзор</Link>
       <Link href={href("stage", selected?.id)} prefetch={false} aria-current={view === "stage" ? "page" : undefined}>Маршрут{stages.length > 0 && ` · ${stages.length}`}</Link>
+      {stages.length > 0 && <Link href={href("preview")} prefetch={false} aria-current={view === "preview" ? "page" : undefined}>Прогон</Link>}
       <Link href={href("history")} aria-current={view === "history" ? "page" : undefined}>История</Link>
     </nav>
-    {view === "history" ? history : view === "stage" && selected ? <>
+    {view === "preview" && draft ? <DraftRun draft={row.id} payload={draft.payload} startAt={index} uploads={[]} review />
+      : view === "history" ? history : view === "stage" && selected ? <>
       <div className="control-section-head"><h3>{stageNumber(index)} / {selected.title}</h3><StatusLabel label={stageType(selected)} /></div>
       <StageSegments completed={index} current={index + 1} total={stages.length} label="Этапы маршрута" />
       <section><h3>Условие</h3><p className="control-prose">{selected.riddle || selected.task || "Текст не добавлен."}</p>
         {hasMedia && <DetailLine icon={Eye} title="Материалы этапа" href={href("media", selected.id)} />}</section>
-      {answers.length > 0 && <section><h3>Допустимые ответы</h3><p className="control-prose">{answers.join(" · ")}</p></section>}
+      {answers.length > 0 && <section><h3>{selected.clockGate ? "Код заглушки" : "Допустимые ответы"}</h3><p className="control-prose">{answers.join(" · ")}</p></section>}
       {selected.reviewSolution?.trim() && <section><h3>Разбор загадки</h3><p className="control-prose">{selected.reviewSolution}</p></section>}
       {selected.pointLabel && <section><h3>После решения</h3><DetailLine icon={MapPin} title={selected.pointLabel} sub="Открытие точки">
         {selected.latitude != null && selected.longitude != null ? `${selected.latitude}, ${selected.longitude}` : "—"}</DetailLine></section>}
-      <section><h3>Коды</h3><DetailLine icon={Flag} title="Обязательные" href={href("codes", selected.id)}>{selected.codes.filter(code => !code.isBonus).length}</DetailLine>
+      {!selected.clockGate && <section><h3>Коды</h3><DetailLine icon={Flag} title="Обязательные" href={href("codes", selected.id)}>{selected.codes.filter(code => !code.isBonus).length}</DetailLine>
         {selected.codes.some(code => code.isBonus) && <DetailLine icon={Flag} title="Бонусные" href={href("codes", selected.id)}>{selected.codes.filter(code => code.isBonus).length}</DetailLine>}
-      </section>
+      </section>}
       {(selected.hint || selected.media?.hint) && <section><h3>Подсказка</h3><DetailLine icon={Clock3} title={selected.hint ? "Текстовая подсказка" : "Вложение подсказки"} sub="После начала этапа">{selected.hintDelaySeconds} с</DetailLine></section>}
       {hints.length > 0 && <section><h3>Подсказки</h3>{hints.map((hint, position) => <div key={hint.id}>
         <DetailLine icon={Clock3} title={`Подсказка ${position + 1}`}
@@ -98,14 +93,22 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
     </> : <>
       <section><h3>{row.status === "pending" ? "Версия на проверке" : "Сведения о маршруте"}</h3>
         <DetailLine icon={Clock3} title="Дата запуска">{when(row.startsAt, row.zone)}</DetailLine>
+        {draft && <DetailLine icon={Clock3} title="Длительность">{draft.payload.durationMinutes} мин.</DetailLine>}
+        {draft?.payload.meetingPoint && <DetailLine icon={MapPin} title="Точка сбора">{draft.payload.meetingPoint}</DetailLine>}
         <DetailLine icon={NotebookText} title={row.status === "pending" ? "Отправлено" : "Обновлено"}>{when(row.createdAt, row.zone)}</DetailLine>
         <DetailLine icon={UserRound} title="Автор">{handle(row.nickname)}</DetailLine>
         {stages.length > 0 && <DetailLine icon={Flag} title="Этапы">{stages.length}</DetailLine>}
       </section>
+      {draft?.payload.summary && <section><h3>Описание в афише</h3><p className="control-prose">{draft.payload.summary}</p></section>}
       <GamePreparation territory={draft?.payload.territory} equipment={draft?.payload.equipment} />
       {draft?.payload.lateBonuses && <p className="control-muted">Бонусы с пройденных этапов принимаются до конца игры.</p>}
-      {stages.length > 0 && <section><div className="control-section-head"><h3>Маршрут</h3><Link href={href("preview", selected?.id)} prefetch={false}>Предпросмотр →</Link></div>{list}</section>}
+      {stages.length > 0 && <section><div className="control-section-head"><h3>Маршрут</h3></div>
+        <Link className="control-button is-primary" href={href("preview")} prefetch={false}><Eye aria-hidden="true" />Проверить игру</Link>
+        {list}</section>}
       {row.reason && <Notice title="Замечание">{row.reason}</Notice>}
+      {ownDraft && row.status === "changes_requested" && <Link className="control-button is-primary" href={draftBuilderPath(row.id)}>
+        Открыть редактор
+      </Link>}
       {!draft && row.status === "pending" && <Notice title="Версия недоступна">Обнови список и открой версию на проверке.</Notice>}
     </>}
     {draft?.canDecide && draft.version === row.reviewVersion && row.status === "pending" && <div className="control-actions control-dock">

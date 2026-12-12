@@ -129,7 +129,7 @@ export async function POST(request: NextRequest, context: RoomContext) {
   const { data, error } = submission;
   if (error || !data) return error?.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
   const result = data as RoomSubmissionReply;
-  if (result.result === "point_opened" || (result.result === "accepted" &&
+  if (result.result === "point_opened" || result.result === "gate_passed" || (result.result === "accepted" &&
     (result.room?.phase === "finished" || result.room?.stage?.position !== stage))) queueGameNoticeDelivery();
   return result.result === "forbidden" ? reply({ error: "forbidden" }, 403) : reply(result);
 }
