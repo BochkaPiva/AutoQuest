@@ -637,6 +637,8 @@ test("замечания ведут к полям, сверка уменьшае
   await skips.fill("3");
   await page.getByRole("spinbutton", { name: /Штраф за слив, мин/ }).fill("4");
   await expect(page.getByText("Штраф за все сливы: 12 мин.")).toBeVisible();
+  await page.getByRole("spinbutton", { name: /Можно сдаться через, мин/ }).fill("60");
+  await expect(page.getByText(/При сдаче примерно \+00:03:32 за каждый код до порога/)).toBeVisible();
 
   await page.getByRole("button", { name: "Коды", exact: true }).click();
   await plan.fill("18");

@@ -1,9 +1,10 @@
 import { AlertCircle, ListChecks, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 import { SelectField } from "@/components/select-field";
-import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageCodes, maxStageHints, stageCompletionLimits, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
+import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageCodes, maxStageHints, stageCompletionLimits, surrenderPenalty, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
 import { codePlanSummary } from "@/lib/builder-code-plan";
 import type { GameMediaSlot } from "@/lib/game-media";
+import { timeOnRoute } from "@/lib/game-results";
 import { maxRiddleAnswerLength, maxRiddleVariants } from "@/lib/game-riddle";
 import { BuilderMedia } from "./builder-media";
 import { FieldHint, type AnnouncementStep, type StageTab } from "./builder-flow";
@@ -279,7 +280,7 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
       </div>
     </section>
     <section hidden={tab !== "completion"} className="builder-flow-body" aria-label="Сдача">
-      <StageCompletionFields stage={stage} update={update} />
+      <StageCompletionFields stage={stage} update={update} readOnly={readOnly} />
     </section>
     <section hidden={tab !== "hint"} className="builder-flow-body" aria-label="Подсказки">
       {stage.hints === undefined && (stage.hint || stage.media?.hint) ? <div className="builder-fields">
@@ -338,7 +339,9 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
   </>;
 }
 
-function StageCompletionFields({ stage, update }: { stage: BuilderStage; update: (patch: Partial<BuilderStage>) => void }) {
+function StageCompletionFields({ stage, update, readOnly }: {
+  stage: BuilderStage; update: (patch: Partial<BuilderStage>) => void; readOnly: boolean;
+}) {
   const required = stage.codes.filter(code => !code.isBonus).length;
   const completion = stage.completion;
   const { target, valid, maxSkips } = stageCompletionLimits(required, completion?.threshold ?? null);
@@ -382,6 +385,9 @@ function StageCompletionFields({ stage, update }: { stage: BuilderStage; update:
       <label className="builder-field">Можно сдаться через, мин
         <WholeNumberField id={`${stage.id}-stage-surrender`} min={1} max={1439} value={completion.surrenderAfterMinutes}
           onValue={value => change({ surrenderAfterMinutes: value })} />
+        {!readOnly && valid && Boolean(completion.surrenderAfterMinutes) && <small>
+          При сдаче примерно +{timeOnRoute(surrenderPenalty((completion.surrenderAfterMinutes ?? 0) * 60, target, target - 1))} за каждый код до порога. Сливы засчитываются в порог.
+        </small>}
       </label>
       <FieldHint label="Что такое порог, слив и сдача?">Пустой порог означает все основные коды. Слив заменяет один код и добавляет штрафное время. Таймер сдачи идёт с открытия локации. Если поле таймера пустое, кнопка «Сдаться» не появится.</FieldHint>
     </> : <p className="builder-muted">Этап закрывается после последнего основного кода.</p>}
