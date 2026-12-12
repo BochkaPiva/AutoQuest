@@ -107,8 +107,10 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
         <dt><Icon name="check" />Порог сдачи</dt><dd>{Math.min(team.stageThreshold ?? 0, team.stageFinds + (team.stageSkips ?? 0))} / {team.stageThreshold}</dd>
       </div>}
       {Boolean(team.stageSkips) && <div><dt><Icon name="code" />Сливов на этапе</dt><dd>{team.stageSkips}</dd></div>}
-      {Boolean(team.stagePenaltySeconds) && <div><dt><Icon name="clock" />Штраф за сливы</dt>
-        <dd>+{duration(team.stagePenaltySeconds ?? 0)}</dd></div>}
+      {(team.stagePenaltySeconds ?? 0) > (team.surrenderPenaltySeconds ?? 0) && <div><dt><Icon name="clock" />Штраф за сливы</dt>
+        <dd>+{duration((team.stagePenaltySeconds ?? 0) - (team.surrenderPenaltySeconds ?? 0))}</dd></div>}
+      {Boolean(team.surrenderPenaltySeconds) && <div><dt><Icon name="clock" />Штраф за сдачу по таймеру</dt>
+        <dd>+{duration(team.surrenderPenaltySeconds ?? 0)}</dd></div>}
       {Boolean(team.surrenderedStages) && <div><dt><Icon name="flag" />Сдач по таймеру</dt><dd>{team.surrenderedStages}</dd></div>}
       <div><dt><Icon name="close" />Неверных кодов</dt><dd>{team.errors}</dd></div>
       <div><dt><Icon name="light" />Использовано подсказок</dt><dd>{team.hints}</dd></div>

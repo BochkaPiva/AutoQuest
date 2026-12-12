@@ -30,7 +30,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
       {results.state === "confirmed" && <Link className="button secondary results-to-games" href="/games"><ArrowRight />К афише</Link>}
     </header>
     {own && <div className="results-place"><div>Ваше место<strong>{String(own.place).padStart(2, "0")} <small>/ {results.standings.length}</small></strong></div>
-      <div>Время прохождения<strong>{timeOnRoute(own.elapsedSeconds)}</strong></div></div>}
+      <div>Зачётное время<strong>{timeOnRoute(own.elapsedSeconds)}</strong></div></div>}
     {results.state === "waiting" ? <p className="results-notice" role="status">Игра ещё не началась.</p>
       : results.state === "running" ? <p className="results-notice" role="status">Игра ещё продолжается.</p>
       : results.state === "pending" ? <p className="results-notice" role="status">Ожидаем утверждения итогов.</p>
@@ -46,15 +46,17 @@ export function GameResultsView({ results, back, children, contribution, contrib
     <h2>Таблица результатов</h2><table className="results-table">
       <caption className="visually-hidden">Места экипажей</caption>
       <thead><tr><th scope="col">Место</th><th scope="col">Команда</th><th scope="col">Время</th></tr></thead>
-      <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds, skippedCodes, stagePenaltySeconds, surrenderedStages }) => (
-        <tr key={teamId} data-own={teamId === contribution?.teamId}>
+      <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds, skippedCodes, stagePenaltySeconds, surrenderedStages, surrenderPenaltySeconds = 0 }) => {
+        const skipPenaltySeconds = (stagePenaltySeconds ?? 0) - surrenderPenaltySeconds;
+        return <tr key={teamId} data-own={teamId === contribution?.teamId}>
           <td>{String(place).padStart(2, "0")}</td><th scope="row">{name}
             {Boolean(surrenderedStages) && <small className="results-stage-detail">Сдач по таймеру: {surrenderedStages}</small>}
           </th><td>{timeOnRoute(elapsedSeconds)}
-            {Boolean(stagePenaltySeconds) && <small className="results-stage-detail">+{(stagePenaltySeconds ?? 0) / 60} мин за сливы ({skippedCodes})</small>}
+            {skipPenaltySeconds > 0 && <small className="results-stage-detail">+{timeOnRoute(skipPenaltySeconds)} за сливы ({skippedCodes})</small>}
+            {surrenderPenaltySeconds > 0 && <small className="results-stage-detail">+{timeOnRoute(surrenderPenaltySeconds)} за сдачу по таймеру</small>}
           </td>
-        </tr>
-      ))}</tbody>
+        </tr>;
+      })}</tbody>
     </table></section>}
     {contribution && <section className="results-contribution" aria-label="Личный вклад">
       <h2>{contribution.team}</h2>

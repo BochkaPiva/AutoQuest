@@ -37,6 +37,7 @@ export type OperatorTeam = {
   stageThreshold?: number | null;
   stageSkips?: number;
   stagePenaltySeconds?: number;
+  surrenderPenaltySeconds?: number;
   surrenderedStages?: number;
   roster: { id: string; nickname: string | null; guest: boolean }[];
   disqualified?: boolean;

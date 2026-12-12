@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useDialogMotion } from "@/components/use-dialog-motion";
+import { timeOnRoute } from "@/lib/game-results";
 import type { StageAction, StageCompletionState } from "@/lib/live-game-room";
 
 const labels = {
@@ -20,6 +21,8 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   const dialog = useRef<HTMLDialogElement>(null);
   useDialogMotion(dialog, "(max-width: 879px)");
   const counted = Math.min(state.threshold, state.found + state.skipped);
+  const missing = state.threshold - counted;
+  const surrenderPenalty = state.surrenderPenaltySeconds ?? 0;
   const ready = counted >= state.threshold;
   const availability = { complete: ready, skip_code: !ready && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
   const minutes = Math.floor((remaining ?? 0) / 60);
@@ -47,7 +50,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
         <div><dt>Сливов использовано</dt><dd>{state.skipped}</dd></div>
         <div><dt>Сливов осталось</dt><dd>{state.skipRemaining}</dd></div>
       </>}
-      {penalty > 0 && <div><dt>Штраф экипажа</dt><dd>+{penalty / 60} мин</dd></div>}
+      {penalty > 0 && <div><dt>Штраф экипажа</dt><dd>+{timeOnRoute(penalty)}</dd></div>}
       {remaining !== null && remaining > 0 && !ready && <div><dt>Можно сдаться через</dt><dd>{minutes}:{seconds}</dd></div>}
     </dl>
     {!state.isLead ? <p className="form-note">Сдачу и сливы подтверждает назначенный игрок.</p>
@@ -65,7 +68,9 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
       <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
       <h2>{labels[action]}?</h2>
       <p>{action === "skip_code" ? `Один зачёт в порог. Штраф за слив +${state.skipPenaltySeconds / 60} мин, останется сливов: ${Math.max(0, state.skipRemaining - 1)}.`
-        : `Экипаж перейдёт дальше. Уже найденные коды ${action === "surrender" ? "и начисленные штрафы " : ""}сохранятся.`}</p>
+        : "Экипаж перейдёт дальше. Уже найденные коды и начисленные штрафы сохранятся."}</p>
+      {action === "surrender" && surrenderPenalty > 0 &&
+        <p>Кодов до порога — {missing}. К зачётному времени добавится +{timeOnRoute(surrenderPenalty)}.</p>}
       {failed && <p className="form-note error" role="status">Подтверждение не получено. Повтор проверит тот же запрос.</p>}
       <button type="button" className="button primary" disabled={sending || disabled || (!availability[action] && !failed)}
         onClick={() => void confirm()}>{sending ? "Подтверждаем…" : "Подтвердить"}</button>

@@ -64,7 +64,7 @@ values ('d1150000-0000-4000-8000-000000000032', 'd1150000-0000-4000-8000-0000000
   'd1150000-0000-4000-8000-000000000031', 'intro', 'image/png', 50, true);
 insert into madzone.stage_media (game_id, position, slot, medium)
 values ('d1150000-0000-4000-8000-000000000020', 1, 'intro', 'd1150000-0000-4000-8000-000000000032');
-insert into madzone.game_stage_completion values ('d1150000-0000-4000-8000-000000000020', 1, 1, 0, 0, 60);
+insert into madzone.game_stage_completion values ('d1150000-0000-4000-8000-000000000020', 1, 1, 0, 0, 60, false);
 update madzone.game_entries set stage_lead_id = case team_id
   when 'd1150000-0000-4000-8000-000000000011' then 'd1150000-0000-4000-8000-000000000002'::uuid
   else 'd1150000-0000-4000-8000-000000000003'::uuid end
@@ -135,7 +135,9 @@ do $$
 declare run_id uuid := 'd1150000-0000-4000-8000-000000000020';
 begin
   perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000002', true);
+  assert public.game_room(run_id)->'stage'->'completion'->>'surrenderPenaltySeconds' = '0';
   assert public.game_stage_respond(run_id, 1, 'surrender', gen_random_uuid())->>'result' = 'ok';
+  assert not (public.game_room(run_id) ? 'stagePenaltySeconds');
   perform set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000003', true);
   assert public.game_room(run_id)->'stage'->>'position' = '1';
   assert public.game_stage_respond(run_id, 1, 'surrender', gen_random_uuid())->>'result' = 'timer_required';

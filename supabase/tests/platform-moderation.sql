@@ -62,6 +62,7 @@ declare
   flow_team uuid := 'ee990000-0000-4000-8000-000000000055';
   skip_request uuid := gen_random_uuid();
   close_request uuid := gen_random_uuid();
+  surrender_request uuid := gen_random_uuid();
   output jsonb;
   draft uuid;
   game uuid;
@@ -210,7 +211,7 @@ begin
   update madzone.game_media set ready = true where id = intro_medium;
   update madzone.game_media set ready = true where id = hint_medium;
   payload := (public.game_builder_workspace(draft) -> 'draft' -> 'payload') || jsonb_build_object(
-    'title','Модерация маршрута','meetingPoint','Точка сбора',
+    'title','Модерация маршрута','meetingPoint','Точка сбора','durationMinutes',120,
     'intro','Начните с первой загадки',
     'territory','Центр Омска','equipment',E'Фонарь\nЗапас батареек','lateBonuses',true,
     'introMedia',jsonb_build_object('id',intro_medium,'mime','image/png','bytes',50),
@@ -232,9 +233,9 @@ begin
       jsonb_build_object('id',gen_random_uuid(),'title','Финиш','task','Найди последний код',
         'pointLabel','Последняя точка','yandexUrl','https://yandex.ru/maps/',
         'riddle','Загадка финала','answers',jsonb_build_array('Финиш'),
-        'completion',jsonb_build_object('surrenderAfterMinutes',1),
-        'codes',jsonb_build_array(jsonb_build_object('value','AB126','difficulty','N'),
-          jsonb_build_object('value','BN003','difficulty','A','isBonus',true))))
+        'completion',jsonb_build_object('threshold',17,'skipLimit',3,'skipPenaltyMinutes',3,'surrenderAfterMinutes',60),
+        'codes',(select jsonb_agg(jsonb_build_object('value',lpad(n::text,5,'0'),'difficulty','N') order by n)
+          from generate_series(1,20) n) || jsonb_build_array(jsonb_build_object('value','BN003','difficulty','A','isBonus',true))))
   );
   perform public.game_media_reserve(draft,reusable_task_medium,(payload->'stages'->0->>'id')::uuid,'task','image/png',50);
   update madzone.game_media set ready = true where id = reusable_task_medium;
@@ -300,7 +301,7 @@ begin
   assert public.game_announcement_details(game) is null;
   assert public.game_sequenced_hint_media(game,1,search_hint,hint_medium) is null;
   assert (select array_agg(c.difficulty order by c.code) from madzone.game_codes c
-    where c.game_id = game and not c.is_bonus) = array['A','G','ABG','N'];
+    where c.game_id = game and not c.is_bonus) = array_fill('N'::text, array[20]) || array['A','G','ABG'];
 
   perform set_config('request.jwt.claims',owner_claims,true);
   assert public.game_review_queue('desk-test',null)->0->>'id' = draft::text;
@@ -477,17 +478,31 @@ begin
   assert public.game_room_history(game)->'stages'->1->'point'->'lat' = 'null'::jsonb;
   assert public.game_room_history(game)->'stages'->1->'point'->'lng' = 'null'::jsonb;
   assert public.game_room_history(game)->'stages'->1->'point'->'maps'->>'yandex' = 'https://yandex.ru/maps/';
+  assert public.game_room(game)->'stage'->'completion'->>'surrenderPenaltySeconds' = '3600';
+  -- Replay two batches of finds separated by the usual quota window.
+  for i in 1..10 loop
+    if i in (1, 6) then
+      update madzone.room_attempt_limits q set window_started_at = clock_timestamp() - interval '11 seconds'
+      where q.game_id = game and q.player_id = auth.uid();
+    end if;
+    output := public.submit_game_room_code(game,2,lpad(i::text,5,'0'));
+    assert output->>'result' = 'accepted', output->>'result';
+  end loop;
+  assert public.game_room(game)->'stage'->'completion'->>'surrenderPenaltySeconds' = '1482';
+  assert public.game_stage_respond(game,2,'skip_code',gen_random_uuid())->>'result' = 'ok';
+  assert public.game_room(game)->'stage'->'completion'->>'surrenderPenaltySeconds' = '1271';
   assert public.game_stage_respond(game,2,'surrender',gen_random_uuid())->>'result' = 'timer_required';
 
   -- Move the team clock on the second stage while keeping a plausible overall race time.
-  update madzone.game_run_control c set started_at = statement_timestamp() - interval '2 minutes' where c.game_id = game;
-  update madzone.room_progress p set stage_started_at = statement_timestamp() - interval '65 seconds'
+  update madzone.game_run_control c set started_at = statement_timestamp() - interval '62 minutes' where c.game_id = game;
+  update madzone.room_progress p set stage_started_at = statement_timestamp() - interval '61 minutes'
     where p.game_id = game and p.team_id = flow_team;
-  update madzone.room_riddle_solves s set effective_opened_at = statement_timestamp() - interval '65 seconds'
+  update madzone.room_riddle_solves s set effective_opened_at = statement_timestamp() - interval '61 minutes'
     where s.game_id = game and s.team_id = flow_team and s.stage_position = 2;
-  assert public.game_stage_respond(game,2,'surrender',gen_random_uuid())->>'result' = 'ok';
+  assert public.game_stage_respond(game,2,'surrender',surrender_request)->>'result' = 'ok';
+  assert public.game_stage_respond(game,2,'surrender',surrender_request)->>'result' = 'ok';
   assert public.game_room(game)->>'phase' = 'finished';
-  assert public.game_room(game)->>'stagePenaltySeconds' = '180';
+  assert public.game_room(game)->>'stagePenaltySeconds' = '1631';
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
   assert public.submit_game_room_code(game,2,'BN004')->>'result' = 'bonus';
   assert public.submit_game_room_code(game,2,'BN003')->>'result' = 'bonus';
@@ -496,10 +511,12 @@ begin
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.operate_game(game,'finish',1) = 'ok';
   assert public.game_operation_workspace(game)->'teams'->0->>'hints' = '2';
+  assert public.game_operation_workspace(game)->'teams'->0->>'surrenderPenaltySeconds' = '1271';
   assert public.confirm_game_results(game,2) = 'ok';
   output := public.game_results_workspace(game)->'standings'->0;
-  assert output->>'skippedCodes' = '1' and output->>'surrenderedStages' = '1' and output->>'stagePenaltySeconds' = '180';
-  assert (output->>'elapsedSeconds')::integer >= 300;
+  assert output->>'skippedCodes' = '2' and output->>'surrenderedStages' = '1' and output->>'stagePenaltySeconds' = '1631';
+  assert output->>'surrenderPenaltySeconds' = '1271';
+  assert (output->>'elapsedSeconds')::integer >= 5351;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
   assert public.submit_game_room_code(game,2,'BN005')->>'result' = 'ended';
   assert public.game_room(game)->>'bonusEntryStage' is null;

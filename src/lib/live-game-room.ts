@@ -7,7 +7,7 @@ export type StagePoint = {
 export type StageAction = "complete" | "skip_code" | "surrender";
 export type StageCompletionState = {
   threshold: number; found: number; skipped: number; skipRemaining: number; skipPenaltySeconds: number;
-  surrenderRemaining: number | null; isLead: boolean;
+  surrenderRemaining: number | null; surrenderPenaltySeconds?: number; isLead: boolean;
 };
 export type LiveStageHint = { id: string; position: number; remaining: number; text: string | null; media: GameMedia | null };
 export type StageActionResult = "ok" | "format" | "request_conflict" | "forbidden" | "unavailable" | "stage_changed"

@@ -27,6 +27,10 @@ export type StageCompletion = {
   skipPenaltyMinutes: number;
   surrenderAfterMinutes: number | null;
 };
+
+export function surrenderPenalty(timerSeconds: number, threshold: number, credited: number) {
+  return threshold > 0 ? Math.round(timerSeconds * Math.max(0, threshold - credited) / threshold) : 0;
+}
 export const defaultStageCompletion: StageCompletion = {
   threshold: null, skipLimit: 0, skipPenaltyMinutes: 0, surrenderAfterMinutes: null,
 };

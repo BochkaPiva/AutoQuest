@@ -1,6 +1,6 @@
 export type ResultStanding = {
   teamId: string; name: string; place: number; elapsedSeconds: number;
-  skippedCodes?: number; surrenderedStages?: number; stagePenaltySeconds?: number;
+  skippedCodes?: number; surrenderedStages?: number; stagePenaltySeconds?: number; surrenderPenaltySeconds?: number;
 };
 export type ResultContribution = {
   teamId: string; team: string; startedAt: string; timeZone: string;
