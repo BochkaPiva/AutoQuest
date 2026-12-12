@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays,
   LayoutGrid, MapPin, MoreHorizontal, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { builderHasQuota, builderStatus, cleanBuilderCode, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
+import { builderCodeClass, builderHasQuota, builderStatus, cleanBuilderCode, emptyBuilderPayload, generateBuilderCode, newBuilderStage, validateBuilder,
   type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage } from "@/lib/game-builder";
 import { codePlanSummary, fillCodePlan } from "@/lib/builder-code-plan";
 import { checkSavedRoute, sendCheckedRoute } from "./builder-review";
@@ -290,7 +290,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     if (!withRiddle) {
       const taken = new Set(payload.stages.flatMap(item => item.codes).map(code => cleanBuilderCode(code.value)));
       for (let index = 0; index < 3; index += 1) {
-        const code = generateBuilderCode(taken);
+        const code = generateBuilderCode(taken, "A");
         taken.add(code);
         value.codes.push({ value: code, difficulty: "A", isBonus: false, camouflaged: false });
       }
@@ -318,7 +318,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       ...stage, id: crypto.randomUUID(), title: `${(stage.title || "Этап").slice(0, 92)} · копия`,
       hints: stage.hints?.map(hint => ({ ...hint, id: hint.media ? hint.id : crypto.randomUUID() })),
       codes: stage.codes.map(code => {
-        const value = generateBuilderCode(taken);
+        const value = generateBuilderCode(taken, builderCodeClass(code));
         taken.add(value);
         return { ...code, value };
       }),

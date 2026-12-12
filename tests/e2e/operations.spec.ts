@@ -238,7 +238,10 @@ test("конструктор сохраняет очередь правок и �
   await expect(stage).toBeFocused();
   const saved = await page.request.get(endpoint);
   expect(saved.ok()).toBe(true);
-  expect((await saved.json()).payload.stages[0].title).toBe("Площадка у радиовышки");
+  const generatedStop = (await saved.json()).payload.stages[0];
+  expect(generatedStop.title).toBe("Площадка у радиовышки");
+  expect(generatedStop.codes).toHaveLength(3);
+  for (const { value } of generatedStop.codes) expect(value).toMatch(/^[0-9FHKMNRVWXY]{5}$/);
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(restoredTimeOrigin);
 
   await page.getByRole("button", { name: "Точка и загадка", exact: true }).click();
@@ -265,6 +268,9 @@ test("конструктор сохраняет очередь правок и �
   await page.getByRole("combobox", { name: "Класс кода 4" }).click();
   await expect(page.getByRole("option")).toHaveText(["A", "B", "G", "E", "N", "ABG"]);
   await page.getByRole("option", { name: "ABG", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${generatedStop.codes[0].value} Класс A`) }).click();
+  await page.getByRole("combobox", { name: "Класс кода 1" }).click();
+  await page.getByRole("option", { name: "N", exact: true }).click();
   await page.getByRole("button", { name: "Сдача", exact: true }).click();
   await page.getByLabel(/^Порог основных кодов/).fill("2");
   await page.getByLabel("Доступно сливов").fill("1");
@@ -314,7 +320,10 @@ test("конструктор сохраняет очередь правок и �
   await expect(page.getByRole("status").getByText("Сохранено", { exact: true })).toBeVisible();
   const duplicate = await page.request.get(endpoint);
   const [original, copy] = (await duplicate.json()).payload.stages;
-  expect(copy.codes.map((code: { difficulty: string }) => code.difficulty)).toEqual(["A", "A", "A", "ABG"]);
+  expect(copy.codes.map((code: { difficulty: string }) => code.difficulty)).toEqual(["N", "A", "A", "ABG"]);
+  expect(original.codes[0].value).toBe(generatedStop.codes[0].value);
+  expect(copy.codes[0].value).toMatch(/^[0-9]{5}$/);
+  for (const { value } of copy.codes.slice(1)) expect(value).toMatch(/^[0-9FHKMNRVWXY]{5}$/);
   expect(new Set([...original.codes, ...copy.codes].map((code: { value: string }) => code.value)).size).toBe(8);
   expect(copy.reviewSolution).toBe("Приватное доказательство решения");
   await page.getByRole("button", { name: "Прогон этапа", exact: true }).click();
@@ -486,11 +495,17 @@ test("план кодов сохраняет выпущенное и выгру�
   await page.getByRole("button", { name: "Добавить код", exact: true }).click();
   await page.getByRole("textbox", { name: "Код 1", exact: true }).fill("DEPO1");
   await page.getByRole("spinbutton", { name: "План класса A", exact: true }).fill("4");
-  await page.getByRole("button", { name: "Догенерировать · 3" }).click();
+  await page.getByRole("spinbutton", { name: "План класса N", exact: true }).fill("2");
+  await page.getByRole("button", { name: "Догенерировать · 5" }).click();
   await expect(saved).toBeVisible({ timeout: 15_000 });
   const [first] = await readStages();
-  expect(first.codes).toHaveLength(4);
+  expect(first.codes).toHaveLength(6);
   expect(first.codes[0].value).toBe("DEPO1");
+  for (const { value } of first.codes.slice(1, 4)) expect(value).toMatch(/^[0-9FHKMNRVWXY]{5}$/);
+  for (const { value, difficulty } of first.codes.slice(4)) {
+    expect(difficulty).toBe("N");
+    expect(value).toMatch(/^[0-9]{5}$/);
+  }
 
   await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
   await page.getByRole("button", { name: "Добавить этап" }).click();
@@ -499,6 +514,7 @@ test("план кодов сохраняет выпущенное и выгру�
   await page.getByRole("button", { name: "Коды", exact: true }).click();
   await page.getByRole("spinbutton", { name: "План класса B", exact: true }).fill("7");
   await page.getByRole("spinbutton", { name: "План класса G", exact: true }).fill("2");
+  await page.getByRole("spinbutton", { name: "План класса N", exact: true }).fill("3");
   const dock = page.locator(".builder-dock");
   const bottom = async () => {
     const box = (await dock.boundingBox())!;
@@ -508,14 +524,15 @@ test("план кодов сохраняет выпущенное и выгру�
   await page.locator(".builder-scroll").evaluate(element => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
   await expect.poll(bottom).toBeCloseTo(before, 0);
   await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
-  await page.getByRole("button", { name: "Догенерировать по маршруту · 9" }).click();
+  await page.getByRole("button", { name: "Догенерировать по маршруту · 12" }).click();
   await expect(page.getByRole("button", { name: "Догенерировать по маршруту" })).toHaveCount(0);
   await expect(saved).toBeVisible({ timeout: 15_000 });
   const [unchanged, second] = await readStages();
   expect(unchanged.codes).toEqual(first.codes);
-  expect(second.codePlan).toEqual({ B: 7, G: 2 });
-  expect(second.codes.map((code: { difficulty: string }) => code.difficulty).sort()).toEqual([...Array(7).fill("B"), "G", "G"]);
-  expect(new Set([...unchanged.codes, ...second.codes].map((code: { value: string }) => code.value)).size).toBe(13);
+  expect(second.codePlan).toEqual({ B: 7, G: 2, N: 3 });
+  expect(second.codes.map((code: { difficulty: string }) => code.difficulty).sort()).toEqual([...Array(7).fill("B"), "G", "G", "N", "N", "N"]);
+  for (const { value, difficulty } of second.codes) expect(value).toMatch(difficulty === "N" ? /^[0-9]{5}$/ : /^[0-9FHKMNRVWXY]{5}$/);
+  expect(new Set([...unchanged.codes, ...second.codes].map((code: { value: string }) => code.value)).size).toBe(18);
 
   await page.reload();
   await page.getByRole("button", { name: "Коды маршрута" }).click();

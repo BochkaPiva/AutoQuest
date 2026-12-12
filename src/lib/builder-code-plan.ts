@@ -44,7 +44,7 @@ export function fillCodePlan(payload: BuilderPayload, stageId?: string) {
     removed += surplus.size;
     for (const { category, missing } of plan.rows) {
       for (let index = 0; index < missing; index += 1) {
-        const value = generateBuilderCode(taken);
+        const value = generateBuilderCode(taken, category);
         taken.add(value);
         codes.push({ value, difficulty: category, isBonus: false, camouflaged: false });
         added += 1;

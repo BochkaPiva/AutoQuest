@@ -103,8 +103,11 @@ export function newBuilderStage(): BuilderStage {
   };
 }
 
-export function generateBuilderCode(taken: Set<string>) {
-  const alphabet = "ACDEFHJKMNPQRTUVWXY3479";
+const builderCodeDigits = "0123456789";
+const builderCodeLetters = "FHKMNRVWXY";
+
+export function generateBuilderCode(taken: Set<string>, category: CodeClass) {
+  const alphabet = category === "N" ? builderCodeDigits : builderCodeDigits + builderCodeLetters;
   const limit = 2 ** 32 - (2 ** 32 % alphabet.length);
   const random = new Uint32Array(1);
   let code = "";
