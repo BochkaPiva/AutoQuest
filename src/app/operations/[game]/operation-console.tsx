@@ -13,6 +13,7 @@ import { playerHandle } from "@/lib/player-identity";
 import { operateGame } from "./actions";
 import { IncidentPanel } from "./incident-panel";
 import { OperationJournal, type TeamTone } from "./operation-journal";
+import { TeamStageProgress } from "./team-stage-progress";
 
 const phases: Record<GameOperationWorkspace["phase"], string> = {
   unavailable: "Маршрут недоступен", waiting: "Ожидает старта", active: "Игра активна",
@@ -51,9 +52,11 @@ function TeamRow({ team, identity, workspace, selected }: {
 }) {
   const current = currentStep(team, workspace);
   const active = workspace.phase === "active" && current !== undefined;
+  const gate = team.stagePosition != null ? workspace.clockGates?.[team.stagePosition] : undefined;
   const delayed = active && team.stageSeconds >= 20 * 60;
   const label = team.disqualified ? "Дисквалифицирована" : team.finished ? "Финиш"
-    : delayed ? "Долго на этапе" : active ? (team.pointLocked ? "Решает загадку" : "Сбор кодов") : phases[workspace.phase];
+    : active && gate ? "Ожидает код заглушки" : delayed ? "Долго на этапе"
+    : active ? (team.pointLocked ? "Решает загадку" : "Сбор кодов") : phases[workspace.phase];
   return <li>
     <Link href={`?view=team&team=${team.id}`} className="ops-team" aria-current={selected ? "true" : undefined} data-delay={delayed}>
       <span className="ops-team-number">{identity.number}</span>
@@ -65,7 +68,7 @@ function TeamRow({ team, identity, workspace, selected }: {
         <StageSegments completed={team.completed} current={current} total={workspace.stageCount}
           label={`Пройденные этапы команды «${team.name}»`} />
         <span className="ops-team-status" data-status={team.disqualified || delayed ? "delayed" : active || team.finished ? "live" : "neutral"}>
-          {label}{active && !team.pointLocked && !team.disqualified && <span> · {team.stageFinds}/{team.stageRequired}</span>}
+          {label}{active && !gate && !team.pointLocked && !team.disqualified && <span> · {team.stageFinds}/{team.stageRequired}</span>}
         </span>
       </div>
       {workspace.stageCount > 0 && workspace.stageCount <= 12 && <span className="ops-table-cells" aria-hidden="true">
@@ -79,10 +82,11 @@ function TeamRow({ team, identity, workspace, selected }: {
   </li>;
 }
 
-function TeamDetail({ team, identity, workspace, canMessage }: {
-  team: OperatorTeam; identity: TeamTone; workspace: GameOperationWorkspace; canMessage: boolean;
+function TeamDetail({ game, team, identity, workspace, canMessage, showRoute }: {
+  game: string; team: OperatorTeam; identity: TeamTone; workspace: GameOperationWorkspace; canMessage: boolean; showRoute: boolean;
 }) {
   const current = currentStep(team, workspace);
+  const gate = team.stagePosition != null ? workspace.clockGates?.[team.stagePosition] : undefined;
   const time = new Intl.DateTimeFormat("ru-RU", { timeZone: workspace.timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   return <section className="ops-detail" aria-labelledby="ops-team-title">
     <Link href="?" className="ops-panel-back"><Icon name="back" />Команды</Link>
@@ -101,10 +105,10 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
       {canMessage && <span>{duration(team.stageSeconds)}</span>}
     </div>}
     <dl className="ops-team-facts">
-      <div><dt><Icon name="code" />{current !== undefined ? "Коды этапа" : "Коды зачтены"}</dt>
-        <dd>{current !== undefined ? `${team.stageFinds} из ${team.stageRequired}` : team.finds}</dd></div>
+      {(current === undefined || !gate) && <div><dt><Icon name="code" />{current !== undefined ? "Коды этапа" : "Коды зачтены"}</dt>
+        <dd>{current !== undefined ? `${team.stageFinds} из ${team.stageRequired}` : team.finds}</dd></div>}
       {current !== undefined && !team.pointLocked && Boolean(team.stageThreshold) && <div>
-        <dt><Icon name="check" />Порог сдачи</dt><dd>{Math.min(team.stageThreshold ?? 0, team.stageFinds + (team.stageSkips ?? 0))} / {team.stageThreshold}</dd>
+        <dt><Icon name="check" />Порог сдачи</dt><dd>{Math.min(team.stageThreshold ?? 0, team.stageFinds + (team.stageSkips ?? 0) + (team.stageCredits ?? 0))} / {team.stageThreshold}</dd>
       </div>}
       {Boolean(team.stageSkips) && <div><dt><Icon name="code" />Сливов на этапе</dt><dd>{team.stageSkips}</dd></div>}
       {(team.stagePenaltySeconds ?? 0) > (team.surrenderPenaltySeconds ?? 0) && <div><dt><Icon name="clock" />Штраф за сливы</dt>
@@ -119,6 +123,8 @@ function TeamDetail({ team, identity, workspace, canMessage }: {
       <div><dt><Icon name="activity" />Последняя активность</dt>
         <dd>{team.lastActivity ? <time dateTime={team.lastActivity}>{time.format(new Date(team.lastActivity))}</time> : "—"}</dd></div>
     </dl>
+    {showRoute && <TeamStageProgress key={team.id} game={game} team={team.id} snapshot={workspace.snapshotAt}
+      canAct={canMessage && !workspace.resultsConfirmed} />}
     <details className="ops-roster">
       <summary>Состав <span>{team.players}</span></summary>
       <ul>{team.roster.map(player => <li key={player.id}>
@@ -388,7 +394,8 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
         : view === "send" ? <MessageComposer key={`${audience}-${recipient}-${query.get("hint")}`} game={game}
           workspace={workspace} initial={audience} initialRecipient={recipient} hint={query.get("hint") === "1"}
           canSendTelegram={canSendTelegram} telegramDelivery={telegramDelivery} connected={connected} />
-        : incident ? <IncidentPanel key={selected?.id ?? "route"} game={game} workspace={workspace} team={selected} connected={connected} />
+        : incident ? <IncidentPanel key={`${selected?.id ?? "route"}:${query.get("stage") ?? ""}`} game={game} workspace={workspace}
+          team={selected} connected={connected} selectedStage={query.get("stage") ?? undefined} />
         : <div className="ops-monitor" data-dense={workspace.stageCount < 1 || workspace.stageCount > 12}
             style={{ "--ops-stages": Math.max(1, workspace.stageCount) } as React.CSSProperties}>
           <section className="ops-monitor-list">
@@ -410,8 +417,8 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
               <Link className="button secondary" href={`/operations/${game}/results`}><Icon name="rating" />Итоги</Link>
             </div>
           </section>
-          {focused && <div className="ops-team-preview"><TeamDetail team={focused} identity={tones.get(focused.id)!}
-            workspace={workspace} canMessage={phase === "active" || phase === "paused"} /></div>}
+          {focused && <div className="ops-team-preview"><TeamDetail game={game} team={focused} identity={tones.get(focused.id)!}
+            workspace={workspace} showRoute={Boolean(detail)} canMessage={phase === "active" || phase === "paused"} /></div>}
         </div>}
     </div>
   </div>;

@@ -20,7 +20,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useDialogMotion(dialog, "(max-width: 879px)");
-  const counted = Math.min(state.threshold, state.found + state.skipped);
+  const counted = Math.min(state.threshold, state.found + state.skipped + (state.credited ?? 0));
   const missing = state.threshold - counted;
   const surrenderPenalty = state.surrenderPenaltySeconds ?? 0;
   const ready = counted >= state.threshold;
@@ -46,6 +46,8 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   return <section className="room-completion" aria-label="Сдача локации">
     <dl>
       <div><dt>Для сдачи</dt><dd>{counted} / {state.threshold}</dd></div>
+      {state.originalThreshold != null && <div><dt>Диспетчер снизил порог</dt><dd>{state.originalThreshold} → {state.threshold}</dd></div>}
+      {Boolean(state.credited) && <div><dt>Служебный зачёт</dt><dd>{state.credited}</dd></div>}
       {(state.skipRemaining > 0 || state.skipped > 0) && <>
         <div><dt>Сливов использовано</dt><dd>{state.skipped}</dd></div>
         <div><dt>Сливов осталось</dt><dd>{state.skipRemaining}</dd></div>

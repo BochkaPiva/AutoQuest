@@ -10,6 +10,7 @@ export type StagePoint = {
 export type StageAction = "complete" | "skip_code" | "surrender";
 export type StageCompletionState = {
   threshold: number; found: number; skipped: number; skipRemaining: number; skipPenaltySeconds: number;
+  credited?: number; originalThreshold?: number | null;
   surrenderRemaining: number | null; surrenderPenaltySeconds?: number; isLead: boolean;
 };
 export type LiveStageHint = { id: string; position: number; remaining: number; text: string | null; media: GameMedia | null };

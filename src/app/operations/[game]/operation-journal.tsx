@@ -39,6 +39,8 @@ const events: Record<GameAuditKind, { label: string; icon: Parameters<typeof Ico
   incident_unlock: { label: "Диспетчер открыл точку", icon: "pin", tone: "warning" },
   incident_skip: { label: "Этап снят", icon: "forward", tone: "warning" },
   incident_credit: { label: "Ручной зачёт", icon: "check", tone: "accepted" },
+  incident_progress_credit: { label: "Служебный зачёт", icon: "check", tone: "accepted" },
+  incident_threshold: { label: "Порог снижен", icon: "flag", tone: "warning" },
   incident_time: { label: "Время скорректировано", icon: "clock", tone: "warning" },
   incident_disqualify: { label: "Команда дисквалифицирована", icon: "close", tone: "rejected" },
   incident_reinstate: { label: "Команда возвращена", icon: "team", tone: "accepted" },

@@ -695,3 +695,70 @@ test("пульт обновляет данные в фоне и сохраняе
   await expect(message).toHaveValue("Текст диспетчера");
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
 });
+
+test("диспетчер раскрывает прогресс, меняет порог, добавляет зачёт и снимает будущую локацию", async ({ page, browser, baseURL }) => {
+  const gameId = "e1200000-0000-4000-8000-000000000040";
+  const teamId = "e1200000-0000-4000-8000-000000000041";
+  const detail = `/operations/${gameId}?view=team&team=${teamId}`;
+  const progress = page.getByRole("region", { name: "Прогресс по локациям" });
+  const depot = progress.getByRole("button", { name: /Депо разметки/ });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/operations/${gameId}`);
+  await page.getByRole("link", { name: /Разметка QA/ }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("team") === teamId);
+  await depot.click();
+  await expect(progress.getByRole("list", { name: "Коды локации" })).toContainText("TT003");
+  await expect(progress.getByText("Не найден")).toHaveCount(3);
+
+  await progress.getByRole("link", { name: "Для экипажа" }).click();
+  await page.getByRole("button", { name: "Добавить зачёт в порог" }).click();
+  const credit = page.getByRole("dialog", { name: "Добавить зачёт в порог" });
+  await credit.getByLabel("Сколько кодов зачесть").fill("1");
+  await credit.getByLabel(/Причина/).fill("Отметка повреждена");
+  await credit.getByRole("button", { name: "Добавить зачёт в порог" }).click();
+  await expect(credit.getByText("Решение записано в журнал.")).toBeVisible();
+  await credit.getByRole("button", { name: "Готово" }).click();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(detail);
+  await depot.click();
+  await expect(progress.getByText("Служебный зачёт")).toBeVisible();
+  await progress.getByRole("link", { name: "Для всего маршрута" }).click();
+  await page.getByRole("button", { name: "Снизить порог" }).click();
+  const threshold = page.getByRole("dialog", { name: "Снизить порог" });
+  await threshold.getByLabel("Новый порог", { exact: true }).fill("2");
+  await threshold.getByLabel(/Причина/).fill("Часть участка недоступна");
+  await threshold.getByRole("button", { name: "Снизить порог" }).click();
+  await expect(threshold.getByText("Решение записано в журнал.")).toBeVisible();
+
+  await page.goto(`/operations/${gameId}?view=incident&stage=2`);
+  await page.getByRole("button", { name: "Снять этап" }).click();
+  const remove = page.getByRole("dialog", { name: "Снять этап" });
+  await expect(remove.getByText(/Все экипажи · Дальняя точка/)).toBeVisible();
+  await remove.getByLabel(/Причина/).fill("Точка закрыта");
+  await remove.getByRole("button", { name: "Снять этап" }).click();
+  await expect(remove.getByText("Решение записано в журнал.")).toBeVisible();
+
+  const playerContext = await browser.newContext({ baseURL });
+  try {
+    const cookies: { name: string; value: string }[] = [];
+    const auth = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+      cookies: { getAll: () => cookies, setAll: (next) => { cookies.splice(0, cookies.length, ...next); } },
+    });
+    const login = await auth.auth.signInWithPassword({ email: "notices-player@example.test", password: "local-command-notices-only" });
+    if (login.error) throw login.error;
+    await playerContext.addCookies(cookies.filter(cookie => cookie.value)
+      .map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
+    const player = await playerContext.newPage();
+    expect((await player.request.get(`/api/operations/${gameId}?team=${teamId}&stage=1`)).status()).toBe(403);
+    await player.goto(`/games/${gameId}/room`);
+    const completion = player.getByRole("region", { name: "Сдача локации" });
+    await expect(completion).toContainText("3 → 2");
+    await expect(completion).toContainText("1 / 2");
+    await player.getByLabel("Код", { exact: true }).fill("TT001");
+    await player.getByRole("button", { name: "Проверить код" }).click();
+    await completion.getByRole("button", { name: "Сдать локацию" }).click();
+    await completion.getByRole("dialog").getByRole("button", { name: "Подтвердить" }).click();
+    await expect(player.getByRole("heading", { name: "Контрольный финиш" })).toBeVisible();
+  } finally { await playerContext.close(); }
+});

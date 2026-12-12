@@ -127,6 +127,70 @@ end;
 $$;
 rollback to crew_clock_gates;
 
+savepoint stage_interventions;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north uuid := 'd1150000-0000-4000-8000-000000000011';
+  south uuid := 'd1150000-0000-4000-8000-000000000012';
+  player text := 'd1150000-0000-4000-8000-000000000002';
+  other_player text := 'd1150000-0000-4000-8000-000000000003';
+  operator text := 'd1150000-0000-4000-8000-000000000001';
+  request_id uuid := gen_random_uuid();
+  route jsonb;
+begin
+  insert into madzone.game_codes(game_id, stage_position, code)
+    values (run_id,1,'IN004'), (run_id,1,'IN005'), (run_id,3,'IN006');
+  insert into madzone.game_run_control(game_id, started_at, version) values (run_id, statement_timestamp(), 1);
+  perform set_config('request.jwt.claim.sub', player, true);
+  assert public.apply_game_stage_relief(run_id,request_id,1,'progress_credit',1,2,'Код повреждён',north) = 'forbidden';
+  begin
+    perform public.game_operator_team_stages(run_id,south,1);
+    raise exception 'participant could read hidden route codes';
+  exception when insufficient_privilege then assert sqlerrm = 'operator_required'; end;
+
+  perform set_config('request.jwt.claim.sub', operator, true);
+  assert public.apply_game_stage_relief(run_id,request_id,1,'progress_credit',1,2,'Код повреждён',north) = 'no_point';
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),1,'unlock',null,1,'Открытие точки') = 'ok';
+  perform set_config('request.jwt.claim.sub', player, true);
+  assert public.submit_game_room_code(run_id,1,'IN001')->>'result' = 'accepted';
+  perform set_config('request.jwt.claim.sub', operator, true);
+  assert public.apply_game_stage_relief(run_id,request_id,2,'progress_credit',1,2,'Код повреждён',north) = 'ok';
+  assert public.apply_game_stage_relief(run_id,request_id,2,'progress_credit',1,2,'Код повреждён',north) = 'ok';
+  assert public.apply_game_stage_relief(run_id,request_id,2,'progress_credit',1,1,'Код повреждён',north) = 'invalid';
+  assert public.apply_game_stage_relief(run_id,gen_random_uuid(),3,'progress_credit',1,1,'Лишний зачёт',north) = 'invalid_credit';
+  route := public.game_operator_team_stages(run_id,north);
+  assert jsonb_array_length(route) = 3 and route->0->>'credits' = '2' and route->0->>'found' = '1';
+  assert route->0->'codes' = 'null'::jsonb;
+  assert public.game_operator_team_stages(run_id,north,1)->0->'codes'->0->>'foundBy' = 'incident_north';
+  assert public.game_operator_team_stages(run_id,south)->0->>'credits' = '0';
+  assert (select count(*) from madzone.room_finds f where f.game_id = run_id and f.team_id = north) = 1;
+  perform set_config('request.jwt.claim.sub', player, true);
+  assert public.game_room(run_id)->'stage'->'completion'->>'credited' = '2';
+  assert public.game_stage_respond(run_id,1,'complete',gen_random_uuid())->>'result' = 'ok';
+  perform set_config('request.jwt.claim.sub', other_player, true);
+  assert not (public.game_room(run_id)->'stage' ? 'completion');
+  assert public.submit_game_room_code(run_id,1,'IN001')->>'result' = 'accepted';
+  assert public.submit_game_room_code(run_id,1,'IN004')->>'result' = 'accepted';
+  assert public.submit_game_room_code(run_id,1,'IN005')->'room'->'stage'->>'position' = '3';
+
+  perform set_config('request.jwt.claim.sub', operator, true);
+  assert public.apply_game_stage_relief(run_id,gen_random_uuid(),2,'threshold',3,1,'Код повреждён') = 'stale';
+  assert public.apply_game_stage_relief(run_id,gen_random_uuid(),3,'threshold',3,2,'Тот же порог') = 'invalid_threshold';
+  assert public.apply_game_stage_relief(run_id,gen_random_uuid(),3,'threshold',3,1,'Код повреждён') = 'ok';
+  assert public.game_operator_team_stages(run_id,south,3)->0->>'originalThreshold' = '2';
+  assert public.game_operator_team_stages(run_id,north,3)->0->>'threshold' = '1';
+  perform set_config('request.jwt.claim.sub', other_player, true);
+  assert public.game_room(run_id)->'stage'->'completion'->>'threshold' = '1';
+  assert public.submit_game_room_code(run_id,3,'IN002')->>'result' = 'accepted';
+  assert public.game_stage_respond(run_id,3,'complete',gen_random_uuid())->'room'->'stage'->>'position' = '5';
+  perform set_config('request.jwt.claim.sub', operator, true);
+  assert (select count(*) from jsonb_array_elements(public.game_audit_page(run_id)->'entries') a where
+    a->>'kind' in ('incident_threshold','incident_progress_credit')) = 2;
+end;
+$$;
+rollback to stage_interventions;
+
 savepoint route_content_checks;
 update madzone.game_routes set intro = 'Ночная смена' where game_id = 'd1150000-0000-4000-8000-000000000020';
 update madzone.game_stage_points
