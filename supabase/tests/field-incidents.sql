@@ -60,7 +60,7 @@ declare
   player text := 'd1150000-0000-4000-8000-000000000002';
   other_player text := 'd1150000-0000-4000-8000-000000000003';
   operator text := 'd1150000-0000-4000-8000-000000000001';
-  started_at timestamptz := statement_timestamp() - interval '4 minutes';
+  test_start timestamptz := statement_timestamp() - interval '4 minutes';
   live jsonb;
   held interval;
   elapsed integer;
@@ -69,11 +69,15 @@ begin
   delete from madzone.game_codes where game_id = run_id and stage_position in (1,5);
   insert into madzone.game_stages(game_id, position, title, task)
     values (run_id,6,'Продолжение','Спроси код у агента'), (run_id,7,'Финиш','Найди последний код');
-  insert into madzone.game_codes(game_id, stage_position, code) values (run_id,7,'IN007');
   insert into madzone.game_stage_clock_gates values
     (run_id,1,'start',' Готов  01 '), (run_id,5,'pause','Очередь'), (run_id,6,'start','Вперёд');
   update madzone.game_routes set intro = 'Вступление маршрута' where game_id = run_id;
-  insert into madzone.game_run_control(game_id, started_at, version) values (run_id, started_at, 1);
+  perform set_config('request.jwt.claim.sub', operator, true);
+  assert public.operate_game(run_id,'start',0) = 'incomplete_route';
+  insert into madzone.game_codes(game_id, stage_position, code) values (run_id,7,'IN007');
+  assert public.operate_game(run_id,'start',0) = 'ok';
+  -- Put the accepted start in the past so the crews can exercise independent holds.
+  update madzone.game_run_control set started_at = test_start where game_id = run_id;
 
   perform set_config('request.jwt.claim.sub', player, true);
   live := public.game_room(run_id);
@@ -120,7 +124,7 @@ begin
   assert held between interval '30 seconds' and interval '31 seconds';
   assert public.submit_game_room_code(run_id,7,'IN007')->'room'->>'phase' = 'finished';
   select finished.elapsed_seconds into elapsed
-    from madzone.live_game_result_standings(run_id, started_at - interval '60 seconds') finished where finished.team_id = north;
+    from madzone.live_game_result_standings(run_id, test_start - interval '60 seconds') finished where finished.team_id = north;
   assert elapsed = (public.game_room(run_id)->'crewClock'->>'elapsedSeconds')::integer;
   assert elapsed < 2;
 end;
