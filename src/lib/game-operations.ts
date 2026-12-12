@@ -1,4 +1,5 @@
 import type { BuilderWorkspace } from "./game-builder";
+import type { ClockGate } from "./game-builder";
 
 export function canOpenDispatch(games: unknown, builder: BuilderWorkspace | null) {
   return (Array.isArray(games) && games.length > 0) ||
@@ -7,7 +8,7 @@ export function canOpenDispatch(games: unknown, builder: BuilderWorkspace | null
 
 export const gameOperations = ["start", "pause", "resume", "finish", "announce"] as const;
 export type GameOperation = typeof gameOperations[number];
-export const gameIncidents = ["unlock", "skip", "credit", "time", "disqualify", "reinstate"] as const;
+export const gameIncidents = ["unlock", "skip", "credit", "progress_credit", "threshold", "time", "disqualify", "reinstate"] as const;
 export type GameIncident = typeof gameIncidents[number];
 
 export const auditCategories = ["all", "teams", "codes", "system"] as const;
@@ -36,6 +37,7 @@ export type OperatorTeam = {
   stageFinds: number; stageRequired: number; errors: number; hints: number; lastActivity: string | null;
   stageThreshold?: number | null;
   stageSkips?: number;
+  stageCredits?: number;
   stagePenaltySeconds?: number;
   surrenderPenaltySeconds?: number;
   surrenderedStages?: number;
@@ -63,4 +65,13 @@ export type GameOperationWorkspace = {
   stages: { position: number; title: string }[];
   resultsConfirmed?: boolean;
   removedStages?: number[];
+  clockGates?: Record<number, ClockGate>;
+};
+
+export type OperatorTeamStage = {
+  position: number; title: string; gate: ClockGate | null;
+  status: "waiting" | "active" | "done" | "removed"; removalReason: string | null;
+  required: number; found: number; bonus: number; bonusFound: number; threshold: number; originalThreshold: number | null;
+  credits: number; skips: number; penalty: number; surrendered: boolean;
+  codes: { value: string; class: string; bonus: boolean; foundBy: string | null; foundAt: string | null }[] | null;
 };

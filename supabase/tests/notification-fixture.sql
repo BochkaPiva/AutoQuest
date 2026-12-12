@@ -35,3 +35,32 @@ insert into madzone.platform_admins(player_id,factor_id) values
   ('e1200000-0000-4000-8000-000000000001','e1200000-0000-4000-8000-000000000011') on conflict (player_id) do nothing;
 insert into madzone.city_admins(city_slug,player_id,factor_id) values
   ('notice-test','e1200000-0000-4000-8000-000000000002','e1200000-0000-4000-8000-000000000012') on conflict (city_slug) do nothing;
+
+-- Active field fixture for the dispatcher and a separate player account.
+insert into madzone.games (id, city_slug, title, starts_at, registration_closes_at, published)
+values ('e1200000-0000-4000-8000-000000000040','omsk','Запасной маршрут',now() - interval '1 minute',now() - interval '2 minutes',true)
+on conflict (id) do update set starts_at = excluded.starts_at, registration_closes_at = excluded.registration_closes_at;
+insert into madzone.game_routes (game_id,duration_minutes)
+values ('e1200000-0000-4000-8000-000000000040',120) on conflict do nothing;
+insert into madzone.teams (id,name) values ('e1200000-0000-4000-8000-000000000041','Разметка QA') on conflict do nothing;
+insert into madzone.game_entries(game_id,team_id,locked_at,stage_lead_id)
+values ('e1200000-0000-4000-8000-000000000040','e1200000-0000-4000-8000-000000000041',now(),'e1200000-0000-4000-8000-000000000003')
+on conflict do nothing;
+insert into madzone.game_starters (game_id,team_id,player_id,is_guest)
+values ('e1200000-0000-4000-8000-000000000040','e1200000-0000-4000-8000-000000000041','e1200000-0000-4000-8000-000000000003',false) on conflict do nothing;
+insert into madzone.game_operators(game_id,user_id)
+values ('e1200000-0000-4000-8000-000000000040','d1150000-0000-4000-8000-000000000201') on conflict do nothing;
+insert into madzone.game_stages(game_id,position,title,task)
+select 'e1200000-0000-4000-8000-000000000040', position, title, 'Проверьте отметки на стойке'
+from (values (1,'Депо разметки'),(2,'Дальняя точка'),(3,'Контрольный финиш')) items(position,title)
+on conflict do nothing;
+insert into madzone.game_codes(game_id,stage_position,code)
+select 'e1200000-0000-4000-8000-000000000040', position, code
+from (values (1,'TT001'),(1,'TT002'),(1,'TT003'),(2,'TT004'),(3,'TT005')) items(position,code)
+on conflict do nothing;
+delete from madzone.room_finds where game_id = 'e1200000-0000-4000-8000-000000000040';
+delete from madzone.room_progress where game_id = 'e1200000-0000-4000-8000-000000000040';
+delete from madzone.game_stage_completion where game_id = 'e1200000-0000-4000-8000-000000000040';
+delete from madzone.game_removed_stages where game_id = 'e1200000-0000-4000-8000-000000000040';
+delete from madzone.game_run_control where game_id = 'e1200000-0000-4000-8000-000000000040';
+delete from madzone.game_audit_events where game_id = 'e1200000-0000-4000-8000-000000000040';

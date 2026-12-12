@@ -15,21 +15,26 @@ const incidentActions = {
   unlock: { label: "Открыть точку", icon: "pin", detail: "Экипаж получит точку и перейдёт к кодам." },
   skip: { label: "Снять этап", icon: "forward", detail: "Экипаж перейдёт дальше. Уже найденные коды сохранятся." },
   credit: { label: "Зачесть код", icon: "check", detail: "Код и личный зачёт появятся у выбранного игрока." },
+  progress_credit: { label: "Добавить зачёт в порог", icon: "check", detail: "Количество пойдёт в порог сдачи экипажа. Личный вклад и XP сохранятся." },
+  threshold: { label: "Снизить порог", icon: "flag", detail: "Новый порог действует для экипажей, которые ещё проходят этот этап или подойдут к нему позже." },
   time: { label: "Скорректировать время", icon: "clock", detail: "Поправка изменит время в итогах." },
   disqualify: { label: "Дисквалифицировать", icon: "close", detail: "Команда перестанет сдавать коды и выпадет из зачёта." },
   reinstate: { label: "Вернуть команду", icon: "team", detail: "Команда продолжит с сохранённого прогресса." },
 } as const;
 
-function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
+function IncidentForm({ game, team, workspace, incident, cancel, connected, selectedStage }: {
   game: string; workspace: GameOperationWorkspace; team?: OperatorTeam; incident: GameIncident; cancel: () => void; connected: boolean;
+  selectedStage?: string;
 }) {
-  const withStage = incident === "unlock" || incident === "skip" || incident === "credit";
-  const [stage, setStage] = useState(team?.stagePosition?.toString() ?? "");
+  const relief = incident === "threshold" || incident === "progress_credit";
+  const withStage = incident === "unlock" || incident === "skip" || incident === "credit" || relief;
+  const [stage, setStage] = useState(team?.stagePosition?.toString() ?? selectedStage ?? "");
   const [expectedVersion, setExpectedVersion] = useState(workspace.version);
   const [reason, setReason] = useState("");
   const [code, setCode] = useState("");
   const [player, setPlayer] = useState("");
   const [minutes, setMinutes] = useState(String((team?.timeAdjustment ?? 0) / 60));
+  const [value, setValue] = useState("");
   const request = useRef<string | null>(null);
   const [feedback, submit, pending] = useActionState(async (_: Awaited<ReturnType<typeof resolveIncident>>, form: FormData) => {
     try {
@@ -64,7 +69,7 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
         {withStage && (team ? <input type="hidden" name="stage" value={stage} /> :
           <SelectField label="Этап" name="stage" disabled={pending} value={stage} required onValueChange={setStage}
             options={[{ value: "", label: "Выберите этап" },
-              ...workspace.stages.filter(item => !workspace.removedStages?.includes(item.position))
+              ...workspace.stages.filter(item => !workspace.removedStages?.includes(item.position) && !workspace.clockGates?.[item.position])
                 .map(item => ({ value: String(item.position), label: `${item.position}. ${item.title}` })),
             ]} />)}
         <div className="ops-incident-scope"><small>Охват</small><strong>{team ? 1 : workspace.teams.length}</strong><span> экипажей из {workspace.teams.length}</span></div>
@@ -83,6 +88,10 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
           max={1440} required value={minutes} readOnly={pending} onChange={event => setMinutes(event.target.value)} />
           <small>Минус уменьшит время, плюс добавит. Ноль снимет поправку.</small>
         </label>}
+        {relief && <label>{incident === "threshold" ? "Новый порог" : "Сколько кодов зачесть"}
+          <input name="relief" className="field" type="number" min={1} max={100} step={1} required readOnly={pending}
+            value={value} onChange={event => setValue(event.target.value)} />
+        </label>}
         <label>Причина (обязательно)<textarea name="reason" className="field" maxLength={400} rows={3}
           required readOnly={pending} value={reason} onChange={event => setReason(event.target.value)} /></label>
         {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
@@ -93,7 +102,7 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
         }}>Взять текущий этап и состояние</button>}
         <div className="ops-incident-buttons">
           <button className="button secondary" type="button" disabled={pending} onClick={cancel}>Отмена</button>
-          <button className="button primary" disabled={!connected || pending || !reason.trim() || (withStage && !stage)}
+          <button className="button primary" disabled={!connected || pending || !reason.trim() || (withStage && !stage) || (relief && !value)}
             data-danger={incident === "disqualify" || incident === "skip"}>
             {pending ? "Подтверждаем…" : action.label}
           </button>
@@ -102,17 +111,21 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected }: {
   </dialog>;
 }
 
-export function IncidentPanel({ game, workspace, team, connected }: {
-  game: string; workspace: GameOperationWorkspace; team?: OperatorTeam; connected: boolean;
+export function IncidentPanel({ game, workspace, team, connected, selectedStage }: {
+  game: string; workspace: GameOperationWorkspace; team?: OperatorTeam; connected: boolean; selectedStage?: string;
 }) {
   const [incident, setIncident] = useState<GameIncident | null>(null);
   const routeLive = workspace.phase === "active" || workspace.phase === "paused";
-  const canAdvance = routeLive && (!team || (!team.finished && !team.disqualified && Boolean(team.stagePosition)));
+  const canAdvance = routeLive && (!team || (!team.finished && !team.disqualified && team.stagePosition != null
+    && !workspace.clockGates?.[team.stagePosition]));
+  const requestedStage = workspace.stages.find(stage => String(stage.position) === selectedStage
+    && !workspace.clockGates?.[stage.position] && !workspace.removedStages?.includes(stage.position));
   const actions: GameIncident[] = [];
   if (canAdvance) {
     if (!team || team.pointLocked) actions.push("unlock");
     actions.push("skip");
-    if (team && !team.pointLocked) actions.push("credit");
+    if (!team) actions.push("threshold");
+    if (team && !team.pointLocked) actions.push("progress_credit", "credit");
   }
   if (team && workspace.phase !== "waiting" && workspace.phase !== "unavailable") {
     if (!team.disqualified) actions.push("time");
@@ -130,6 +143,6 @@ export function IncidentPanel({ game, workspace, team, connected }: {
         </button>)}
       </div> : <p className="ops-empty">Действия с маршрутом доступны после старта.</p>}
     {incident && !workspace.resultsConfirmed && <IncidentForm key={incident} game={game} workspace={workspace} team={team}
-      incident={incident} connected={connected} cancel={() => setIncident(null)} />}
+      incident={incident} connected={connected} selectedStage={requestedStage?.position.toString()} cancel={() => setIncident(null)} />}
   </section>;
 }

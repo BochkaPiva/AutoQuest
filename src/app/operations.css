@@ -250,6 +250,23 @@ body:has(.work-shell) > .bottom-nav, .app-content:has(.work-shell) > .site-heade
 .work-shell .ops-detail-actions { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:4px; }
 .ops-roster summary { padding:10px 0; cursor:pointer; font-weight:650; }
 .ops-roster summary span { color:var(--subtle); font-weight:450; }
+.ops-stage-progress { display:grid; gap:4px; min-width:0; }
+.ops-stage-progress h3 { margin:0 0 6px; font-size:1rem; }
+.ops-stage-progress-row { border-bottom:1px solid var(--line); }
+.ops-stage-progress-row > button {
+  display:grid; grid-template-columns:minmax(0,1fr) auto 16px; align-items:center; gap:12px;
+  width:100%; min-height:52px; border:0; background:none; color:inherit; text-align:left; font:inherit; cursor:pointer;
+  padding:8px 0;
+}
+.ops-stage-progress-row > button > span:first-child { display:grid; grid-column:1; overflow-wrap:anywhere; }
+.ops-stage-progress-row > button > svg { grid-column:3; width:16px; transition:transform 150ms ease; }
+.ops-stage-progress-row > button[aria-expanded="true"] > svg { transform:rotate(90deg); }
+.ops-stage-progress-row small { color:var(--subtle); }
+.ops-stage-progress-detail { padding:0 0 12px; }
+.ops-stage-progress-detail ul { margin:8px 0; padding:0; list-style:none; }
+.ops-stage-progress-detail li { display:flex; flex-wrap:wrap; gap:5px 10px; align-items:baseline; padding:6px 0; }
+.ops-stage-progress-detail li > span { margin-inline-start:auto; }
+@media (prefers-reduced-motion: reduce) { .ops-stage-progress-row > button > svg { transition:none; } }
 .work-shell .ops-workspace > :is(.ops-compose,.ops-journal,.ops-incidents) { padding:22px var(--work-edge); }
 .work-shell .ops-message { max-width:none; }
 .work-shell .ops-message-audience { grid-row:2; }

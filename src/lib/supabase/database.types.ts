@@ -39,6 +39,9 @@ export type Database = {
 "answer_team_join":
 { Args: { "accept": boolean,"request": string }; Returns: string
                            },
+"apply_game_stage_relief":
+{ Args: { "action": string,"game": string,"reason": string,"request_id": string,"stage": number,"team"?: string,"value": number,"version": number }; Returns: string
+                           },
 "apply_to_team":
 { Args: { "team": string }; Returns: string
                            },
@@ -187,6 +190,9 @@ export type Database = {
                            },
 "game_operation_workspace":
 { Args: { "game": string }; Returns: Json
+                           },
+"game_operator_team_stages":
+{ Args: { "game": string,"stage"?: number,"team": string }; Returns: Json
                            },
 "game_push_enabled":
 { Args: { "device": string,"game": string }; Returns: boolean

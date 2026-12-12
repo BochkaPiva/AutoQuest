@@ -87,6 +87,8 @@ const incidentErrors: Record<string, string> = {
   invalid_player: "Игрока нет в утверждённом составе.",
   duplicate: "Код уже засчитан.",
   already_changed: "Это изменение уже действует.",
+  invalid_threshold: "Новый порог должен быть ниже действующего и не меньше одного кода.",
+  invalid_credit: "Можно добавить не больше, чем осталось до порога.",
 };
 
 export async function resolveIncident(game: string, requestId: string, form: FormData): Promise<Feedback & { stale?: boolean }> {
@@ -99,12 +101,15 @@ export async function resolveIncident(game: string, requestId: string, form: For
   const version = Number(rawVersion);
   const reason = form.get("reason");
   const code = form.get("code");
+  const value = form.get("relief");
+  const isRelief = action === "threshold" || action === "progress_credit";
   if (!isGameId(game) || !isGameId(requestId) || !gameIncidents.includes(action) || rawVersion === null
     || !Number.isInteger(version) || version < 0 || version > 2_147_483_647
     || (team !== null && (typeof team !== "string" || !isGameId(team)))
     || (player !== null && (typeof player !== "string" || !isGameId(player)))
     || (stage !== null && (typeof stage !== "string" || !/^[1-9]\d?$/.test(stage)))
     || (minutes !== null && (typeof minutes !== "string" || !/^-?\d{1,4}$/.test(minutes) || Math.abs(Number(minutes)) > 1440))
+    || (isRelief && (typeof value !== "string" || !/^(?:[1-9]\d?|100)$/.test(value) || stage === null))
     || typeof reason !== "string" || !reason.trim() || reason.length > 400
     || (code !== null && (typeof code !== "string" || !/^[A-Z0-9]{5}$/i.test(code.trim())))) {
     return { error: "Проверьте выбранное действие и причину." };
@@ -112,7 +117,10 @@ export async function resolveIncident(game: string, requestId: string, form: For
   const supabase = await serverSupabase();
   const session = await supabase?.auth.getClaims();
   if (!supabase || !session?.data?.claims.sub) return { error: "Войдите снова, чтобы продолжить." };
-  const { data, error } = await supabase.rpc("resolve_game_incident", {
+  const { data, error } = isRelief ? await supabase.rpc("apply_game_stage_relief", {
+    game, request_id: requestId, version, action, stage: Number(stage), value: Number(value), reason: reason.trim(),
+    ...(team ? { team } : {}),
+  }) : await supabase.rpc("resolve_game_incident", {
     game, request_id: requestId, version, action, team, player,
     stage: stage === null ? null : Number(stage), reason: reason.trim(),
     code: typeof code === "string" ? code.trim().toUpperCase() : null, seconds: minutes === null ? null : Number(minutes) * 60,
