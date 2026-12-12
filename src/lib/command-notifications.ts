@@ -10,7 +10,7 @@ export type NoticeScope = keyof typeof noticeAudiences;
 export type NoticeChannel = "editorial" | "push" | "telegram";
 export type NoticePreferences = { editorial: boolean; push: boolean; telegram: boolean; telegramConnected: boolean };
 export type NoticeCounts = { inbox: number; push: number; telegram: number; deferred: number };
-export type PlayerNotice = { id: string; title: string; body: string; path: string; sentAt: string; read: boolean; scope: NoticeScope };
+export type PlayerNotice = { id: string; title: string; body: string; path: string; sentAt: string; read: boolean; scope: NoticeScope | "game_review" };
 export type CommandNoticeWorkspace = {
   owner: boolean; fresh: boolean; cities: { slug: string; name: string }[];
   games: { id: string; title: string; city: string; startsAt: string; phase: string | null }[];

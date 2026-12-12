@@ -4,7 +4,7 @@ import { WorkspaceLink } from "@/components/workspace-transition";
 import { SelectField } from "@/components/select-field";
 import { AdminFactor } from "./admin-factor";
 import type { CityAdministration } from "@/lib/city-administration";
-import type { BuilderWorkspace } from "@/lib/game-builder";
+import type { BuilderDraft } from "@/lib/game-builder";
 import { isGameId } from "@/lib/game-registration";
 import type { requirePlayer } from "@/lib/supabase/profile-session";
 import { AddCity, type CityEvent } from "./city-access";
@@ -27,7 +27,7 @@ const playerStates = { active: "Активен", restricted: "Ограничен
 const gameStates = { draft: "Черновик", pending: "На проверке", published: "Опубликована", changes_requested: "Возвращена", hidden: "Скрыта", archived: "В архиве" };
 const kinds = { ranked: "Зачётная", test: "Тестовая" };
 const journalKinds = { access: "Назначения и доступ", game: "Модерация игр", crew: "Заявки экипажей" };
-const reviewViews = { preview: "Предпросмотр игрока", stage: "Этап маршрута", codes: "Коды этапа", media: "Материалы этапа", history: "История решений" };
+const reviewViews = { preview: "Проверка игры", stage: "Этап маршрута", codes: "Коды этапа", media: "Материалы этапа", history: "История решений" };
 
 function allowed(values: Record<string, string>, value?: string) {
   return value && Object.hasOwn(values, value) ? value : undefined;
@@ -142,10 +142,10 @@ export async function PlatformControl({ workspace, owner, query }: {
   const detailId = section === "games" ? row?.gameId : row?.id;
   const [details, route] = await Promise.all([
     detailId && isGameId(detailId) && section !== "history" ? supabase.rpc("command_item", { section, item: detailId }) : null,
-    row?.status === "pending" && section === "game_review" ? supabase.rpc("game_builder_workspace", { draft: row.id }) : null,
+    row?.status === "pending" && section === "game_review" ? supabase.rpc("game_draft_review_preview", { draft: row.id }) : null,
   ]);
   const detail = (details?.data ?? {}) as ControlDetail;
-  const draft = (route?.data as BuilderWorkspace | null)?.draft;
+  const draft = route?.data as BuilderDraft | null | undefined;
   const subtitle = section === "players" ? `${data?.total ?? 0} аккаунтов` : section === "teams" ? `${data?.total ?? 0} действующих экипажей`
     : section === "requests" ? `${data?.pending ?? 0} требуют решения`
     : section === "game_review" ? `${data?.pending ?? 0} маршрутов ожидают решения`
@@ -191,7 +191,8 @@ export async function PlatformControl({ workspace, owner, query }: {
             {section === "requests" && <RequestDetail row={row} detail={detail} destination={destination} />}
             {section === "teams" && <CrewDetail row={row} detail={detail} />}
             {section === "games" && <GameDetail row={row} detail={detail} ownNickname={nickname} destination={destination} />}
-            {section === "game_review" && <ReviewDetail row={row} draft={draft} detail={detail} fields={{ ...fields, page: page > 1 ? String(page) : undefined }} view={view} step={query.step} destination={destination} />}
+            {section === "game_review" && <ReviewDetail row={row} draft={draft} detail={detail} fields={{ ...fields, page: page > 1 ? String(page) : undefined }}
+              view={view} step={query.step} destination={destination} ownDraft={Boolean(nickname && row.nickname === nickname)} />}
             {section === "history" && <JournalEvent back={back} title={eventTitle(row)}><EventDetail row={row} /></JournalEvent>}
           </>}
         </aside> : wanted && <aside className="control-inspector"><EmptyState>Запись недоступна.</EmptyState><Link href={back}>К списку</Link></aside>}

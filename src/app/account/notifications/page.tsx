@@ -52,7 +52,7 @@ export default async function NotificationsPage() {
             <h3>{notice.title}</h3>
             <p>{notice.body}</p>
             <NoticeLink notice={notice.id} className="player-button player-button-secondary" href={notice.path}>
-              {notice.scope === "game_active" ? "Открыть игровую комнату" : "К играм"}
+              {notice.scope === "game_review" ? "Открыть согласование" : notice.scope === "game_active" ? "Открыть игровую комнату" : "К играм"}
             </NoticeLink>
           </div>
         </article>)}

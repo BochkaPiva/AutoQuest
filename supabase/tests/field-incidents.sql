@@ -52,6 +52,81 @@ insert into madzone.game_operators values ('d1150000-0000-4000-8000-000000000020
 insert into madzone.telegram_connections (player_id, chat_id, label)
 values ('d1150000-0000-4000-8000-000000000002', 150001, 'Север · приёмка');
 
+savepoint crew_clock_gates;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north uuid := 'd1150000-0000-4000-8000-000000000011';
+  player text := 'd1150000-0000-4000-8000-000000000002';
+  other_player text := 'd1150000-0000-4000-8000-000000000003';
+  operator text := 'd1150000-0000-4000-8000-000000000001';
+  started_at timestamptz := statement_timestamp() - interval '4 minutes';
+  live jsonb;
+  held interval;
+  elapsed integer;
+begin
+  delete from madzone.game_stage_points where game_id = run_id and stage_position = 1;
+  delete from madzone.game_codes where game_id = run_id and stage_position in (1,5);
+  insert into madzone.game_stages(game_id, position, title, task)
+    values (run_id,6,'Продолжение','Спроси код у агента'), (run_id,7,'Финиш','Найди последний код');
+  insert into madzone.game_codes(game_id, stage_position, code) values (run_id,7,'IN007');
+  insert into madzone.game_stage_clock_gates values
+    (run_id,1,'start',' Готов  01 '), (run_id,5,'pause','Очередь'), (run_id,6,'start','Вперёд');
+  update madzone.game_routes set intro = 'Вступление маршрута' where game_id = run_id;
+  insert into madzone.game_run_control(game_id, started_at, version) values (run_id, started_at, 1);
+
+  perform set_config('request.jwt.claim.sub', player, true);
+  live := public.game_room(run_id);
+  assert live->'stage'->>'clockGate' = 'start';
+  assert live->'stage'->>'intro' = 'Вступление маршрута';
+  assert live->'crewClock' = '{"elapsedSeconds":0,"state":"waiting"}'::jsonb;
+  assert live::text not like '%Готов%';
+  assert public.submit_game_room_riddle(run_id,1,'Готов 01')->>'result' = 'incorrect';
+  live := public.submit_game_room_riddle(run_id,1,' гОТОВ  01 ');
+  assert live->>'result' = 'gate_passed';
+  assert live->'room'->'stage'->>'position' = '3';
+  assert live->'room'->'crewClock'->>'state' = 'running';
+  assert public.submit_game_room_riddle(run_id,1,' Готов  01 ')->>'result' = 'stage_changed';
+  assert not exists (select 1 from madzone.room_riddle_solves where game_id = run_id and team_id = north);
+
+  assert public.submit_game_room_code(run_id,3,'IN002')->>'result' = 'accepted';
+  assert public.game_room(run_id)->'stage'->>'clockGate' = 'pause';
+  perform set_config('request.jwt.claim.sub', operator, true);
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),1,'skip',north,5,'Код заглушки') = 'clock_gate';
+  perform set_config('request.jwt.claim.sub', player, true);
+  live := public.submit_game_room_riddle(run_id,5,'очередь');
+  assert live->>'result' = 'gate_passed';
+  assert live->'room'->'stage'->>'position' = '6';
+  assert live->'room'->'crewClock'->>'state' = 'held';
+  perform set_config('request.jwt.claim.sub', other_player, true);
+  assert public.game_room(run_id)->'crewClock'->>'state' = 'waiting';
+  assert public.submit_game_room_riddle(run_id,1,' Готов  01 ')->>'result' = 'gate_passed';
+  assert public.game_room(run_id)->'crewClock'->>'state' = 'running';
+
+  update madzone.game_run_control set paused_at = clock_timestamp() where game_id = run_id;
+  perform set_config('request.jwt.claim.sub', player, true);
+  assert public.submit_game_room_riddle(run_id,6,'Вперёд')->>'result' = 'paused';
+  assert public.game_room(run_id)->'crewClock'->>'state' = 'held';
+  -- Move the simulated effective clock forward 30s with 60s of separate global pauses.
+  update madzone.room_progress p set crew_held_since = p.crew_held_since - interval '30 seconds'
+    where p.game_id = run_id and p.team_id = north;
+  update madzone.game_run_control c set started_at = c.started_at - interval '60 seconds',
+    paused_at = null, paused_for = interval '60 seconds' where c.game_id = run_id;
+  update madzone.room_progress p set crew_held_since = p.crew_held_since - interval '60 seconds'
+    where p.game_id = run_id and p.team_id = north;
+  select p.crew_held into held from madzone.room_progress p where p.game_id = run_id and p.team_id = north;
+  assert public.submit_game_room_riddle(run_id,6,'Вперёд')->>'result' = 'gate_passed';
+  select p.crew_held - held into held from madzone.room_progress p where p.game_id = run_id and p.team_id = north;
+  assert held between interval '30 seconds' and interval '31 seconds';
+  assert public.submit_game_room_code(run_id,7,'IN007')->'room'->>'phase' = 'finished';
+  select finished.elapsed_seconds into elapsed
+    from madzone.live_game_result_standings(run_id, started_at - interval '60 seconds') finished where finished.team_id = north;
+  assert elapsed = (public.game_room(run_id)->'crewClock'->>'elapsedSeconds')::integer;
+  assert elapsed < 2;
+end;
+$$;
+rollback to crew_clock_gates;
+
 savepoint route_content_checks;
 update madzone.game_routes set intro = 'Ночная смена' where game_id = 'd1150000-0000-4000-8000-000000000020';
 update madzone.game_stage_points

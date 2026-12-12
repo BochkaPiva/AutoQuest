@@ -128,8 +128,9 @@ export function NotificationPanel({ className }: { className: string }) {
                 <ChevronRight aria-hidden="true" />
               </Link>
             </li>)}{notices.map(notice => <li key={notice.id}>
-              <NoticeLink notice={notice.id} href={`/account/notifications#notice-${notice.id}`} onNavigate={followLink}>
-                <span><small>{notice.read ? "Командование" : "Новое сообщение"}</small><strong>{notice.title}</strong></span>
+              <NoticeLink notice={notice.id} href={notice.scope === "game_review" ? notice.path : `/account/notifications#notice-${notice.id}`} onNavigate={followLink}>
+                <span><small>{notice.scope === "game_review" ? notice.title : notice.read ? "Командование" : "Новое сообщение"}</small>
+                  <strong>{notice.scope === "game_review" ? notice.body : notice.title}</strong></span>
                 <ChevronRight aria-hidden="true" />
               </NoticeLink>
             </li>)}</ul>

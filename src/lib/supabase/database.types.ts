@@ -167,6 +167,9 @@ export type Database = {
 "game_cities":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"game_draft_review_preview":
+{ Args: { "draft": string }; Returns: Json
+                           },
 "game_media_author":
 { Args: { "draft": string,"medium": string,"writing"?: boolean }; Returns: Json
                            },

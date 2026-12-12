@@ -34,6 +34,8 @@ export function surrenderPenalty(timerSeconds: number, threshold: number, credit
 export const defaultStageCompletion: StageCompletion = {
   threshold: null, skipLimit: 0, skipPenaltyMinutes: 0, surrenderAfterMinutes: null,
 };
+export type ClockGate = "start" | "pause";
+export const clockGateLabels = { start: "Запуск часов экипажа", pause: "Пауза часов экипажа" } as const;
 export type BuilderStage = {
   id: string;
   title: string;
@@ -46,6 +48,7 @@ export type BuilderStage = {
   riddle: string;
   reviewSolution?: string;
   answers: string[];
+  clockGate?: ClockGate;
   codes: BuilderCode[];
   codePlan?: CodePlan;
   hint: string;
@@ -91,7 +94,7 @@ export const builderStatus = {
   draft: "Черновик", published: "Опубликована", pending: "На согласовании",
   changes_requested: "На доработке", rejected: "Отклонена", archived: "В архиве",
 } as const;
-export type BuilderDraft = BuilderSummary & { payload: BuilderPayload; canDecide?: boolean; quotaReserved?: boolean };
+export type BuilderDraft = BuilderSummary & { payload: BuilderPayload; reviewer?: boolean; canDecide?: boolean; quotaReserved?: boolean };
 export type BuilderWorkspace = { cities: BuilderCity[]; drafts: BuilderSummary[]; draft: BuilderDraft | null };
 export type BuilderIssue = { field: string; message: string; step?: string };
 
@@ -166,6 +169,16 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   for (const [index, stage] of payload.stages.entries()) {
     const number = index + 1;
     if (!stage.title.trim()) add("stage-title", `Этап ${number}. Укажи название.`, stage.id);
+    if (stage.clockGate) {
+      if (!stage.task.trim()) add("stage-task", `Этап ${number}. Добавь инструкцию экипажу.`, stage.id);
+      if (stage.answers.length !== 1 || !validRiddleAnswer(stage.answers[0]))
+        add("stage-clock-answer", `Этап ${number}. Добавь код заглушки.`, stage.id);
+      if (index === payload.stages.length - 1 ||
+          (stage.clockGate === "pause" && (index === 0 || payload.stages[index + 1]?.clockGate !== "start")) ||
+          (stage.clockGate === "start" && index > 0 && payload.stages[index - 1]?.clockGate !== "pause"))
+        add("stage-clock-order", `Этап ${number}. Поставь запуск в начало маршрута или сразу после паузы. После последней заглушки нужна локация.`, stage.id);
+      continue;
+    }
     if (!stage.task.trim() && !stage.media?.task) add("stage-task", `Этап ${number}. Добавь задание.`, stage.id);
     if (!stage.codes.some(({ isBonus }) => !isBonus)) add("stage-codes", `Этап ${number}. Добавь обязательный код.`, stage.id);
     if (stage.completion) {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Flag } from "lucide-react";
-import type { BuilderWorkspace } from "@/lib/game-builder";
+import type { BuilderDraft } from "@/lib/game-builder";
 import { isGameId } from "@/lib/game-registration";
 import type { requirePlayer } from "@/lib/supabase/profile-session";
 import { EmptyState, StatusLabel } from "./command-desk";
@@ -13,8 +13,8 @@ import type { AdminQuery } from "./platform-control";
 const pageSize = 20;
 const views = new Set(["preview", "stage", "codes", "media", "history"]);
 
-export async function CityGameReview({ city, supabase, query }: {
-  city: string; supabase: Awaited<ReturnType<typeof requirePlayer>>["supabase"]; query: AdminQuery;
+export async function CityGameReview({ city, supabase, query, nickname }: {
+  city: string; supabase: Awaited<ReturnType<typeof requirePlayer>>["supabase"]; query: AdminQuery; nickname?: string | null;
 }) {
   const item = isGameId(query.item) ? query.item : undefined;
   const requestedPage = Number(query.page);
@@ -28,8 +28,8 @@ export async function CityGameReview({ city, supabase, query }: {
   const result = await supabase.rpc("city_game_review", { city, item, reviewed: Boolean(tab), page_offset: (page - 1) * pageSize });
   const data = result.data as { rows: ControlRow[]; item: ControlRow | null; history: ControlDetail["history"] } | null;
   const row = data?.item;
-  const route = row?.status === "pending" ? await supabase.rpc("game_builder_workspace", { draft: row.id }) : null;
-  const draft = (route?.data as BuilderWorkspace | null)?.draft;
+  const route = row?.status === "pending" ? await supabase.rpc("game_draft_review_preview", { draft: row.id }) : null;
+  const draft = route?.data as BuilderDraft | null | undefined;
 
   return <main className="control control-city-review" id="main" data-detail={Boolean(item)}>
     <div className="control-body">
@@ -56,7 +56,8 @@ export async function CityGameReview({ city, supabase, query }: {
           </div>
           {item && <aside className="control-inspector" aria-label="Маршрут">
             {row && !route?.error ? <ReviewDetail row={row} draft={draft} detail={{ history: data.history }} fields={fields}
-              view={view} step={query.step} destination={destination} /> : <EmptyState>Маршрут недоступен.</EmptyState>}
+              view={view} step={query.step} destination={destination} ownDraft={Boolean(nickname && row.nickname === nickname)} />
+              : <EmptyState>Маршрут недоступен.</EmptyState>}
           </aside>}
         </div>
       </>}

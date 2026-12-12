@@ -149,6 +149,22 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
   function changeCode(index: number, patch: Partial<BuilderCode>) {
     update({ codes: stage.codes.map((code, indexAt) => indexAt === index ? { ...code, ...patch } : code) });
   }
+  if (stage.clockGate) return <section className="builder-fields builder-flow-body">
+    <label className="builder-field">Название этапа
+      <input id={`${stage.id}-stage-title`} value={stage.title} maxLength={100} onChange={event => update({ title: event.target.value })} />
+    </label>
+    <label className="builder-field">Что увидит экипаж
+      <textarea id={`${stage.id}-stage-task`} value={stage.task} rows={3} maxLength={2500} onChange={event => update({ task: event.target.value })} />
+    </label>
+    <div className="builder-field">
+      <label htmlFor={`${stage.id}-stage-clock-answer`}>Код заглушки</label>
+      <input id={`${stage.id}-stage-clock-answer`} aria-describedby={`${stage.id}-clock-answer-hint`} value={stage.answers[0] ?? ""}
+        autoCapitalize="none" autoComplete="off" spellCheck={false}
+        maxLength={maxRiddleAnswerLength * 2}
+        onChange={event => update({ answers: [[...event.target.value].slice(0, maxRiddleAnswerLength).join("")] })} />
+      <small id={`${stage.id}-clock-answer-hint`}>Подойдёт слово или число. Регистр букв не важен. Пробелы и знаки должны совпасть.</small>
+    </div>
+  </section>;
   return <>
     <section className="builder-fields builder-flow-body" hidden={tab !== "task"}>
       <label className="builder-field">Название этапа

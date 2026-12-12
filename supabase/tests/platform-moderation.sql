@@ -312,12 +312,38 @@ begin
   assert public.command_launches('desk-test') = '[]'::jsonb;
   assert public.game_builder_workspace(draft)->'draft'->>'reviewer' = 'true';
   v := v + 1;
+  assert public.game_draft_review_preview(draft)->>'canDecide' = 'true';
+  assert exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n
+    where n->>'id' = draft::text and n->>'scope' = 'game_review' and n->>'read' = 'false');
+  perform public.mark_player_notice_read(draft);
+  assert exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n
+    where n->>'id' = draft::text and n->>'read' = 'true');
+  perform set_config('request.jwt.claims',player_claims,true);
+  assert public.game_draft_review_preview(draft) is null;
+  assert not exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n where n->>'id' = draft::text);
+  begin
+    perform public.review_game_draft(draft,v,true);
+    raise exception 'unassigned author could publish';
+  exception when insufficient_privilege then assert sqlerrm = 'city_review_forbidden'; end;
+  perform set_config('request.jwt.claims',owner_claims,true);
+  begin
+    update madzone.game_drafts set author_id = (select auth.uid()), quota_state = null where id = draft;
+    assert public.city_game_review('desk-test',draft)->'item'->>'status' = 'pending';
+    assert public.game_draft_review_preview(draft)->>'canDecide' = 'true';
+    assert public.review_game_draft(draft,v,true) = 'ok';
+    assert (select published from madzone.games g where g.id = game);
+    assert public.game_draft_review_preview(draft) is null;
+    assert not exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n where n->>'id' = draft::text);
+    raise sqlstate 'MZ004';
+  exception when sqlstate 'MZ004' then null;
+  end;
 
   insert into madzone.game_media(id,draft_id,stage_id,slot,mime,bytes,ready)
   values (medium,draft,(payload->'stages'->0->>'id')::uuid,'task','image/png',50,true);
   insert into madzone.city_admins(city_slug,player_id,factor_id) values ('desk-other',deputy,city_factor);
   perform set_config('request.jwt.claims',city_claims,true);
   assert public.city_game_review('desk-other',draft)->'item' = 'null'::jsonb;
+  assert public.game_draft_review_preview(draft) is null;
   assert public.game_builder_workspace(draft)->'draft' = 'null'::jsonb;
   assert public.game_media_author(draft,medium) is null;
   assert public.game_media_author(draft,intro_medium) is null;
@@ -363,6 +389,7 @@ begin
   end;
   perform set_config('request.jwt.claims',owner_claims,true);
   assert public.game_builder_workspace(draft)->'draft'->>'canDecide' = 'false';
+  assert public.game_draft_review_preview(draft)->>'canDecide' = 'false';
   begin
     perform public.review_game_draft(draft,v,true);
     raise exception 'platform observer could publish';
@@ -379,6 +406,9 @@ begin
   assert public.game_builder_workspace(draft)->'draft'->>'reviewNote' = 'Уточни формулировку';
   v := (public.game_builder_workspace(draft)->'draft'->>'version')::integer;
   game := public.game_builder_publish(draft,v);
+  perform set_config('request.jwt.claims',owner_claims,true);
+  assert exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n
+    where n->>'id' = draft::text and n->>'read' = 'false');
   perform set_config('request.jwt.claims',city_claims,true);
   begin
     perform public.review_game_draft(draft,v - 1,true);
