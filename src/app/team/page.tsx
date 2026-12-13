@@ -7,7 +7,6 @@ import { DemoRunSummary } from "@/components/demo-run-summary";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
 import { PlayerCard } from "@/components/player-card";
-import { NotificationPanel } from "@/components/notification-panel";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { countLabel } from "@/lib/count-label";
 import { playerHandle } from "@/lib/player-identity";
@@ -48,16 +47,6 @@ type TeamPlayerWorkspace = {
 };
 const xpFormat = new Intl.NumberFormat("ru");
 
-function CrewMobileTools() {
-  return <div className="mobile-theme">
-    <NotificationPanel className="header-utility" />
-  </div>;
-}
-
-function CrewHeader() {
-  return <header className="crew-heading"><h1>Команда</h1><CrewMobileTools /></header>;
-}
-
 function CrewSheet({ team, details, profile, saved, players }: {
   team: Crew; details: CrewDetails | null; profile: TeamProfile | null; saved: boolean; players: TeamPlayerWorkspace | null;
 }) {
@@ -84,7 +73,6 @@ function CrewSheet({ team, details, profile, saved, players }: {
           </div>
         </div>
         <div className={styles.coverTools}>
-          <CrewMobileTools />
           {canManage && <TeamManagement editable={!!profile} invite={<TeamInviteSearch />}
             guest={players ? <TeamGuestInvite games={players.games} /> :
               <p className="form-note" role="alert">Не удалось загрузить список игр. <a href="/team">Повторить</a></p>}
@@ -139,10 +127,6 @@ function CrewEmpty({ workspace, canJoin, creation }: { workspace: Workspace; can
   const hasInvites = Boolean(workspace?.invites.length);
   return (
     <>
-      <div className="crew-empty-top">
-        <Link href="/games" aria-label="MADZONE, афиша игр"><Image src="/brand/monogram.webp" alt="" width={58} height={34} /></Link>
-        <CrewMobileTools />
-      </div>
       <section className="crew-empty" aria-labelledby="crew-empty-title">
         <Image className="crew-shum" src="/images/shum.webp" alt="" width={310} height={249} preload />
         <div className="crew-empty-content">
@@ -180,7 +164,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <main className={`crew-frame ${styles.workspace}`} id="main">
       {reply.error || !workspace ? (
-        <><CrewHeader /><form className="games-load-error" action="/team">
+        <><h1>Команда</h1><form className="games-load-error" action="/team">
           <p className="form-note error" role="alert">Не удалось загрузить команду.</p>
           <button className="button secondary">Повторить загрузку</button>
         </form></>

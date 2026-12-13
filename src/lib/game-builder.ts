@@ -59,6 +59,7 @@ export type BuilderStage = {
 };
 
 export type BuilderPayload = {
+  cover?: import("./game-covers").GameCover;
   title: string;
   summary: string;
   intro?: string;

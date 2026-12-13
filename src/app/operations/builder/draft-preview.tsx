@@ -2,6 +2,7 @@
 
 import { AlertTriangle, ArrowRight, Check, Lightbulb, MapPin, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useDialogMotion } from "@/components/use-dialog-motion";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { CrewClock, GameTimer, StageSegments } from "@/components/game-parts";
 import { SelectField } from "@/components/select-field";
@@ -60,6 +61,9 @@ function PreviewHint({ draft, delay, text, media, label }: {
 function CompletionPreview({ rule, found, total, closeStage }: {
   rule: StageCompletion; found: number; total: number; closeStage: (penaltySeconds: number) => void;
 }) {
+  const confirmation = useRef<HTMLDialogElement>(null);
+  useDialogMotion(confirmation);
+  const [action, setAction] = useState<"skip" | "surrender">("skip");
   const [skipped, setSkipped] = useState(0);
   const [remaining, setRemaining] = useState<number | null>(() =>
     rule.surrenderAfterMinutes === null ? null : rule.surrenderAfterMinutes * 60);
@@ -77,20 +81,39 @@ function CompletionPreview({ rule, found, total, closeStage }: {
     }, 1000);
     return () => clearInterval(timer);
   }, [rule.surrenderAfterMinutes]);
-  return <section className="builder-fields builder-completion">
-    <h3>Сдача локации</h3>
-    <p>Порог {Math.min(target, found + skipped)} / {target}</p>
+  const canSkip = !ready && skipped < rule.skipLimit;
+  function ask(next: "skip" | "surrender") {
+    setAction(next);
+    confirmation.current?.showModal();
+  }
+  function confirm() {
+    if (!confirmation.current?.open || ready) return;
+    confirmation.current.close();
+    if (action === "skip" && canSkip) setSkipped(skipped + 1);
+    if (action === "surrender" && remaining === 0) closeStage(skippedPenalty + timerPenalty);
+  }
+  return <section className="builder-run-completion" aria-label="Сдача локации">
+    <div className="builder-section-row">
+      <span>Для сдачи</span><strong>{Math.min(target, found + skipped)} / {target}</strong>
+    </div>
     {skipped > 0 && <p>Сливов использовано: {skipped}. Штраф +{skipped * rule.skipPenaltyMinutes} мин.</p>}
     {!ready && remaining !== null && remaining > 0 && <p className="builder-muted">
       Можно сдаться через {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
     </p>}
+    {canSkip && <button className="builder-secondary" type="button" aria-haspopup="dialog"
+      onClick={() => ask("skip")}>Слить один код<span>+{rule.skipPenaltyMinutes} мин</span></button>}
+    {!ready && remaining === 0 && <button className="builder-secondary" type="button" aria-haspopup="dialog"
+      onClick={() => ask("surrender")}>Сдаться<span>+{timeOnRoute(timerPenalty)}</span></button>}
     <button className="builder-primary" type="button" disabled={!ready} onClick={() => closeStage(skippedPenalty)}>Сдать локацию</button>
-    {!ready && skipped < rule.skipLimit && <button className="builder-secondary" type="button"
-      onClick={() => setSkipped(skipped + 1)}>Слить один код</button>}
-    {!ready && remaining === 0 && <>
-      <p className="builder-muted">Штраф за сдачу по таймеру +{timeOnRoute(timerPenalty)}</p>
-      <button className="builder-secondary" type="button" onClick={() => closeStage(skippedPenalty + timerPenalty)}>Сдаться</button>
-    </>}
+    <dialog ref={confirmation} data-confirmation="" className="builder-dialog" aria-label={action === "skip" ? "Слить один код" : "Сдаться"}>
+      <h2>{action === "skip" ? "Слить один код?" : "Сдаться?"}</h2>
+      {action === "skip" ? <p>В порог зачтётся один код. Штраф +{rule.skipPenaltyMinutes} мин. Останется сливов — {Math.max(0, rule.skipLimit - skipped - 1)}.</p>
+        : <p>Экипаж перейдёт дальше. К зачётному времени добавится +{timeOnRoute(timerPenalty)}.</p>}
+      <div className="builder-dialog-actions">
+        <button type="button" className="builder-secondary" onClick={() => confirmation.current?.close()}>Отмена</button>
+        <button type="button" className="builder-primary" onClick={confirm}>Подтвердить</button>
+      </div>
+    </dialog>
   </section>;
 }
 
@@ -149,7 +172,7 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
       <div className="builder-section-row"><span>Этап {String(position).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
         <span className="builder-badge">{stage.clockGate === "pause" ? "Пауза часов" : stage.clockGate === "start" ? "Запуск часов"
           : unlocked ? showIntro ? "Вступление" : showPoint ? "Локация" : "Поиск кодов" : "Загадка"}</span></div>
-      <StageSegments completed={complete ? position : position - 1} current={position} total={total} label="Маршрут тестового прогона" />
+      <StageSegments steps completed={complete ? position : position - 1} current={position} total={total} label="Маршрут тестового прогона" />
     </div>
     {showIntro && <div>
       <h3>Вступление</h3>
@@ -183,8 +206,6 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
     </>}
     {primaryMedia && <GameMediaPlayer key={primaryMedia.id} asset={primaryMedia}
       url={draftMediaUrl(draft, primaryMedia.id)} label={unlocked ? "Задание" : "Загадка"} />}
-    {unlocked && !complete && stage.completion && <CompletionPreview rule={stage.completion} found={progress}
-      total={required.length} closeStage={cost => { setPenalty(cost); setClosed(true); }} />}
     {complete ? <>
       <p className="builder-success" role="status"><Check aria-hidden="true" />Этап пройден</p>
       {penalty > 0 && <p className="builder-muted">Штраф за этап +{timeOnRoute(penalty)}</p>}
@@ -240,6 +261,8 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
       .filter(({ hint }) => hint.phase === (unlocked ? "search" : "riddle") && (hint.text.trim() || hint.media))
       .sort((a, b) => a.hint.delaySeconds - b.hint.delaySeconds).map(({ hint, index }) => <PreviewHint key={hint.id}
         draft={draft} label={`Подсказка ${index + 1}`} text={hint.text} delay={hint.delaySeconds} media={hint.media} />)}
+    {unlocked && !complete && stage.completion && <CompletionPreview rule={stage.completion} found={progress}
+      total={required.length} closeStage={cost => { setPenalty(cost); setClosed(true); }} />}
     </div>
   </section>;
 }

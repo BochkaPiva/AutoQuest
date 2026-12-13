@@ -1,9 +1,11 @@
 "use client";
 
+import { GameCard } from "@/components/game-card";
+import { gameCover } from "@/lib/game-covers";
 import Link from "next/link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import Image from "next/image";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, ChevronRight, Clock3, Copy, Eye, File, GripVertical,
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Eye, File, GripVertical,
   LayoutGrid, MapPin, MoreHorizontal, Pause, Play, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
@@ -447,7 +449,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const pageTitle = panel === "stage" ? "Маршрут" : panel === "preview" ? "Прогон" : "Конструктор";
   const date = payload.startsAt ? new Date(payload.startsAt + ":00Z") : undefined;
   const displayDate = date && !Number.isNaN(date.valueOf())
-    ? new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", timeZone: "UTC" }).format(date) : undefined;
+    ? new Intl.DateTimeFormat("ru", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(date) : undefined;
   const keepMessage = draft.localSaved ? "Правки сохранены на устройстве" : "Правки в этой вкладке";
   const saveMessages = {
     saved: "Сохранено", waiting: "Сохраняем…", saving: "Сохраняем…", retry: `${keepMessage} · повторяем`,
@@ -598,26 +600,19 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         </fieldset>
         {announcementStep !== "card" && <FlowPrompt key={announcementStep} scene={announcementStep} tip={currentAnnouncement.tip} />}
         {announcementStep === "card" && <section className="builder-card-review builder-flow-body" aria-label="Предпросмотр афиши">
-          <article className="builder-card" aria-label={title}>
-            <div className="builder-card-cover">
-              <Image src="/images/announcement-night.webp" alt="" fill sizes="(max-width: 899px) 100vw, 780px" />
-            </div>
-            <div className="builder-card-copy">
-              <p>{payload.ranked ? "Зачётный автоквест" : "Автоквест"} · {city.name}</p>
-              <h3>{title}</h3>
-              {(displayDate || payload.durationMinutes > 0) && <ul>
-                {displayDate && <li><CalendarDays />{displayDate}, {payload.startsAt.split("T")[1]}</li>}
-                {payload.durationMinutes > 0 && <li><Clock3 />{payload.durationMinutes} мин</li>}
-              </ul>}
-              {payload.summary.trim() && <p className="builder-card-summary">{payload.summary.trim()}</p>}
-            </div>
-          </article>
-          <dl className="builder-card-facts">
+          <div className="game-catalog-results">
+            <GameCard title={title} image={gameCover(payload).src} status="preview" href="#builder-card-details"
+              date={displayDate ? displayDate + " · " + city.name : city.name} time={payload.startsAt.split("T")[1]} />
+          </div>
+          <dl id="builder-card-details" className="builder-card-facts">
+            <div><dt>Формат</dt><dd>{payload.ranked ? "Зачётный автоквест" : "Автоквест"}</dd></div>
+            {payload.durationMinutes > 0 && <div><dt>Длительность</dt><dd>{payload.durationMinutes} мин</dd></div>}
             {payload.meetingPoint.trim() && <div><dt>Точка сбора</dt><dd>{payload.meetingPoint}</dd></div>}
             <div><dt>Размер экипажа</dt><dd>{payload.minPlayers === payload.maxPlayers ? payload.minPlayers
               : `${payload.minPlayers}–${payload.maxPlayers}`}</dd></div>
             <div><dt>Этапов</dt><dd>{payload.stages.length}</dd></div>
           </dl>
+          {payload.summary.trim() && <p className="builder-card-summary">{payload.summary.trim()}</p>}
           <GamePreparation territory={payload.territory} equipment={payload.equipment} />
           <FlowPrompt scene={announcementStep} tip={currentAnnouncement.tip} />
         </section>}

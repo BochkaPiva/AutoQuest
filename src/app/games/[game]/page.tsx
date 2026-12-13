@@ -1,3 +1,4 @@
+import { gameCover } from "@/lib/game-covers";
 import Image from "next/image";
 import { BackLink } from "@/components/back-link";
 import { WorkspaceLink } from "@/components/workspace-transition";
@@ -50,7 +51,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   return (
     <main className="announcement frame" id="main">
       <header className="announcement-hero">
-        <Image src="/images/announcement-night.webp" alt="" fill
+        <Image src={game ? gameCover(game).src : "/images/factory-7.webp"} alt="" fill
           sizes="(max-width: 850px) 100vw, (max-width: 1280px) 60vw, 740px" preload />
         <div className="announcement-top">
           <BackLink className="announcement-back" href="/games" parents={["/team", "/account/notifications", "/operations/builder", "/operations/admin"]} />

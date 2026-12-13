@@ -35,12 +35,15 @@ declare
   device uuid := 'e1200000-0000-4000-8000-000000000061';
   game uuid := 'e1200000-0000-4000-8000-000000000041';
   pending_id uuid;
+  invite_id uuid;
   active_id uuid;
   finished_id uuid;
   result jsonb;
   job jsonb;
 begin
   assert not has_function_privilege('anon','public.player_notice_feed()','EXECUTE');
+  assert not has_function_privilege('anon','public.player_notification_inbox()','EXECUTE');
+  assert not has_function_privilege('anon','public.clear_player_notifications(uuid[],uuid[])','EXECUTE');
   assert not has_function_privilege('authenticated','public.claim_command_notice_jobs(text,integer)','EXECUTE');
   assert not has_table_privilege('authenticated','madzone.notice_receipts','SELECT');
   assert madzone.notice_due('Asia/Omsk','2026-12-11 20:00Z'::timestamptz) = '2026-12-12 03:00Z'::timestamptz;
@@ -132,6 +135,27 @@ begin
   finished_id := (result->>'id')::uuid;
   assert public.send_command_notice(finished_id)->>'result' = 'sent';
   assert (select player_id from madzone.notice_receipts where notice_id = finished_id) = 'e1200000-0000-4000-8000-000000000004';
+  -- The bell has a separate dismissal state from the real invitation and delivery jobs.
+  insert into madzone.team_invites(team_id,invitee_id) values ('e1200000-0000-4000-8000-000000000051',player)
+    returning id into invite_id;
+  perform set_config('request.jwt.claims', authorization_other, true);
+  perform public.clear_player_notifications(array[pending_id],array[invite_id]);
+  perform set_config('request.jwt.claims', authorization_player, true);
+  assert public.set_player_notice_preference('editorial',true);
+  result := public.player_notification_inbox();
+  assert result->'invites' @> jsonb_build_array(jsonb_build_object('id',invite_id));
+  assert result->'receiptIds' @> jsonb_build_array(pending_id);
+  perform public.clear_player_notifications(array[pending_id,finished_id],array[invite_id]);
+  perform public.clear_player_notifications(array[pending_id,finished_id],array[invite_id]);
+  result := public.player_notification_inbox();
+  assert not result->'invites' @> jsonb_build_array(jsonb_build_object('id',invite_id));
+  assert public.team_workspace()->'invites' @> jsonb_build_array(jsonb_build_object('id',invite_id));
+  assert not public.player_notice_feed() @> jsonb_build_array(jsonb_build_object('id',pending_id));
+  assert result->'receiptIds' @> jsonb_build_array(active_id);
+  assert (select count(*) from madzone.notice_receipts where notice_id = pending_id and dismissed_at is not null) = 1;
+  assert (select count(*) from madzone.notice_delivery_jobs where notice_id = pending_id) = 2;
+  assert (select dismissed_at is null from madzone.notice_receipts where notice_id = finished_id);
+  perform set_config('request.jwt.claims', authorization_city, true);
   result := public.preview_command_notice('game_roster','notice-test',game,'Расписание','Проверьте время встречи');
   assert result->'counts'->>'inbox' = '2', result::text;
   update madzone.city_admins set expires_at = now() - interval '1 hour' where city_slug = 'notice-test';

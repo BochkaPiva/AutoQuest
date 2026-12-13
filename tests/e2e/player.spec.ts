@@ -100,7 +100,9 @@ test("игрок входит по коду, создаёт профиль и о
   await page.setViewportSize({ width: 760, height: 900 });
   expect(await header.evaluate(nav => nav.getBoundingClientRect().right)).toBeLessThanOrEqual(760);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(header).toBeHidden();
+  await expect(header).toBeVisible();
+  await expect(header.getByRole("button", { name: "Уведомления" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Профиль" })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Разделы MADZONE" })).toBeVisible();
 
   await page.goto("/operations/admin");

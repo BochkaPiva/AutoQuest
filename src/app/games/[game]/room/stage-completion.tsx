@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDialogMotion } from "@/components/use-dialog-motion";
 import { timeOnRoute } from "@/lib/game-results";
 import type { StageAction, StageCompletionState } from "@/lib/live-game-room";
@@ -19,23 +19,32 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   useDialogMotion(dialog, "(max-width: 879px)");
   const counted = Math.min(state.threshold, state.found + state.skipped + (state.credited ?? 0));
   const missing = state.threshold - counted;
   const surrenderPenalty = state.surrenderPenaltySeconds ?? 0;
   const ready = counted >= state.threshold;
   const availability = { complete: ready, skip_code: !ready && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
+  const available = state.isLead && availability[action];
+  const canConfirm = available && !disabled && !sending;
   const minutes = Math.floor((remaining ?? 0) / 60);
   const seconds = String((remaining ?? 0) % 60).padStart(2, "0");
 
+  useEffect(() => {
+    if (!available && !sending) dialog.current?.close();
+  }, [available, sending]);
+
   function show(next: StageAction) {
+    if (!state.isLead || !availability[next] || disabled || sending) return;
     setAction(next);
     setFailed(false);
     dialog.current?.showModal();
+    cancel.current?.focus();
   }
 
   async function confirm() {
-    if (sending || disabled || (!availability[action] && !failed)) return;
+    if (!canConfirm) return;
     setSending(true);
     const finished = await submit(action);
     setSending(false);
@@ -57,13 +66,13 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
     </dl>
     {!state.isLead ? <p className="form-note">Сдачу и сливы подтверждает назначенный игрок.</p>
       : <div className="room-completion-actions">
-        <button type="button" className="button primary" disabled={disabled || !ready} onClick={() => show("complete")}>
-          {labels.complete}
-        </button>
         {availability.skip_code && <button type="button" className="button secondary" disabled={disabled}
           onClick={() => show("skip_code")}>{labels.skip_code}</button>}
         {availability.surrender && <button type="button" className="button secondary" disabled={disabled}
           onClick={() => show("surrender")}>{labels.surrender}</button>}
+        <button type="button" className="button primary" disabled={disabled || !ready} onClick={() => show("complete")}>
+          {labels.complete}
+        </button>
       </div>}
     <dialog ref={dialog} className="room-map-dialog" aria-label={labels[action]} data-swipe-sheet="" aria-busy={sending}
       onCancel={event => { if (sending) event.preventDefault(); }}>
@@ -74,9 +83,9 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
       {action === "surrender" && surrenderPenalty > 0 &&
         <p>Кодов до порога — {missing}. К зачётному времени добавится +{timeOnRoute(surrenderPenalty)}.</p>}
       {failed && <p className="form-note error" role="status">Подтверждение не получено. Повтор проверит тот же запрос.</p>}
-      <button type="button" className="button primary" disabled={sending || disabled || (!availability[action] && !failed)}
+      <button type="button" className="button primary" disabled={!canConfirm}
         onClick={() => void confirm()}>{sending ? "Подтверждаем…" : "Подтвердить"}</button>
-      <button type="button" className="button secondary" disabled={sending} onClick={() => dialog.current?.close()}>Назад</button>
+      <button ref={cancel} type="button" className="button secondary" disabled={sending} onClick={() => dialog.current?.close()}>Назад</button>
     </dialog>
   </section>;
 }

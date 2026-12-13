@@ -1,4 +1,4 @@
-body:has(.security-frame) .player-shell-header { display: none; }
+body:has(.security-frame) .profile-return { display: none; }
 .player-page.security-frame { padding-top: 0; }
 .security-top { display: flex; align-items: center; min-height: 64px; }
 .security-form, .password-change { display: grid; align-content: start; gap: 18px; min-width: 0; }
@@ -44,7 +44,7 @@ body:has(.security-frame) .player-shell-header { display: none; }
   .security-show-qr { display: none; }
   .security-desktop-qr { display: block; }
   .security-desktop-qr .security-qr { margin-inline: 0; }
-  .player-page.account-detail:has(.security-setup), .player-shell-header:has(+ .security-frame .security-setup) { max-width: 920px; }
+  .player-page.account-detail:has(.security-setup), .profile-return:has(+ .security-frame .security-setup) { max-width: 920px; }
   .security-form:has(.security-setup) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
   .security-form:has(.security-setup) .security-intro { grid-column: 1/-1; }
 }

@@ -1,10 +1,11 @@
-import { Bell, CalendarDays, Flag, LockKeyhole, Settings as SettingsIcon, UserRound } from "lucide-react";
+import { CalendarDays, Flag, Settings as SettingsIcon } from "lucide-react";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { canOpenDispatch } from "@/lib/game-operations";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { ThemeControl } from "@/components/theme-control";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
+import { AccountSection } from "./account-section";
 import { SignOutButton } from "./sign-out-button";
 
 export const metadata = { title: "Настройки аккаунта" };
@@ -23,13 +24,7 @@ export default async function Settings() {
   return <main id="main" className="player-page account-menu">
     <h1>Настройки</h1>
     <div className="player-two-columns">
-      <PlayerSection title="Аккаунт" className="player-mode-section">
-        <div className="player-stack">
-          <PlayerRow href="/account/edit" icon={UserRound} title="Личные данные" detail="Ник, имя, город" />
-          <PlayerRow href="/account/notifications" icon={Bell} title="Уведомления" detail="Сообщения, Push и ШУМ в Telegram" />
-          <PlayerRow href="/account/security" icon={LockKeyhole} title="Безопасность" detail="Пароль, защита входа и удаление аккаунта" />
-        </div>
-      </PlayerSection>
+      <AccountSection />
       {canOperate && <PlayerSection title="Рабочие режимы" className="player-mode-section">
         <div className="player-stack">
           {Boolean(workspace?.cities.length) &&

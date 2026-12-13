@@ -5,7 +5,7 @@ import { useDialogMotion } from "@/components/use-dialog-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type Ref } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { CodeInput, CrewClock, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
 import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
@@ -86,11 +86,12 @@ function currentOrNewer(next: LiveRoom, current: LiveRoom) {
     || (next.revision === current.revision && next.serverNow >= current.serverNow);
 }
 
-function StageResponseForm({ draftKey, kind, pending, expired, offline, submit, bonusOnly = false, clockGate }: {
+function StageResponseForm({ draftKey, kind, pending, expired, offline, submit, bonusOnly = false, clockGate, children }: {
   draftKey: string; kind: SubmissionKind; pending: boolean; expired: boolean; offline: boolean;
   submit: (value: string) => Promise<boolean>;
   bonusOnly?: boolean;
   clockGate?: LiveStage["clockGate"];
+  children?: ReactNode;
 }) {
   const [draft, setDraft] = useState("");
 
@@ -132,6 +133,7 @@ function StageResponseForm({ draftKey, kind, pending, expired, offline, submit, 
       {pending ? "Проверяем…" : clockGate === "pause" ? "Поставить часы на паузу" : clockGate === "start" ? "Запустить часы"
         : isRiddle ? "Проверить ответ" : offline ? "Сохранить код" : bonusOnly ? "Проверить бонус" : "Проверить код"}
     </button>
+    {children}
   </form>;
 }
 
@@ -203,12 +205,13 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
   </section>;
 }
 
-function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, openHint, actOnStage, pending, expired, offline, lateBonuses }: {
+function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, openHint, actOnStage, pending, expired, offline, lateBonuses, responseFeedback }: {
   game: string; stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean; offline: boolean;
   serverNow: number; penalty: number; actOnStage: (stage: number, action: StageAction) => Promise<boolean>;
   submit: (value: string, stage: number, kind: SubmissionKind) => Promise<boolean>;
   openHint: (stage: number, hint?: string) => Promise<boolean>;
   lateBonuses: boolean;
+  responseFeedback: ReactNode;
 }) {
   const [hintOpen, setHintOpen] = useState(false);
   const [hintPending, setHintPending] = useState(false);
@@ -256,6 +259,7 @@ function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, op
   const slot = stage.riddle ? "riddle" : "task";
   const pointView = Boolean(stage.point && !continueToCodes);
   const showIntro = (stage.intro || stage.hasIntroMedia) && !continueFromIntro && !stage.found && !stage.bonusFound;
+  const showCodeForm = !stage.riddle && !showIntro && !pointView;
   const introCard = showIntro && <section className="room-intro" aria-label="Вступление">
     <h2>Вступление</h2>
     {stage.intro && <p className="room-riddle-text">{stage.intro}</p>}
@@ -303,19 +307,22 @@ function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, op
           {Boolean(stage.codeClasses?.length) && <ul className="room-code-classes" aria-label="Основные коды по классам">
             {stage.codeClasses?.map(item => <li key={item.class}><strong>{item.class}</strong> {item.found} / {item.total}</li>)}
           </ul>}
-          {stage.completion && <StageCompletionControls state={stage.completion}
-            remaining={stage.completion.surrenderRemaining === null || expired ? stage.completion.surrenderRemaining
-              : Math.max(0, Math.ceil((serverNow + stage.completion.surrenderRemaining * 1000 - now) / 1000))}
-            penalty={penalty} disabled={pending || expired || offline} submit={action => actOnStage(stage.position, action)} />}
         </div>}
         <StageResponseForm key={kind} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
-          submit={sendResponse} pending={pending} expired={expired} offline={offline} clockGate={stage.clockGate} />
+          submit={sendResponse} pending={pending} expired={expired} offline={offline} clockGate={stage.clockGate}>
+          {showCodeForm && responseFeedback}
+        </StageResponseForm>
+        {!stage.riddle && stage.completion && <StageCompletionControls state={stage.completion}
+          remaining={stage.completion.surrenderRemaining === null || expired ? stage.completion.surrenderRemaining
+            : Math.max(0, Math.ceil((serverNow + stage.completion.surrenderRemaining * 1000 - now) / 1000))}
+          penalty={penalty} disabled={pending || expired || offline} submit={action => actOnStage(stage.position, action)} />}
         {stage.riddle && lateBonuses && <details className="room-bonus-entry">
           <summary>Сдать бонус с предыдущего этапа</summary>
           <StageResponseForm kind="code" bonusOnly draftKey={draftKey} pending={pending} expired={expired} offline={offline}
             submit={value => submit(value, stage.position, "code")} />
         </details>}
       </div>}
+      {!showCodeForm && responseFeedback}
     </>
   );
 }
@@ -618,6 +625,10 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
   const incidentTitle = incident?.kind === "incident_skip" ? `Этап ${incident.stage} снят`
     : incident?.kind === "incident_unlock" ? "Организатор открыл точку" : "Команда возвращена в игру";
   const beforeStart = secondsUntil(room.startsAt, now);
+  const responseFeedback = <p className={`form-note room-feedback ${notice?.kind ?? ""}`} id="room-feedback" role="status">
+    {notice?.text ?? (connection === "online" && room.lastFind?.nickname
+      ? `${playerHandle(room.lastFind.nickname)} · ${room.lastFind.isBonus ? "найден бонус" : "код зачтён"}` : "")}
+  </p>;
   async function changeTelegramPreference(enabled: boolean) {
     if (telegramPending || accessRevoked.current || !navigator.onLine) return;
     setTelegramPending(true);
@@ -743,19 +754,17 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
             <span className="room-phase-main">{room.stage.clockGate === "pause" ? "Пауза часов" : room.stage.clockGate === "start"
               ? "Запуск часов" : room.stage.riddle ? "Загадка" : "Поиск кодов"}</span>
             <span className="room-phase-point">Точка открыта</span></div>
-          <StageSegments completed={room.completed} current={room.completed + 1} total={room.stageCount} label="Пройденные этапы" />
+          <StageSegments steps completed={room.completed} current={room.completed + 1} total={room.stageCount} label="Пройденные этапы" />
           </div>
           <StageEntry key={room.stage.position} game={game} stage={room.stage} now={now}
+            responseFeedback={responseFeedback}
             serverNow={room.serverNow} penalty={room.stagePenaltySeconds ?? 0} lateBonuses={Boolean(room.bonusEntryStage)}
             draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit} openHint={openHint} actOnStage={actOnStage}
             pending={pending} expired={paused || seconds === 0} offline={connection === "offline"} />
         </>
       )}
       {connection !== "denied" && room.phase !== "disqualified" && <>
-      <p className={`form-note room-feedback ${notice?.kind ?? ""}`} id="room-feedback" role="status">
-        {notice?.text ?? (connection === "online" && room.lastFind?.nickname
-          ? `${playerHandle(room.lastFind.nickname)} · ${room.lastFind.isBonus ? "найден бонус" : "код зачтён"}` : "")}
-      </p>
+      {(done || room.phase === "waiting" || !room.stage) && responseFeedback}
       {queuedCount > 0 && <p className="room-offline-note" role="status">
         В очереди: {queuedCount}. Зачёт подтвердит сервер.
       </p>}

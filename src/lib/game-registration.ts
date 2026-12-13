@@ -1,4 +1,5 @@
 export type Announcement = {
+  coverPath?: string | null;
   id: string;
   title: string;
   summary: string;

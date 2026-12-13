@@ -127,14 +127,25 @@
 .game-card-skeleton { min-height: 230px; }
 
 .games-frame:has(.games-toolbar) { max-width: 1190px; }
-.games-toolbar .skeleton-row { width: min(100%, 340px); }
+.games-toolbar .skeleton-row { width: min(100%, 330px); min-height: 44px; }
+.games-toolbar .skeleton-city { display: flex; align-items: center; min-height: 44px; width: 140px; }
+.games-toolbar .skeleton-city .skeleton-bone { width: 98px; }
 .games-toolbar .skeleton-row .skeleton-bone { flex: 1; height: 32px; }
 .games-frame > .section-heading { margin-bottom: var(--space-4); }
 .games-heading:has(.games-builder-link) { display: grid; grid-template-columns: 1fr auto auto; }
 .games-heading .games-builder-link { min-height: 44px; white-space: nowrap; }
-@media (max-width: 480px) {
-  .games-heading:has(.games-builder-link) { grid-template-columns: 1fr auto; row-gap: var(--space-2); }
-  .games-heading .games-builder-link { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 700px) {
+  .games-heading:has(.games-builder-link) { grid-template-columns: 1fr auto; row-gap: 8px; }
+  .games-heading .games-builder-link {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 48px;
+    border-radius: 14px;
+    gap: 9px;
+    font: 650 15px/1.3 var(--font-interface);
+    letter-spacing: -.015em;
+  }
+  .games-heading .games-builder-link svg { width: 19px; height: 19px; stroke-width: 1.8; }
 }
 .games-toolbar {
   display: flex;
@@ -147,67 +158,42 @@
   padding-bottom: var(--space-2);
 }
 .games-toolbar .game-filters { margin: 0; }
-.game-catalog-results { display: grid; gap: var(--space-4); }
-.game-catalog-results .game-card { max-width: none; }
+.game-catalog-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.game-list { display: contents; }
+.game-demo { display: grid; min-width: 0; }
+.game-catalog-results > .empty-state, .game-catalog-results > .game-demo:only-child,
+.game-catalog-results .game-list:only-child > .game-card:only-child { grid-column: 1 / -1; }
+.game-catalog-results .game-card {
+  min-height: clamp(340px, 30vw, 410px);
+  max-width: none;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.game-catalog-results .game-card::before {
+  background: linear-gradient(180deg, #0c0d0f0d, #0c0d0f66 40%, #0c0d0ff2 90%);
+}
 .game-catalog-results .game-card h2 {
-  margin-block: 9px var(--space-3);
-  font-size: clamp(1.65rem, 3.2vw, 2.5rem);
+  margin-block: 10px 12px;
+  font-size: clamp(1.65rem, 2.45vw, 2.15rem);
   text-transform: none;
 }
-.game-demo .game-card { min-height: clamp(360px, 42vw, 504px); }
-.game-demo .game-card > img { object-position: 55% 52%; filter: saturate(.65); }
-.game-demo .game-card::before {
-  background: linear-gradient(180deg, transparent 22%, rgb(12 13 15 / .4) 52%, #0c0d0f 99%);
-}
-.game-demo .game-type { display: none; }
-.game-demo .game-status {
+.game-catalog-results .game-type { display: none; }
+.game-catalog-results .game-status {
   border: 0;
-  background: #17191c;
+  background: #17191ce6;
   color: #f4f3ef;
   font-size: .79rem;
   font-weight: 600;
+  padding: 4px 9px;
 }
-.game-demo .game-card .button { width: min(100%, 250px); font-weight: 650; }
-.game-demo .game-card-content { padding: clamp(18px, 3vw, 40px); }
-.game-demo .button:focus-visible { outline-color: var(--action); }
-.game-list { border-bottom: 1px solid var(--line); }
+.game-catalog-results .game-card-content { padding: clamp(18px, 2.4vw, 32px); }
+.game-catalog-results .game-card .button { width: min(100%, 250px); font-weight: 650; }
 .game-catalog-results .game-card a.button::after { content: ""; position: absolute; inset: 0; }
-.game-list .game-card {
-  min-height: 0;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  overflow: visible;
-}
-.game-list .game-card + .game-card { border-top: 1px solid var(--line); }
-.game-list .game-card::before { content: none; }
-.game-list .game-card-content { padding: 18px 0; }
-.game-list .game-card h2 { font-size: clamp(1.25rem, 2.1vw, 1.65rem); }
-.game-list .game-card-meta { color: var(--subtle); }
-.game-list .game-type { display: none; }
-.game-list .game-status {
-  border: 0;
-  padding: 0;
-  color: var(--subtle);
-  background: transparent;
-  font-weight: 600;
-}
-.game-list .game-card[data-status="open"] .game-status,
-.game-list .game-card[data-status="active"] .game-status { color: var(--accent); }
-.game-list .game-card .button {
-  width: auto;
-  background: var(--control);
-  color: var(--ink);
-  font-size: .88rem;
-  font-weight: 650;
-}
-@media (hover: hover) {
-  .game-list .game-card .button.primary:hover { background: var(--control-hover); }
-}
-.game-list .game-card .button.primary:active { background: var(--color-control-pressed); }
-.game-list .game-card .button:focus-visible { outline-offset: -3px; }
+.game-catalog-results .button:focus-visible { outline-color: var(--action); }
 .games-load-error {
   display: flex;
   align-items: center;
@@ -220,33 +206,15 @@
 }
 .games-frame .game-card-skeleton { min-height: clamp(350px, 42vw, 504px); }
 
-@media (min-width: 701px) {
-  .game-demo .game-card::before {
-    background: linear-gradient(90deg, #0c0d0fe8 0%, #0c0d0f3d 56%, transparent 80%),
-      linear-gradient(0deg, #0c0d0fe8 0%, transparent 62%);
-  }
-  .game-list .game-card-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 5px var(--space-5);
-    align-items: center;
-  }
-  .game-list .game-card h2, .game-list .game-card-meta { margin: 0; }
-  .game-list .game-card .button { grid-area: 1 / 2 / span 3; }
-}
-@media (min-width: 900px) {
-  .game-catalog-results:has(.game-list):has(.game-demo) {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-8);
-  }
-  .game-catalog-results:has(.game-list) .game-demo .game-card { min-height: 360px; }
-  .game-catalog-results:has(.game-list) .game-demo .game-card h2 { font-size: 1.8rem; }
-}
 @media (max-width: 700px) {
   .games-toolbar .game-city-filter { width: 100%; }
-  .game-list .game-card .button { width: 100%; }
-  .game-demo .game-card .button { width: 100%; }
+  .game-catalog-results { grid-template-columns: minmax(0, 1fr); }
+  .game-catalog-results .game-card { min-height: clamp(310px, 90vw, 380px); }
+  .game-catalog-results .game-card .button { width: 100%; }
+}
+@media (max-width: 700px) and (max-height: 740px) {
+  .game-catalog-results .game-card { min-height: clamp(244px, 100svh - 400px, 318px); }
+  .game-catalog-results .game-card-content { padding: 16px; }
 }
 .bottom-nav { display: none; }
 
@@ -372,6 +340,37 @@
 .room-crew-clock [role="timer"] { font-family: var(--font-timer); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .game-progress { margin: var(--space-4) 0; font-size: .95rem; font-variant-numeric: tabular-nums; }
 .game-progress strong { font-size: 1.2rem; font-weight: 830; }
+.route-steps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--subtle);
+  font: 650 12px/1 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.route-steps [data-step] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-strong);
+}
+.route-steps [data-step] + [data-step] { margin-left: clamp(7px, 3vw, 21px); }
+.route-steps [data-step] + [data-step]::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 4px);
+  width: calc(clamp(7px, 3vw, 21px) - 1px);
+  height: 2px;
+  background: var(--color-border-strong);
+  border-radius: 2px;
+}
+.route-steps [data-step="current"] { background: var(--action); color: var(--action-text); border-color: transparent; }
+.route-steps [data-step="done"] { border-color: var(--accent); color: var(--accent); }
+.route-steps [data-step="done"] + [data-step]::before { background: var(--accent); }
+.route-steps [data-step] svg { width: 15px; height: 15px; stroke-width: 2.4; }
 .progress-segments { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
 .progress-segments[data-compact="true"] { gap: 0; overflow: hidden; border-radius: var(--radius-full); }
 .progress-segments[data-compact="true"] > span { border-radius: 0; }

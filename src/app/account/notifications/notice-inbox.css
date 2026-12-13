@@ -1,9 +1,11 @@
 .player-page.notice-page { width: min(100%, 776px); margin-inline: auto; }
 .notice-inbox { display: grid; gap: 12px; margin-block-start: 28px; }
+.notice-inbox-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.notice-inbox .player-stack { min-width: 0; }
+.notice-inbox-card:target { outline: 1px solid var(--v2-accent-text); outline-offset: -1px; }
 .notice-inbox article h3 { font: 650 17px/1.35 var(--v2-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .player-panel.notice-inbox-card { overflow: hidden; padding: 0; align-self: start; scroll-margin-block: 20px; }
 .notice-inbox-content { padding: clamp(16px, 3vw, 24px); }
-.notice-inbox-content small { color: var(--color-text-muted); }
 .notice-inbox-content h3 { margin: 7px 0; }
 .notice-inbox-content p { margin-bottom: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .player-panel.notice-settings { display: grid; align-content: start; gap: 10px; scroll-margin-block: 20px; }

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { queueCommandNoticeDelivery } from "@/lib/command-notice-delivery";
 import { isGameId } from "@/lib/game-registration";
 import { playerSession } from "@/lib/supabase/profile-session";
 
@@ -49,6 +50,7 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
     };
     return messages[result.error.message] ?? { error: "Действие не выполнено. Обнови страницу и повтори." };
   }
+  if (["approve_game", "revise_game", "reject_game"].includes(action)) queueCommandNoticeDelivery();
   refresh();
   return { notice: "Изменение сохранено." };
 }

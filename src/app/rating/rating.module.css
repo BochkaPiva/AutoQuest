@@ -1,5 +1,5 @@
 .rating { width: min(940px, calc(100% - 32px)); }
-.title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.title { display: flex; min-height: 44px; justify-content: space-between; align-items: center; gap: 8px; }
 .tabs { display: flex; align-items: center; gap: 6px; margin-block: 10px 4px; }
 .tabs a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 16px; border-radius: 999px;
   color: var(--subtle); font-weight: 630; }
@@ -96,7 +96,8 @@
 .empty p { margin-top: 8px; color: var(--subtle); max-width: 26ch; }
 .empty :global(.button), .error :global(.button) { margin-top: 16px; }
 .rating > :global(.demo-run) { max-width: 500px; }
-.skeletonControls { display: flex; gap: 8px; margin-block: 4px 12px; min-height: 44px; align-items: center; }
+.tabs:has(:global(.skeleton-bone)), .scope:has(:global(.skeleton-bone)) { min-height: 44px; }
+.tabs :global(.skeleton-bone) { height: 36px; border-radius: 999px; max-width: 105px; }
 .skeletonRows { display: grid; gap: 4px; }
 .skeletonRows > div { min-height: 64px; display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface); }
 .skeletonRows > div :last-child { margin-inline-start: auto; }

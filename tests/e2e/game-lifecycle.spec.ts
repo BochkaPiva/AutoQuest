@@ -24,6 +24,13 @@ test("от пустого маршрута через независимую п�
     await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
     const draft = page.url().split("/").pop();
     await page.getByLabel("Название игры", { exact: true }).fill(title);
+    const covers = page.getByRole("group", { name: "Обложка игры" });
+    await expect(covers.getByRole("button", { pressed: true })).toHaveCount(1);
+    await covers.getByRole("button", { name: "Промзона" }).click();
+    await button(page, "Вернуть автовыбор").click();
+    await covers.getByRole("button", { name: "Набережная" }).click();
+    await expect(covers.getByRole("button", { name: "Набережная" })).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: info.outputPath("covers.png"), animations: "disabled" });
     await button(page, "Старт").click();
     // Omsk fixture, UTC+6. Leave between 60 and 120 seconds for real registration.
     const start = new Date(Date.now() + (6 * 60 + 2) * 60_000).toISOString().slice(0, 16);
@@ -77,7 +84,12 @@ test("от пустого маршрута через независимую п�
     const announce = page.getByRole("link", { name: "Открыть анонс" });
     await expect(announce).toBeVisible();
     const path = (await announce.getAttribute("href"))!;
-    await player.goto(path);
+    await player.goto("/games?city=omsk");
+    const published = player.getByRole("article", { name: title, exact: true });
+    await expect(published.locator("img")).toHaveAttribute("src", /night-city[.]webp/);
+    await published.getByRole("link", { name: "Подробнее" }).click();
+    await expect(player).toHaveURL(path);
+    await expect(player.locator(".announcement-hero img")).toHaveAttribute("src", /night-city[.]webp/);
     await player.getByRole("link", { name: "Подать заявку" }).click();
     for (const member of ["crew_ui_captain", "crew_ui_deputy"]) {
       await player.getByRole("checkbox", { name: new RegExp(member) }).check();
@@ -120,6 +132,9 @@ test("от пустого маршрута через независимую п�
       await button(player, "Проверить код").click();
       await expect(player.getByLabel("Коды этапа")).toContainText(`${index + 1}/3`);
     }
+    const checkCode = (await button(player, "Проверить код").boundingBox())!;
+    const submitStage = (await button(player, "Сдать локацию").boundingBox())!;
+    expect(submitStage.y - checkCode.y - checkCode.height).toBeGreaterThan(32);
     await player.screenshot({ path: info.outputPath("room.png"), fullPage: true });
     await button(player, "Сдать локацию").click();
     await button(player, "Подтвердить").click();

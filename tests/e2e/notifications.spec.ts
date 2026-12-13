@@ -160,7 +160,9 @@ test("шестерёнка открывает настройки через Z-Sw
     await expect(shift).toBeVisible();
     await expect(shift).toBeHidden();
     await expect(profileHeading).toBeHidden();
-    await expect(settingsHeading).toBeHidden();
+    // The streamed settings menu may already display its title while its data is pending.
+    await expect(page.locator(".dossier-hero")).toBeHidden();
+    await expect(page.getByRole("link", { name: /Личные данные/ })).toBeHidden();
   } finally { release(); }
   await expect(page).toHaveURL(/\/account\/settings$/);
   await expect(settingsHeading).toBeFocused();
@@ -319,6 +321,44 @@ test("комендант проверяет свой город, отправл�
     await editorial.click();
     await expect(player.getByText("Настройка сохранена.")).toBeVisible();
     await expect(editorial).toBeChecked();
+
+    await expect(inbox.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    const snapshot = (await (await player.request.get(`${baseURL}/api/notifications`)).json()).snapshot;
+    const clearApi = (playerId: string, receiptIds: string[]) => player.request.post(`${baseURL}/api/notifications`, {
+      headers: { "Sec-Fetch-Site": "same-origin" },
+      data: { action: "clear", ...snapshot, player: playerId, receiptIds },
+    });
+    expect((await clearApi(randomUUID(), snapshot.receiptIds)).status()).toBe(403);
+    expect((await clearApi(snapshot.player, ["не идентификатор"])).status()).toBe(422);
+    const clearButton = { name: "Очистить уведомления", exact: true };
+    const confirmButton = { name: "Очистить", exact: true };
+    await inbox.getByRole("button", clearButton).click();
+    await inbox.getByRole("button", { name: "Отмена" }).click();
+    await expect(inbox.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await player.setViewportSize({ width: 390, height: 844 });
+    await player.getByRole("button", { name: "Уведомления", exact: true }).click();
+    await bell.getByRole("button", clearButton).click();
+    await expect(bell.getByText(/Приглашения останутся/)).toBeVisible();
+    await playerContext.setOffline(true);
+    await bell.getByRole("button", confirmButton).click();
+    await expect(bell.getByRole("alert")).toContainText("Проверь связь");
+    await expect(bell.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+    await playerContext.setOffline(false);
+    await bell.getByRole("button", confirmButton).click();
+    await expect(bell.getByRole("status")).toHaveText("Новых уведомлений нет");
+    await bell.getByRole("button", { name: "Закрыть уведомления" }).click();
+    await expect(inbox.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+    await player.reload();
+    await expect(inbox.getByRole("button", clearButton)).toHaveCount(0);
+    await expect(inbox.getByRole("status")).toContainText("Новых уведомлений пока нет");
+    await expect(editorial).toBeChecked();
+
+    await page.goto("/account/notifications");
+    const commanderInbox = page.getByRole("region", { name: "Сообщения" });
+    await expect(commanderInbox.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await commanderInbox.getByRole("button", clearButton).click();
+    await commanderInbox.getByRole("button", confirmButton).click();
+    await expect(commanderInbox.getByRole("status")).toContainText("Новых уведомлений пока нет");
 
     await other.goto(`${baseURL}/account/notifications`);
     await expect(other.getByRole("heading", { name: title, exact: true })).toHaveCount(0);

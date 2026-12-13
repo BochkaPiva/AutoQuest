@@ -1,5 +1,6 @@
 "use client";
 
+import { gameCover } from "@/lib/game-covers";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, CalendarDays, Search } from "lucide-react";
@@ -35,9 +36,9 @@ export function DispatchCatalog({ games, builder }: { games: OperatorGame[]; bui
     </label>
     {results.length ? <ul className="dispatch-game-list">
       {results.map(game => <li key={game.id}>
-        <Link href={`/operations/${game.id}`} className="dispatch-game" data-cover={Boolean(game.coverPath)}>
+        <Link href={`/operations/${game.id}`} className="dispatch-game" data-cover="true">
           <div className="dispatch-game-band">
-            {game.coverPath && <Image src={game.coverPath} alt="" fill sizes="(max-width: 540px) 100vw, (max-width: 899px) 50vw, 33vw" />}
+            <Image src={gameCover(game).src} alt="" fill sizes="(max-width: 540px) 100vw, (max-width: 899px) 50vw, 33vw" />
             {game.phase && <span className="dispatch-badge" data-phase={game.phase}>
               {game.phase === "stopped" || game.phase === "expired" ? "Завершена" : operationPhases[game.phase]}
             </span>}

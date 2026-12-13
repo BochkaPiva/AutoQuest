@@ -1,4 +1,6 @@
-import { AlertCircle, ListChecks, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import Image from "next/image";
+import { gameCover, gameCovers } from "@/lib/game-covers";
+import { Check, AlertCircle, ListChecks, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 import { SelectField } from "@/components/select-field";
 import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageCodes, maxStageHints, stageCompletionLimits, surrenderPenalty, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
@@ -39,6 +41,7 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
   setUploadBusy: (key: string, active: boolean) => void; setUploadError: (key: string, active: boolean) => void;
 }) {
   const [cutoffExpanded, setCutoffExpanded] = useState(false);
+  const selectedCover = gameCover(payload);
   const customCutoff = cutoffExpanded || payload.startsAt !== payload.registrationClosesAt;
   return <>
     <div className="builder-fields builder-flow-body" hidden={step !== "details"}>
@@ -46,6 +49,20 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
         <input id="title" value={payload.title} maxLength={100} placeholder="Например, Последний сигнал"
           onChange={event => update({ title: event.target.value })} />
       </label>
+      <div className="builder-field">
+        <div className="builder-section-row">
+          <span>Обложка игры</span>
+          {payload.cover ? <button className="builder-text" type="button" onClick={() => update({ cover: undefined })}>Вернуть автовыбор</button>
+            : <span className="builder-muted">Автовыбор</span>}
+        </div>
+        <div className="builder-game-covers" role="group" aria-label="Обложка игры">
+          {gameCovers.map(item => <button key={item.id} type="button" aria-label={item.label}
+            aria-pressed={selectedCover.id === item.id} onClick={() => update({ cover: item.id })}>
+            <Image src={item.src} alt="" fill sizes="(max-width: 700px) 30vw, 160px" />
+            {selectedCover.id === item.id && <Check aria-hidden="true" />}
+          </button>)}
+        </div>
+      </div>
       <label className="builder-field">Описание для афиши
         <textarea id="summary" value={payload.summary} maxLength={2000} rows={4} placeholder="Что ждёт экипажи на игре?"
           onChange={event => update({ summary: event.target.value })} />
