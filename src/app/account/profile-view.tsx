@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, MapPin, Pencil, Trophy, UsersRound } from "lucide-react";
+import { BellOff, CalendarDays, Check, ChevronRight, CircleHelp, MapPin, Medal, Pencil, Trophy, UsersRound } from "lucide-react";
+import type { NoticePreferences } from "@/lib/command-notifications";
 import { BackLink } from "@/components/back-link";
 import { PlayerAvatar } from "@/components/player-card";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
 import { historyDate, historyOutcomes, profileBanner, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
 import { playerHandle } from "@/lib/player-identity";
-import { playerMedals, playerTitle } from "@/lib/player-rewards";
+import { earnedMedals, playerTitle } from "@/lib/player-rewards";
 import { CopyHandle, OpenProfileSheet } from "./profile-overlays";
 
 export function ProfileTop({ back, title, action }: { back?: string; title?: string; action?: React.ReactNode }) {
@@ -20,35 +21,62 @@ export function ProfileTop({ back, title, action }: { back?: string; title?: str
   </header>;
 }
 
-export function ProfileBanner({ data, manage = false, preview = false, children }: {
-  data: PlayerCardData; manage?: boolean; preview?: boolean; children?: React.ReactNode;
+type ShumProps = { preferences: NoticePreferences | null; available: boolean };
+
+export function ProfileBanner({ data, shum, preview = false, children }: {
+  data: PlayerCardData; shum?: ShumProps; preview?: boolean; children?: React.ReactNode;
 }) {
   const handle = playerHandle(data.nickname);
+  const manage = data.own && !preview && shum;
+  const portrait = <OpenProfileSheet label="Аватар игрока" triggerClass="dossier-portrait-button"
+    trigger={<PlayerAvatar player={data} size={128} className="dossier-portrait" />}>
+    <PlayerAvatar player={data} size={320} className="dossier-large-avatar" />
+  </OpenProfileSheet>;
   return <section className={`dossier-hero${manage ? " dossier-hero-own" : ""}`} aria-label="Игровая карточка">
     <Image className="dossier-cover" src={profileBanner} alt="" fill
       sizes={preview ? "680px" : "(min-width: 1370px) 1060px, (min-width: 900px) calc(100vw - 294px), calc(100vw - 40px)"} priority />
     <div className="dossier-identity">
-      <OpenProfileSheet label="Аватар игрока" triggerClass="dossier-portrait-button"
-        trigger={<PlayerAvatar player={data} size={128} className="dossier-portrait" />}>
-        <PlayerAvatar player={data} size={320} className="dossier-large-avatar" />
-      </OpenProfileSheet>
+      {manage ? <div className="profile-portrait-tools">
+        {portrait}
+        <Link className="profile-edit-shortcut" href="/account/edit" aria-label="Изменить профиль" title="Изменить профиль">
+          <Pencil aria-hidden="true" />
+        </Link>
+      </div> : portrait}
       <div className="dossier-person">
         <div className="dossier-handle">
-          {preview ? <h2>{handle}</h2> : <h1>{handle}</h1>}
-          {!preview && <CopyHandle handle={handle} />}
+          {preview ? <h2>{handle}</h2> : <>
+            <h1 data-long={handle.length > 13}>{handle}</h1>
+            <CopyHandle handle={handle} />
+          </>}
         </div>
         <p><MapPin aria-hidden="true" />{data.name && <span>{data.name} · </span>}<span>{data.city}</span></p>
       </div>
+      {manage && <ProfileShum {...shum} />}
     </div>
+    {manage && <div className="player-hero-actions">
+      <Link className="player-button player-button-primary profile-rewards-link" href="/account/arsenal">
+        <Medal aria-hidden="true" />Награды<ChevronRight aria-hidden="true" />
+      </Link>
+    </div>}
     {children}
   </section>;
 }
 
-export function ProfileActions() {
-  return <div className="player-hero-actions">
-    <Link className="player-button player-button-secondary" href="/account/edit"><Pencil aria-hidden="true" />Изменить профиль</Link>
-    <Link className="player-button player-button-primary" href="/account/arsenal">Арсенал<ChevronRight aria-hidden="true" /></Link>
-  </div>;
+function ProfileShum({ preferences, available }: ShumProps) {
+  const connected = preferences?.telegramConnected;
+  const enabled = Boolean(connected && preferences.telegram && available);
+  const unknown = !preferences || !available;
+  const status = !preferences ? "Статус уведомлений недоступен" : !available ? "Доставка временно недоступна"
+    : !connected ? "Подключить Telegram" : enabled ? "Уведомления включены" : "Включить уведомления";
+  const label = `ШУМ · ${status}`;
+  const Badge = unknown ? CircleHelp : enabled ? Check : BellOff;
+  return <Link id="telegram" className="profile-shum" data-active={enabled}
+    href={!unknown && !connected ? "/account/shum" : "/account/notifications#notice-settings"}
+    aria-label={label} title={label}>
+    <Image src={`/images/shum/${unknown ? "curious" : enabled ? "focused" : "waiting"}.png`}
+      alt="" width={72} height={72} loading="eager" />
+    <Badge aria-hidden="true" />
+  </Link>;
 }
 
 function HistoryRows({ history, own }: { history: PlayerHistory[]; own: boolean }) {
@@ -114,14 +142,28 @@ export function ProfileCrew({ data }: { data: PlayerCardData }) {
 }
 
 export function ProfileAchievements({ data }: { data: PlayerCardData }) {
-  const progression = data.progression;
-  const medals = progression ? playerMedals.filter(medal => progression[medal.metric] >= medal.goal).length : 0;
+  const medals = earnedMedals(data.progression);
   const title = data.experience && playerTitle(data.experience.level);
+  const badge = title && <>
+    <Image src={title.image} width={44} height={44} unoptimized alt="" />
+    <strong>{title.name}</strong>
+  </>;
   if (!data.own) return title ? <PlayerSection className="player-profile-achievements" title="Титул">
-    <PlayerRow icon={Trophy} title={title.name} detail={`Уровень ${title.level}`} />
+    <div className="profile-title-badge">{badge}</div>
   </PlayerSection> : null;
-  return <PlayerSection className="player-profile-achievements" title="Достижения">
-    <PlayerRow href="/account/arsenal?tab=medals" icon={Trophy} title={`Медали · ${medals} из ${playerMedals.length}`}
-      detail={title ? `Титул «${title.name}»` : "За коды, загадки, финиши и победы"} />
+  return <PlayerSection className="player-profile-achievements" title="Достижения"
+    action={<Link className="player-text-action" href="/account/arsenal?tab=medals">Медали<ChevronRight aria-hidden="true" /></Link>}>
+    <div className="profile-rewards">
+      {title && <Link className="profile-title-badge" href={`/account/arsenal?tab=titles&reward=${title.id}`}>
+        {badge}<ChevronRight aria-hidden="true" />
+      </Link>}
+      {medals.length ? <ul aria-label="Полученные медали">
+        {medals.map(item => <li key={item.id}>
+          <Link href={`/account/arsenal?tab=medals&reward=${item.id}`} title={item.name} prefetch={false}>
+            <Image src={item.image} alt={item.name} width={48} height={48} unoptimized />
+          </Link>
+        </li>)}
+      </ul> : <p>{data.progression ? "Здесь появятся твои первые медали." : "Прогресс пока недоступен."}</p>}
+    </div>
   </PlayerSection>;
 }

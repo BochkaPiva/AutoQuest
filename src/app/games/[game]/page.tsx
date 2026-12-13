@@ -5,6 +5,7 @@ import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { GamePreparation } from "@/components/game-preparation";
+import { LinkedGameLink } from "@/components/linked-game";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
 import { gameDate, gameTime, isGameId, type Announcement, type RosterWorkspace } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -46,7 +47,9 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   const map = point && point.lat !== null && point.lng !== null
     ? `https://yandex.ru/maps/?${new URLSearchParams({ pt: `${point.lng},${point.lat}`, z: "16" })}` : null;
   const title = game?.title ?? demoGameTitle;
-  const kind = demo ? "Демо-маршрут" : game?.ranked ? "Зачётный автоквест" : "Автоквест";
+  const kind = demo ? "Демо-маршрут" : game?.gameKind === "prequel" ? "Приквел"
+    : game?.prequels?.length ? "Основная игра" : game?.ranked ? "Зачётный автоквест" : "Автоквест";
+  const related = game?.mainGame ? [game.mainGame] : game?.prequels ?? [];
 
   return (
     <main className="announcement frame" id="main">
@@ -54,7 +57,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
         <Image src={game ? gameCover(game).src : "/images/factory-7.webp"} alt="" fill
           sizes="(max-width: 850px) 100vw, (max-width: 1280px) 60vw, 740px" preload />
         <div className="announcement-top">
-          <BackLink className="announcement-back" href="/games" parents={["/team", "/account/notifications", "/operations/builder", "/operations/admin"]} />
+          <BackLink className="announcement-back" href="/games" parents={["/team", "/account/notifications", "/operations/builder", "/operations/admin", ...related.map(item => `/games/${item.id}`)]} />
         </div>
         <div className="announcement-title announcement-mobile-title">
           <span>{kind}</span>
@@ -69,6 +72,10 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
           <span>{game.city.name}</span>
         </p>}
         <p className="announcement-summary">{game?.summary || (demo ? "Индустриальный квест по ночному городу." : "")}</p>
+        {game && related.length > 0 && <div className="announcement-related">
+          {related.map(other => <LinkedGameLink key={other.id} game={game} linked={other} main={!!game.mainGame} />)}
+          <p>На каждую игру нужна отдельная заявка.</p>
+        </div>}
         <ul className="announcement-facts">
           {game ? <>
             <li><Icon name="calendar" /><span><time dateTime={game.startsAt}>{gameDate(game)}</time><small>Дата и время</small></span><strong>{gameTime(game)}</strong></li>

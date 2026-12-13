@@ -60,6 +60,12 @@ jobs:
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/platform-moderation.sql
       - name: Verify player progression
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/player-progression.sql
+      - name: Verify linked games and reward eligibility
+        run: |
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/game-prequels.sql
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/game-reward-events.sql
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/reward-progress.sql
+          node --test tests/player-rewards.test.mjs
       - name: Verify notification recipients and administrative factor freshness
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/command-notifications.sql
       - name: Verify game review notifications and resubmission

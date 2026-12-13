@@ -4,7 +4,14 @@ export type PlayerExperienceData = { level: number } & (
   { xp: number; levelStartXp: number; nextLevelXp: number | null } |
   { xp?: never; levelStartXp?: never; nextLevelXp?: never }
 );
-export type PlayerProgression = { codes: number; riddles: number; finishes: number; podiums: number; wins: number };
+export type PlayerProgression = {
+  codes: number; riddles: number; finishes: number; podiums: number; wins: number;
+  participations?: number; eCodes?: number; eGames?: number; maxClasses?: number;
+  maxECodes?: number; cleanFinishes?: number; pairedFinishes?: number;
+  guestFinishes?: number; finishCities?: number; maxBonusCodes?: number;
+  classicFinishes?: number; sprintFinishes?: number; shumSignals?: number;
+};
+export type CrewSeason = { city: string; startsOn: string; place: number };
 export type PlayerCardData = PlayerPortrait & {
   own: boolean;
   name: string | null;
@@ -16,7 +23,10 @@ export type PlayerCardData = PlayerPortrait & {
   experience?: PlayerExperienceData;
   progression?: PlayerProgression | null;
   canInvite: boolean;
-  team: { name: string; members: PlayerPortrait[] } | null;
+  team: {
+    name: string; members: PlayerPortrait[]; finishes?: number; title?: string | null;
+    seasonTitles?: CrewSeason[];
+  } | null;
   history: PlayerHistory[];
 };
 

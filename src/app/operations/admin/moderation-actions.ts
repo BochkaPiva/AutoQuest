@@ -46,6 +46,7 @@ export async function moderate(_previous: Feedback, form: FormData): Promise<Fee
       protected_player: { error: "Сначала передай полномочия этого игрока." },
       protected_game: { error: "В архив можно убрать черновик или незачётную игру без заявок и запуска." },
       builder_invalid_schedule: { error: "Регистрация уже должна была закрыться. Верни маршрут автору для изменения времени." },
+      builder_invalid_main_game: { error: "Основная игра недоступна или назначена раньше приквела. Верни маршрут автору для уточнения привязки." },
       builder_conflict: { error: "Автор отправил другую версию. Открой её перед решением." },
     };
     return messages[result.error.message] ?? { error: "Действие не выполнено. Обнови страницу и повтори." };

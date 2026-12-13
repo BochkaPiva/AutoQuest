@@ -1,7 +1,10 @@
+import type { CrewSeason } from "./player-card";
+import { crewTitles } from "./player-rewards";
+
 export type TeamCreation = { name: string; status: "pending" | "approved" | "rejected"; reason: string | null };
 export type TeamProfile = {
   id: string; motto: string | null; hasPicture: boolean; canManage: boolean; deputies: string[];
-  cover: string; title: string | null; finishes: number;
+  cover: string; title: string | null; finishes: number; seasonTitles?: CrewSeason[];
 };
 
 export const teamCovers = [
@@ -11,13 +14,7 @@ export const teamCovers = [
   { id: "finale", label: "Финиш", src: "/images/landing-finale-960.webp" },
 ] as const;
 
-export const teamTitles = [
-  { id: "signal", label: "Экипаж на связи", finishes: 1 },
-  { id: "beam", label: "Дальний свет", finishes: 5 },
-  { id: "route", label: "Знатоки маршрута", finishes: 15 },
-  { id: "landmark", label: "Городской ориентир", finishes: 35 },
-  { id: "legend", label: "Легендарный экипаж", finishes: 75 },
-] as const;
+export const teamTitles = crewTitles.map(({ key: id, name: label, finishes }) => ({ id, label, finishes }));
 
 export function teamPictureUrl(id: string, application = false) {
   return `/api/team-picture/${id}${application ? "?application=1" : ""}`;

@@ -1,11 +1,81 @@
-.rewards { list-style: none; margin: 0; padding: 0; }
-.rewards li { display: grid; align-items: center; grid-template-columns: 35px minmax(0, 1fr) auto; gap: 10px;
-  min-height: 62px; padding-block: 8px; }
-.rewards li + li { border-top: 1px solid var(--line); }
-.rewards strong, .rewards small { display: block; overflow-wrap: anywhere; }
-.rewards small, .status { color: var(--subtle); font-size: .79rem; }
-.mark { width: 35px; height: 35px; display: grid; place-items: center; background: var(--control);
-  color: var(--subtle); border-radius: 9px; }
-.mark svg { width: 17px; height: 17px; }
-.rewards li[data-earned="true"] :is(.mark, .status) { color: var(--accent); }
-.status { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arsenal { position: relative; }
+.arsenal > h1 { margin-bottom: 4px; }
+.arsenal > p, .collection p { color: var(--v2-muted); overflow-wrap: anywhere; }
+.theme { float: right; }
+.theme > button { padding: 0; min-height: 44px; width: 44px; justify-content: center; background: none; }
+.theme :global(.player-row-icon) { background: transparent; color: var(--v2-text); }
+.theme :global(.player-row-text), .theme :global(.player-row-end) { display: none; }
+
+.tabs { display: flex; margin-block: 14px 16px; }
+.tabs a { display: grid; align-items: center; min-height: 44px; color: var(--v2-muted); font-weight: 650; font-size: 13px; }
+.tabs span { padding: 8px clamp(8px, 3vw, 18px); border-radius: 99px; }
+.tabs [aria-current] span { padding-inline: 19px; background: var(--action); color: var(--action-text); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 24px; }
+
+.preview {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  background: var(--v2-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 10px var(--v2-canvas);
+}
+.preview h2 { font-size: 21px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.preview small { display: block; margin-bottom: 6px; text-transform: uppercase; }
+.preview p { margin-top: 6px; color: var(--v2-muted); font-size: 12px; line-height: 1.45; }
+.preview .progress { color: var(--v2-text); font-weight: 600; overflow-wrap: anywhere; }
+.mark { position: relative; display: block; justify-self: center; }
+.mark img { display: block; }
+.mark[data-locked="true"] img { filter: grayscale(1); opacity: .37; }
+.mark svg { position: absolute; bottom: 1px; right: 0; width: 12px; height: 12px; }
+.preview .mark svg { width: 18px; height: 18px; }
+
+.collection { display: grid; gap: 24px; }
+.heading { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.heading span { font-size: 13px; font-weight: 650; color: var(--v2-muted); white-space: nowrap; }
+.collection ul { list-style: none; padding: 0; margin: 0; }
+.collection li { border-bottom: 1px solid var(--line); }
+.collection button {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 9px 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-margin-top: 232px;
+}
+.collection strong { display: block; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.collection small { display: block; margin-top: 2px; font-size: 11px; white-space: pre-line; overflow-wrap: anywhere; }
+.status { color: var(--v2-muted); font-size: 12px; white-space: pre-line; text-align: right; }
+.collection [aria-pressed="true"] strong { color: var(--v2-accent-text); }
+@media (hover: hover) {
+  .collection button:hover strong, .tabs a:not([aria-current]):hover { color: var(--v2-accent-text); }
+}
+@media (max-width: 360px) {
+  .preview { padding: 12px; gap: 8px; }
+  .preview h2 { font-size: 18px; }
+  .collection button { gap: 8px; }
+  .tabs span, .tabs [aria-current] span { padding-inline: 9px; }
+}
+@media (min-width: 900px) {
+  .layout { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(24px, 4vw, 56px); }
+  .preview { top: calc(var(--header-height) + env(safe-area-inset-top) + 16px); padding: 24px; }
+  .preview p, .tabs a, .collection strong { font-size: 14px; }
+  .collection button { scroll-margin-top: 8px; }
+  .collection small, .status { font-size: 13px; }
+}
+@media (max-height: 550px) and (max-width: 899px) {
+  .preview { position: static; }
+}

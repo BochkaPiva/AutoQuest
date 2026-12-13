@@ -70,7 +70,7 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
       if (!response.ok) throw new Error("preferences");
       setPreferences(current => ({ ...current, [channel]: enabled }));
       setFeedback("Настройка сохранена.");
-      if (channel === "editorial") router.refresh();
+      if (channel === "editorial" || channel === "telegram") router.refresh();
     } catch { setFeedback("Настройка не сохранилась. Проверь связь и повтори."); }
     finally { setPending(undefined); }
   }

@@ -1,0 +1,123 @@
+-- Uses the two starters and the tied teams in onboarding-fixture.sql.
+begin;
+
+do $$
+declare
+  run uuid := 'd1150000-0000-4000-8000-000000000303';
+  crew uuid := 'd1150000-0000-4000-8000-000000000302';
+  rival uuid := 'd1150000-0000-4000-8000-000000000304';
+  player uuid := 'd1150000-0000-4000-8000-000000000301';
+  guest uuid := 'd1150000-0000-4000-8000-000000000201';
+  second_run uuid := gen_random_uuid();
+  third_run uuid := gen_random_uuid();
+  first_read jsonb;
+  other_card jsonb;
+begin
+  assert not has_function_privilege('anon','public.player_card(text)','execute');
+  assert not has_table_privilege('authenticated','madzone.player_game_contributions','select');
+  assert not has_function_privilege('authenticated','madzone.player_medal_progress(uuid)','execute');
+  assert not has_function_privilege('authenticated','madzone.team_title_progress(uuid,text)','execute');
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', guest)::text, true);
+  set local role authenticated;
+  assert public.player_card()->'progression' @> '{"pairedFinishes":1,"guestFinishes":1,"participations":1}';
+  other_card := public.player_card('rating_player_qa');
+  assert other_card->'progression' = 'null'::jsonb;
+  assert not (other_card->'team' ?| array['finishes','title','seasonTitles']);
+  assert not (other_card->'experience' ? 'xp');
+  reset role;
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', player)::text, true);
+  update madzone.teams set title_key = 'signal' where id = crew;
+  first_read := public.player_card()->'progression';
+  assert first_read @> '{"codes":3,"riddles":0,"finishes":1,"wins":1,"podiums":1,"participations":1,
+    "eCodes":0,"eGames":0,"maxClasses":1,"maxECodes":0,"maxBonusCodes":1,
+    "cleanFinishes":1,"pairedFinishes":1,"guestFinishes":0,"finishCities":1}';
+  assert public.player_card()->'progression' = first_read;
+  assert public.player_card()->'team' @> '{"finishes":1,"title":"signal","seasonTitles":[]}';
+  assert public.team_profile() @> '{"finishes":1,"title":"signal","seasonTitles":[]}';
+
+  -- Neither a solo contribution nor a dispatcher unlock is a partner.
+  update madzone.room_riddle_solves set player_id = player where game_id = run;
+  assert madzone.player_medal_progress(player)->'pairedFinishes' = '0';
+  update madzone.room_riddle_solves set player_id = null where game_id = run;
+  assert madzone.player_medal_progress(player)->'pairedFinishes' = '0';
+  assert madzone.player_medal_progress(guest) @> '{"participations":0,"guestFinishes":1}';
+
+  insert into madzone.game_stage_completion (game_id,stage_position,threshold,skip_limit,skip_penalty_seconds)
+    values (run,1,2,1,60);
+  insert into madzone.game_stage_actions values (run,crew,gen_random_uuid(),1,guest,'complete',0,now());
+  assert madzone.player_medal_progress(guest) @> '{"participations":1,"cleanFinishes":1}';
+  update madzone.game_stage_actions set kind = 'surrender' where game_id = run;
+  assert madzone.player_medal_progress(player)->'cleanFinishes' = '0';
+  update madzone.game_stage_actions set kind = 'skip_code', penalty_seconds = 60 where game_id = run;
+  assert madzone.player_medal_progress(guest)->'cleanFinishes' = '0';
+  delete from madzone.game_stage_actions where game_id = run;
+  insert into madzone.game_stage_relief values (run,crew,1,1);
+  assert madzone.player_medal_progress(guest) @> '{"participations":0,"cleanFinishes":0}';
+  delete from madzone.game_stage_relief where game_id = run;
+  perform madzone.record_game_audit(run,'incident_skip',crew,null,1);
+  assert madzone.player_medal_progress(player)->'cleanFinishes' = '0';
+  update madzone.game_audit_events set team_id = null, team_name = null
+    where game_id = run and kind = 'incident_skip';
+  insert into madzone.game_removed_stages values (run,1,'Global removal');
+  assert public.player_card()->'progression' @> '{"participations":0,"maxClasses":0,"maxBonusCodes":0,"cleanFinishes":1}';
+  delete from madzone.game_removed_stages where game_id = run;
+
+  update madzone.game_codes set difficulty = 'E', is_bonus = true where game_id = run;
+  insert into madzone.game_codes (game_id,stage_position,code,difficulty,camouflaged) values
+    (run,1,'SP001','A',false), (run,1,'SP002','ABG',false),
+    (run,1,'SP003','E',true), (run,1,'SP004','D',false);
+  insert into madzone.room_finds (game_id,team_id,code,player_id,found_at)
+    select run,crew,code,player,now() from madzone.game_codes where game_id = run and code like 'SP%';
+  assert public.player_card()->'progression' @> '{"eCodes":3,"eGames":1,"maxECodes":3,"maxClasses":4,"maxBonusCodes":3}';
+
+  -- Two more past protocols, one with an E code and initially no finish.
+  insert into madzone.games (id,city_slug,title,starts_at,registration_closes_at,published,ranked)
+    select id,'omsk','Winter route','2025-12-12 15:00+00','2025-12-12 14:00+00',true,true
+    from unnest(array[second_run, third_run]) id;
+  insert into madzone.game_result_snapshots (game_id,city_slug,title,started_at,season_start,ranked,version,confirmed_at)
+    select id,city_slug,title,starts_at,'2025-12-01',ranked,0,now()
+    from madzone.games where id in (second_run,third_run);
+  insert into madzone.game_entries (game_id,team_id,locked_at) values (second_run,crew,now()),(third_run,crew,now());
+  insert into madzone.game_starters (game_id,team_id,player_id,is_guest)
+    values (second_run,crew,player,false),(third_run,crew,player,false);
+  insert into madzone.game_routes (game_id,duration_minutes) values (second_run,90);
+  insert into madzone.game_stages (game_id,position,title,task) values (second_run,1,'Test','Find');
+  insert into madzone.game_codes (game_id,stage_position,code,difficulty) values (second_run,1,'RT001','E');
+  insert into madzone.room_finds (game_id,team_id,code,player_id,found_at) values (second_run,crew,'RT001',player,now());
+  assert public.player_card()->'progression' @> '{"eCodes":4,"eGames":2,"maxECodes":3,"participations":2,"finishes":1}';
+  insert into madzone.game_result_teams (game_id,team_id,team_name,place,elapsed_seconds,points)
+    values (second_run,crew,'Home',2,100,7), (second_run,rival,'Rival',2,100,7),
+      (third_run,crew,'Home',2,100,7), (third_run,rival,'Rival',2,100,7);
+  assert public.player_card()->'progression' @> '{"participations":2,"finishes":3,"finishCities":1}';
+  assert public.team_profile()->'seasonTitles' = '[{"city":"Омск","startsOn":"2025-12-01","place":1}]';
+  assert public.player_card()#>'{team,seasonTitles}' = public.team_profile()->'seasonTitles';
+  update madzone.game_result_teams set points = 10, place = 1 where game_id = second_run and team_id = rival;
+  assert public.team_profile()#>'{seasonTitles,0,place}' = '2';
+  -- An ineligible competitor still has a place and can push the crew down the ranking.
+  delete from madzone.game_result_teams where game_id = third_run and team_id = rival;
+  update madzone.game_result_teams set points = 3, place = 4
+    where game_id in (second_run, third_run) and team_id = crew;
+  assert public.team_profile()#>'{seasonTitles,0,place}' = '2';
+  assert madzone.team_title_progress(rival,null)->'seasonTitles' = '[]';
+  update madzone.game_result_snapshots set ranked = false where game_id = third_run;
+  assert public.team_profile() @> '{"finishes":3,"seasonTitles":[]}';
+  update madzone.game_result_snapshots set ranked = true, city_slug = 'novosibirsk' where game_id = third_run;
+  assert public.team_profile()->'seasonTitles' = '[]';
+  assert public.player_card()#>'{progression,finishCities}' = '2';
+  update madzone.game_result_snapshots set city_slug = 'omsk',
+    season_start = madzone.game_season_start((now() at time zone 'Asia/Omsk')::date)
+    where game_id in (run,second_run,third_run);
+  assert public.team_profile()->'seasonTitles' = '[]';
+
+  -- Reopening removes both the finish and personal contributions from that game.
+  delete from madzone.game_result_teams where game_id in (second_run,third_run);
+  delete from madzone.game_result_snapshots where game_id in (second_run,third_run);
+  assert public.player_card()->'progression' @> '{"eCodes":3,"eGames":1,"participations":1,"finishes":1}';
+  insert into madzone.game_disqualifications values (run,crew,'No result');
+  assert public.player_card()->'progression' @> '{"eCodes":0,"eGames":0,"maxECodes":0,"participations":0,"finishes":0}';
+  assert public.team_profile() @> '{"finishes":0,"title":null,"seasonTitles":[]}';
+end;
+$$;
+
+rollback;

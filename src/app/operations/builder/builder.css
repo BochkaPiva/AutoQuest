@@ -27,6 +27,25 @@
 .builder-create { align-self: start; display: grid; gap: 10px; padding: 22px; background: var(--surface); border-inline-start: 2px solid var(--line); }
 .builder-create h2 { margin: 0 0 5px; }
 .builder-create .builder-primary { margin-top: 5px; }
+.builder-game-kind { min-width: 0; border: 0; padding: 0; margin: 0; font-size: .89rem; }
+.builder-game-kind legend { padding: 0; margin-bottom: 8px; font-weight: 620; }
+.builder-game-kind > div {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  padding: 4px; background: var(--control); border-radius: 10px;
+}
+.builder-game-kind label { position: relative; display: grid; }
+.builder .builder-game-kind input[type="radio"] {
+  position: absolute; inset: 0; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer;
+}
+.builder-game-kind span {
+  display: grid; place-items: center; text-align: center; min-height: 44px; padding: 5px;
+  font-weight: 620; border-radius: 7px; color: var(--subtle);
+}
+.builder-game-kind input:checked + span { background: var(--action); color: var(--action-text); }
+.builder-game-kind input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
+.builder-game-kind input:disabled + span { opacity: .7; }
+.builder-game-kind p { margin: 8px 0 0; color: var(--subtle); font-size: 13px; line-height: 1.5; }
+.builder-game-kind:not(:has(input[value="prequel"]:checked)) p { display: none; }
 .builder-primary, .builder-secondary, .builder-icon, .builder-danger {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; min-width: 44px; padding: 8px 14px; border: 1px solid transparent; border-radius: var(--radius-control);
@@ -318,6 +337,8 @@ body:has(.builder-app) > .bottom-nav, .app-content:has(.builder-app) > .site-hea
   color: var(--subtle); font-size: 11px;
 }
 .builder-app .builder-code { padding: 4px 0 10px; }
+.builder-signal { grid-column: 1 / -1; }
+.builder-signal p { margin: 0; overflow-wrap: anywhere; }
 .builder-app .builder-code-error { color: var(--negative); }
 p.builder-code-error { padding-bottom: 8px; font-size: 12px; }
 .builder-file {

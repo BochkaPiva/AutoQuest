@@ -1,4 +1,10 @@
+export type GameKind = "main" | "prequel";
+export type LinkedGame = { id: string; title: string; startsAt: string; coverPath?: string | null };
+
 export type Announcement = {
+  gameKind?: GameKind;
+  mainGame?: LinkedGame | null;
+  prequels?: LinkedGame[];
   coverPath?: string | null;
   id: string;
   title: string;

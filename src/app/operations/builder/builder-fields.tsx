@@ -1,11 +1,13 @@
 import Image from "next/image";
 import { gameCover, gameCovers } from "@/lib/game-covers";
 import { Check, AlertCircle, ListChecks, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { SelectField } from "@/components/select-field";
-import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, maxStageCodes, maxStageHints, stageCompletionLimits, surrenderPenalty, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
+import { builderCodeClass, cleanBuilderCode, codeClasses, legacyCodeClasses, defaultStageCompletion, gameFormatLabels, sprintDuration, maxStageCodes, maxStageHints, stageCompletionLimits, surrenderPenalty, type BuilderCode, type BuilderHint, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
 import { codePlanSummary } from "@/lib/builder-code-plan";
 import type { GameMediaSlot } from "@/lib/game-media";
+import type { LinkedGame } from "@/lib/game-registration";
+import { GameKindField } from "./game-kind-field";
 import { timeOnRoute } from "@/lib/game-results";
 import { maxRiddleAnswerLength, maxRiddleVariants } from "@/lib/game-riddle";
 import { BuilderMedia } from "./builder-media";
@@ -35,16 +37,38 @@ function WholeNumberField({ value, onValue, emptyAs = null, ...props }:
     }} />;
 }
 
-export function AnnouncementFields({ step, payload, update, city, timeZone, draft, readOnly, setUploadBusy, setUploadError }: {
+export function AnnouncementFields({ step, payload, update, city, timeZone, draft, mainGames = [], readOnly, setUploadBusy, setUploadError }: {
   step: AnnouncementStep; payload: BuilderPayload; update: (patch: Partial<BuilderPayload>) => void; city: string; timeZone: string;
-  draft: string; readOnly: boolean;
+  draft: string; mainGames?: LinkedGame[]; readOnly: boolean;
   setUploadBusy: (key: string, active: boolean) => void; setUploadError: (key: string, active: boolean) => void;
 }) {
   const [cutoffExpanded, setCutoffExpanded] = useState(false);
   const selectedCover = gameCover(payload);
+  const sprint = payload.gameFormat === "sprint";
+  const missingMain = mainGames.some(game => game.id === payload.mainGameId) ? undefined : payload.mainGameId;
+  const mainOptions = useMemo(() => {
+    if (payload.gameKind !== "prequel") return [];
+    const date = new Intl.DateTimeFormat("ru-RU", {
+      timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    return [
+      { value: "none", label: "Без привязки" },
+      ...(missingMain ? [{ value: missingMain, label: "Игра недоступна", disabled: true }] : []),
+      ...mainGames.map(game => ({ value: game.id, label: `${game.title} · ${date.format(new Date(game.startsAt))}` })),
+    ];
+  }, [mainGames, missingMain, payload.gameKind, timeZone]);
   const customCutoff = cutoffExpanded || payload.startsAt !== payload.registrationClosesAt;
   return <>
     <div className="builder-fields builder-flow-body" hidden={step !== "details"}>
+      <GameKindField value={payload.gameKind} onChange={gameKind => update({ gameKind, mainGameId: undefined })} />
+      {payload.gameKind === "prequel" && <div className="builder-field">
+        <SelectField id="mainGameId" label="Связать с основной игрой" value={payload.mainGameId ?? "none"} disabled={readOnly}
+          onValueChange={id => update({ mainGameId: id === "none" ? undefined : id })}
+          options={mainOptions} />
+        <small>{missingMain ? "Основная игра недоступна. Выбери другую или убери привязку."
+          : mainGames.length ? "На афише появится ссылка между играми. Назначь старт приквела раньше основной игры."
+          : "В городе пока нет предстоящих основных игр на афише. Приквел можно опубликовать отдельно."}</small>
+      </div>}
       <label className="builder-field">Название игры
         <input id="title" value={payload.title} maxLength={100} placeholder="Например, Последний сигнал"
           onChange={event => update({ title: event.target.value })} />
@@ -87,6 +111,12 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
     </div>
     <div className="builder-fields builder-flow-body" hidden={step !== "schedule"}>
       <p className="builder-schedule-place"><MapPin size={16} aria-hidden="true" /><strong>{city}</strong><span>{timeZone}</span></p>
+      <div className="builder-field">
+        <SelectField id="gameFormat" label="Формат игры" disabled={readOnly} value={payload.gameFormat ?? "classic"}
+          options={Object.entries(gameFormatLabels).map(([value, label]) => ({ value, label }))}
+          onValueChange={value => update({ gameFormat: value === "sprint" ? "sprint" : "classic" })} />
+        <small>{sprint ? "Короткий маршрут на 30–90 минут." : "Линейный маршрут до 24 часов."}</small>
+      </div>
       <div className="builder-grid-two builder-schedule-grid">
         <label className="builder-field">Начало игры
           <input id="startsAt" type="datetime-local" value={payload.startsAt} onChange={event => {
@@ -95,10 +125,12 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
           }} />
         </label>
         <label className="builder-field">Длительность, мин
-          <WholeNumberField id="durationMinutes" min={1} max={1440} value={payload.durationMinutes || null}
+          <WholeNumberField id="durationMinutes" min={sprint ? sprintDuration.min : 1} max={sprint ? sprintDuration.max : 1440} value={payload.durationMinutes || null}
             onValue={value => update({ durationMinutes: value ?? 0 })} />
         </label>
       </div>
+      {sprint && (payload.durationMinutes < sprintDuration.min || payload.durationMinutes > sprintDuration.max) &&
+        <p className="builder-code-error" role="status">Для спринта укажи от 30 до 90 минут.</p>}
       <div className="builder-field">
         <label htmlFor="meetingPoint">Точка сбора</label>
         <input id="meetingPoint" value={payload.meetingPoint} maxLength={220} placeholder="Например, парковка у центрального входа"
@@ -150,7 +182,8 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
   </>;
 }
 
-export function StageFields({ stage, tab, update, generate, openCodeSheet, draft, readOnly, changeMedia, changeHintMedia, setUploadBusy, setUploadError, duplicates }: {
+export function StageFields({ stage, tab, update, generate, openCodeSheet, draft, readOnly, changeMedia, changeHintMedia, setUploadBusy, setUploadError, duplicates, signalStage, markSignal }: {
+  signalStage: number; markSignal: (index: number, enabled: boolean) => void;
   stage: BuilderStage; tab: StageTab; update: (patch: Partial<BuilderStage>) => void;
   generate: () => void; openCodeSheet: () => void;
   draft: string; readOnly: boolean; changeMedia: (slot: GameMediaSlot, value?: BuilderMediaAsset) => void;
@@ -278,7 +311,7 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
         {stage.codes.map((code, index) => <div className="builder-code-row" key={index}>
           <button type="button" className="builder-code-summary" aria-expanded={editing === index}
             onClick={() => setEditing(editing === index ? undefined : index)}>
-            <span><strong>{code.value || "Новый код"}</strong><small>Класс {builderCodeClass(code)}</small></span>
+            <span><strong>{code.value || "Новый код"}</strong><small>Класс {builderCodeClass(code)}{code.isShumSignal && " · Пасхалка ШУМа"}</small></span>
             <span className="builder-badge">{code.isBonus ? "Бонус" : "Обяз."}</span>
             <MoreHorizontal size={17} aria-hidden="true" />
           </button>
@@ -302,6 +335,17 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
               update({ codes: stage.codes.filter((_, position) => position !== index) });
               setEditing(undefined);
             }}><Trash2 aria-hidden="true" /></button>
+          <div className="builder-signal">
+            <label className="builder-check">
+              <input type="checkbox" checked={Boolean(code.isShumSignal)}
+                disabled={!code.isShumSignal && (code.value.length !== 5 || duplicates.has(cleanBuilderCode(code.value)))}
+                onChange={event => markSignal(index, event.target.checked)} />
+              Пасхалка ШУМа
+            </label>
+            <p className="builder-muted">{signalStage >= 0 && !code.isShumSignal
+              ? `Отметка перейдёт сюда с этапа ${signalStage + 1}.`
+              : "Один код на всю игру для медали «ШУМ поймал сигнал»."}</p>
+          </div>
           </div>}
         </div>)}
       </div>

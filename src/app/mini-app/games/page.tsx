@@ -9,7 +9,8 @@ function Fixture({ game }: { game: Announcement }) {
   return <li className="mini-fixture">
     <Image className="mini-fixture-cover" src={gameCover(game).src} alt="" width={64} height={48} />
     <div><h3>{game.title}</h3>
-      <p>{game.city.name} · {gameDate(game)}, {gameTime(game)}</p>
+      <p>{game.gameKind === "prequel" && "Приквел · "}{game.city.name} · {gameDate(game)}, {gameTime(game)}</p>
+      {game.mainGame && <p>К игре «{game.mainGame.title}»</p>}
     </div>
     {game.phase === "live" && <span className="mini-fixture-label">Идёт</span>}
   </li>;
@@ -20,7 +21,7 @@ function JoinedGame({ game, first }: { game: Announcement; first: boolean }) {
     <Image src={gameCover(game).src} alt="" fill sizes="(max-width: 720px) 100vw, 680px"
       loading={first ? "eager" : undefined} fetchPriority={first ? "high" : undefined} />
     <div className="mini-live-copy">
-      <p className="mini-live-status"><i aria-hidden="true" />Игра идёт</p>
+      <p className="mini-live-status"><i aria-hidden="true" />{game.gameKind === "prequel" ? "Приквел идёт" : "Игра идёт"}</p>
       <h2>{game.title}</h2>
       <p className="mini-live-city"><MapPin aria-hidden="true" />{game.city.name}</p>
       <Link href={`/mini-app/games/${game.id}`} className="button primary">
