@@ -26,7 +26,7 @@ on conflict (id) do nothing;
 
 insert into madzone.teams (id, name, city_slug, captain_id, motto)
 values ('d1150000-0000-4000-8000-000000004100', 'Контур', 'omsk', 'd1150000-0000-4000-8000-000000004001', 'Проверка связи')
-on conflict (id) do update set motto = excluded.motto, picture = null;
+on conflict (id) do update set motto = excluded.motto, picture = null, cover_key = 'night', title_key = null;
 
 insert into madzone.team_members (user_id, team_id, is_deputy)
 values

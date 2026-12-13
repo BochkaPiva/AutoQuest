@@ -29,8 +29,9 @@ export default async function AdministrationPage({ searchParams }: { searchParam
   const inviting = Boolean(workspace?.invites.length) && !selected;
   const history = view === "history" && selected ? await supabase.rpc("city_role_history", { city: selected.slug }) : null;
   return <main className="city-admin work-shell" id="main" data-detail={detail} data-view={view ?? "city"} data-invitation={inviting}>
-    <OperationsNavigation active="cities" title={inviting ? "Назначение" : detail ? "Города" : "Командование"}
-      back={detail ? destination : "/account/settings"} subtitle={inviting ? "Командование" : detail ? "Командование" : "Профиль"} />
+    <OperationsNavigation active="cities" title={inviting || view === "assign" ? "Назначение" : view === "history" ? "Журнал" : detail ? "Города" : "Командование"}
+      back={view && selected ? `?city=${selected.slug}` : detail && workspace?.cities.length !== 1 ? destination : "/account/settings"}
+      subtitle={view && selected ? selected.name : detail ? "Командование" : "Настройки"} />
     <header className="city-page-title">
       <div><h1>Управление городами</h1><p>Командование MADZONE</p></div>
       {workspace?.owner && <AddCity key={selected?.slug ?? "cities"} />}
@@ -42,7 +43,7 @@ export default async function AdministrationPage({ searchParams }: { searchParam
           <AdminFactor className="button secondary city-mfa" destination={selected && detail ? `${destination}?city=${selected.slug}` : destination} />}
         {selected ? <div className="city-admin-layout">
           <CityList cities={workspace.cities} selected={selected.slug} />
-          <CityAccess key={selected.slug} city={selected} owner={workspace.owner} view={view} request={randomUUID()}
+          <CityAccess key={`${selected.slug}/${view ?? "city"}`} city={selected} owner={workspace.owner} view={view} request={randomUUID()}
             history={(history?.data as CityEvent[] | null) ?? null} />
         </div> : !workspace.invites.length && <p className="form-note">{workspace.hasAdminRole
           ? "Подтвердите аутентификатор, чтобы открыть свой город." : "У аккаунта нет действующего городского назначения."}</p>}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { restorePosition, scrollContainer } from "./navigation-scroll";
 import { usePathname } from "next/navigation";
 import { isEntryPath } from "@/lib/auth-destination";
 import { House, Trophy, UserRound, UsersRound } from "lucide-react";
@@ -9,11 +10,6 @@ import { workspaceFor } from "@/lib/workspace-path";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 const icons = { game: House, rating: Trophy, team: UsersRound, profile: UserRound };
-
-function tabScrollContainer() {
-  const content = document.querySelector<HTMLElement>(".app-content");
-  return content && getComputedStyle(content).overflowY === "auto" ? content : window;
-}
 
 export function BottomNavigation() {
   const pathname = usePathname();
@@ -24,17 +20,7 @@ export function BottomNavigation() {
     if (tabDestination.current !== pathname) return;
     tabDestination.current = null;
     const position = positions.current.get(pathname) ?? 0;
-    const restore = () => tabScrollContainer().scrollTo({ top: position, behavior: "instant" });
-    const content = document.querySelector(".app-content");
-    restore();
-    if (!position || !content?.querySelector(".loading-skeleton")) return;
-    const observer = new MutationObserver(() => {
-      if (content.querySelector(".loading-skeleton")) return;
-      restore();
-      observer.disconnect();
-    });
-    observer.observe(content, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return restorePosition(position);
   }, [pathname]);
   const space = workspaceFor(pathname);
   if (isEntryPath(pathname) || pathname === "/demo" || pathname === "/account/arsenal" ||
@@ -54,7 +40,7 @@ export function BottomNavigation() {
         scroll={false} onNavigate={event => {
           if (item.href === pathname) { event.preventDefault(); return; }
           if (playerSections.some((section) => section.href === pathname)) {
-            const scroll = tabScrollContainer();
+            const scroll = scrollContainer();
             positions.current.set(pathname, scroll instanceof HTMLElement ? scroll.scrollTop : scroll.scrollY);
           }
           tabDestination.current = item.href;

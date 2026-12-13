@@ -468,6 +468,11 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const closePreview = () => navigate(previewFrom);
   const guard = (event: { preventDefault(): void }) => { if (!handleLeave()) event.preventDefault(); };
 
+  const backControl = panel === "stage" || panel === "preview"
+    ? <button className="mz-back" type="button" aria-label={panel === "stage" ? "К этапам" : "К редактору"}
+        onClick={() => panel === "stage" ? navigate("route") : closePreview()}><ArrowLeft />Назад</button>
+    : <Link className="mz-back" href="/operations/builder" aria-label="К играм организатора" onNavigate={guard}><ArrowLeft />Назад</Link>;
+
   return <main className="builder builder-app" id="main" data-panel={panel} ref={shell}>
     <nav className="builder-rail" aria-label="Игры организатора">
       <Link href="/operations/builder" className="builder-brand" aria-label="MADZONE · Конструктор" onNavigate={guard}>
@@ -481,20 +486,18 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
 
     <div className="builder-scroll" ref={body}>
     <header className="builder-top">
-      <div className="builder-breadcrumb"><span>MADZONE</span><span aria-hidden="true">/</span>
-        <Link href="/operations/builder" onNavigate={guard}>Конструктор</Link><span aria-hidden="true">/</span><span>{title}</span>
+      <div className="builder-mobile-top">
+        {backControl}
+        <div className="builder-breadcrumb">
+          <span aria-hidden="true">/</span>
+          <Link href="/operations/builder" onNavigate={guard}>Конструктор</Link><span aria-hidden="true">/</span><span>{title}</span>
+        </div>
+        <span><strong id="builder-preview-title" tabIndex={-1}>{pageTitle}</strong>
+          <small>{panel === "stage" || panel === "preview" ? title : "Игры организатора"}</small></span>
       </div>
       <WorkspaceLink className="builder-avatar" href="/account" aria-label={`Профиль · ${playerName}`} onNavigate={guard}>
         {playerName.split(/[\s_-]+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("")}
       </WorkspaceLink>
-      <div className="builder-mobile-top">
-        {panel === "stage" || panel === "preview"
-          ? <button className="builder-icon" type="button" aria-label={panel === "stage" ? "К этапам" : "К редактору"}
-              onClick={() => panel === "stage" ? navigate("route") : closePreview()}><ArrowLeft /></button>
-          : <Link className="builder-icon" href="/operations/builder" aria-label="К играм организатора" onNavigate={guard}><ArrowLeft /></Link>}
-        <span><strong id="builder-preview-title" tabIndex={-1}>{pageTitle}</strong>
-          <small>{panel === "stage" || panel === "preview" ? title : "Игры организатора"}</small></span>
-      </div>
     </header>
 
     <div className="builder-heading">

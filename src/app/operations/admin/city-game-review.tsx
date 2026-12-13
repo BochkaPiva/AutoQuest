@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Flag } from "lucide-react";
 import type { BuilderDraft } from "@/lib/game-builder";
 import { isGameId } from "@/lib/game-registration";
@@ -24,7 +25,9 @@ export async function CityGameReview({ city, supabase, query, nickname }: {
   const fields = { city, tab, page: page > 1 ? String(page) : undefined };
   const sectionUrl = controlUrl("game_review", fields);
   const destination = controlUrl("game_review", { ...fields, item, view, step: query.step });
-  const back = item ? sectionUrl : `/operations/admin?${new URLSearchParams({ city })}`;
+  const back = item && view
+    ? controlUrl("game_review", { ...fields, item, view: view === "codes" || view === "media" ? "stage" : undefined, step: query.step })
+    : item ? sectionUrl : `/operations/admin?${new URLSearchParams({ city })}`;
   const result = await supabase.rpc("city_game_review", { city, item, reviewed: Boolean(tab), page_offset: (page - 1) * pageSize });
   const data = result.data as { rows: ControlRow[]; item: ControlRow | null; history: ControlDetail["history"] } | null;
   const row = data?.item;
@@ -33,9 +36,8 @@ export async function CityGameReview({ city, supabase, query, nickname }: {
 
   return <main className="control control-city-review" id="main" data-detail={Boolean(item)}>
     <div className="control-body">
-      <PageHeading title="Модерация игр" action={<Link className="control-button" href={back} scroll={false}>
-        {item ? "К списку" : "К городу"}
-      </Link>} />
+      <BackLink href={back} />
+      <PageHeading title="Модерация игр" />
       {result.error || !data ? <p className="form-note error" role="alert">Не удалось открыть список маршрутов.</p> : <>
         {!item && <nav className="control-tabs" aria-label="Статус рассмотрения">
           <Link href={controlUrl("game_review", { city })} aria-current={!tab ? "page" : undefined}>На согласовании</Link>
@@ -50,7 +52,7 @@ export async function CityGameReview({ city, supabase, query, nickname }: {
             </DetailLine>)
               : <EmptyState>{tab ? "Решений пока нет." : "Маршрутов на согласовании пока нет."}</EmptyState>}
             {(page > 1 || data.rows.length > pageSize) && <nav className="control-stage-nav" aria-label="Страницы списка">
-              {page > 1 && <Link className="control-button" href={controlUrl("game_review", { city, tab, page: String(page - 1) })}>Назад</Link>}
+              {page > 1 && <Link className="control-button" href={controlUrl("game_review", { city, tab, page: String(page - 1) })}>Предыдущая</Link>}
               {data.rows.length > pageSize && <Link className="control-button" href={controlUrl("game_review", { city, tab, page: String(page + 1) })}>Дальше</Link>}
             </nav>}
           </div>

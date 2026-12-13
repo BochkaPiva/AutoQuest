@@ -7,6 +7,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database";
 import { normalizeHandle } from "@/lib/player-identity";
 import { isGameId } from "@/lib/game-registration";
+import { teamCovers, teamTitles } from "@/lib/team-moderation";
 
 export type TeamActionState = { error?: string; notice?: string };
 
@@ -26,6 +27,8 @@ const errors: Record<string, string> = {
   creation_limit: "Лимит заявок на сегодня исчерпан.",
   invalid_motto: "Девиз должен быть в одну строку и до 120 символов.",
   invalid_picture: "Выбери JPG, PNG или WebP до 800 КБ.",
+  invalid_cover: "Выбери обложку из списка.",
+  invalid_title: "Этот титул пока недоступен экипажу. Обнови страницу и выбери другой.",
   invalid_player: "Игрок больше недоступен для этого назначения.",
   unchanged: "Роль уже обновлена.",
   item_not_found: "Заявка или экипаж больше недоступны.",
@@ -88,13 +91,18 @@ export async function manageTeam(team: string, _state: TeamActionState, form: Fo
     return mutate("manage_team", { request_id: request, team, action: mode, player });
   }
   if (mode !== "edit") return { error: "Выбери действие." };
+  const cover = form.get("team-cover");
+  const title = form.get("team-title");
+  if (!teamCovers.some(item => item.id === cover)) return { error: errors.invalid_cover };
+  if (title && !teamTitles.some(item => item.id === title)) return { error: errors.invalid_title };
   const motto = String(form.get("team-motto") ?? "").trim().normalize("NFC");
   if ([...motto].length > 120 || /[\p{Cc}]/u.test(motto)) return { error: errors.invalid_motto };
   let picture: string | null;
   try { picture = await teamPicture(form.get("team-picture")); }
   catch { return { error: errors.invalid_picture }; }
-  const result = await mutate("manage_team", { request_id: request, team, motto: motto || null, picture,
-    action: picture ? "replace_picture" : form.get("remove-picture") === "on" ? "remove_picture" : "edit" });
+  const card = { motto, cover, title: title || null, removePicture: form.get("remove-picture") === "on" };
+  const result = await mutate("manage_team", { request_id: request, team, action: "edit_card",
+    motto: JSON.stringify(card), picture });
   if (result.error) return result;
   revalidatePath("/team");
   redirect("/team?card=saved");

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { confirmTotp, listVerifiedTotp } from "@/app/account/security/actions";
+import { AuthenticatorCode } from "@/components/authenticator-code";
 import { SelectField } from "@/components/select-field";
 import { secondFactorUrl } from "@/lib/auth-destination";
 import { ControlModal } from "./control-modal";
@@ -56,10 +57,8 @@ function FactorDialog({ destination, onClose, onVerified }: {
         <p>Введи шесть цифр из приложения-аутентификатора.</p>
         {options.factors.length > 1 && <SelectField label="Аутентификатор" value={factor} onValueChange={setFactor}
           options={options.factors.map(({ id, label }) => ({ value: id, label }))} disabled={pending} />}
-        <label>Код из приложения<input className="field" name="code" inputMode="numeric" autoComplete="one-time-code"
-          pattern="[0-9]{6}" maxLength={6} required value={code} disabled={pending}
-          onChange={event => setCode(event.target.value.replace(/\D/g, ""))} /></label>
-        {error && <p className="form-note error" role="alert">{error}</p>}
+        <AuthenticatorCode id="admin-totp" code={code} pending={pending} error={error}
+          onChange={value => { setCode(value); setError(""); }} />
         <div className="control-dialog-actions">
           <button type="button" className="control-button" disabled={pending} onClick={() => dialog.current?.close()}>Отмена</button>
           <button type="submit" className="control-button is-primary" disabled={pending || code.length !== 6}>

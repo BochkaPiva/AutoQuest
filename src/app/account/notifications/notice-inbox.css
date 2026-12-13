@@ -1,5 +1,4 @@
 .player-page.notice-page { width: min(100%, 776px); margin-inline: auto; }
-.notice-page-back { color: var(--v2-text); padding-inline-end: 8px; }
 .notice-inbox { display: grid; gap: 12px; margin-block-start: 28px; }
 .notice-inbox article h3 { font: 650 17px/1.35 var(--v2-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .player-panel.notice-inbox-card { overflow: hidden; padding: 0; align-self: start; scroll-margin-block: 20px; }
@@ -12,6 +11,13 @@
 .notice-settings > .player-button { justify-self: start; }
 .notice-options > * { border-block-start: 1px solid var(--v2-line); }
 .notice-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 55px; padding-block: 6px; cursor: pointer; }
+.notice-options > p.notice-hint, .notice-telegram-option p.notice-hint {
+  margin: -4px 0 12px;
+  border: 0;
+  color: var(--v2-muted);
+  font-size: 13px;
+  line-height: 19px;
+}
 .notice-option:has(input:disabled) { cursor: default; }
 .notice-option input {
   appearance: none;

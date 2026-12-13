@@ -3,7 +3,7 @@
 .notice-draft, .notice-preview { min-width: 0; align-self: start; display: grid; gap: 14px; }
 .notice-draft fieldset { display: grid; min-width: 0; gap: 10px; padding: 0; margin: 0; border: 0; }
 .notice-draft .field { width: 100%; max-width: none; }
-.notice-draft textarea { min-height: 120px; resize: vertical; }
+.notice-draft textarea { min-height: 120px; font-family: var(--font-interface); line-height: 1.45; resize: vertical; }
 .notice-draft .notice-length { justify-self: end; }
 .notice-draft label { font-weight: 580; }
 .notice-draft h2, .notice-preview h2, .notice-history h2 { font-size: 19px; line-height: 1.2; margin: 0; }
@@ -41,6 +41,7 @@
 @media (max-width: 899px) { .notice-composition { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) {
   .notice-draft :is(input,textarea) { font-size: 16px; }
+  .notice-command .control-button { width: 100%; }
   .notice-history li { grid-template-columns: minmax(0, 1fr) auto; }
   .notice-history li > div:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
 }

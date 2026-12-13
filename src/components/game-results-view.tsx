@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { WorkspaceLink } from "./workspace-transition";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { BackLink } from "@/components/back-link";
+import { ArrowRight, Check, Clock3, RefreshCw } from "lucide-react";
 import { useState, useTransition } from "react";
 import { timeOnRoute, type GameResults, type ResultContribution } from "@/lib/game-results";
 import { playerHandle } from "@/lib/player-identity";
@@ -15,6 +15,11 @@ const decisionLabels: Record<string, string> = {
   incident_disqualify: "Дисквалификация", incident_reinstate: "Команда возвращена",
   incident_progress_credit: "Служебный зачёт", incident_threshold: "Снижение порога", incident_unlock: "Точка открыта",
 };
+
+export function ResultBack({ href }: { href: string }) {
+  const game = href.replace(/\/room$/, "");
+  return <BackLink href={href} parents={[game, game + "/roster", "/account/notifications", "/team", "/games"]} workspace />;
+}
 
 export function GameResultsView({ results, back, children, contribution, contributionError }: {
   results: GameResults; back: string; children?: React.ReactNode; contribution?: ResultContribution | null; contributionError?: boolean;
@@ -28,16 +33,16 @@ export function GameResultsView({ results, back, children, contribution, contrib
     day: "numeric", month: "long", timeZone: contribution.timeZone,
   }).format(new Date(contribution.startedAt));
   return <main className="frame results-frame" id="main" data-view={view}>
-    <WorkspaceLink href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />В игровую комнату</WorkspaceLink>
+    <ResultBack href={back} />
     <header className="results-title">
       <div><h1>{title}</h1><p>{view === "contribution" ? contribution?.team : date ? `Итоги · ${date}` : "Итоги игры"}</p></div>
       {results.state === "confirmed" && <Link className="button secondary results-to-games" href="/games"><ArrowRight />К афише</Link>}
     </header>
     {own && <div className="results-place"><div>Ваше место<strong>{String(own.place).padStart(2, "0")} <small>/ {results.standings.length}</small></strong></div>
       <div>Зачётное время<strong>{timeOnRoute(own.elapsedSeconds)}</strong></div></div>}
-    {results.state === "waiting" ? <p className="results-notice" role="status">Игра ещё не началась.</p>
-      : results.state === "running" ? <p className="results-notice" role="status">Игра ещё продолжается.</p>
-      : results.state === "pending" ? <p className="results-notice" role="status">Ожидаем утверждения итогов.</p>
+    {results.state === "waiting" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />Игра ещё не началась.</p>
+      : results.state === "running" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />Игра ещё продолжается.</p>
+      : results.state === "pending" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />Ожидаем утверждения итогов.</p>
         : <p className="results-notice results-confirmed" role="status">{results.standings.length === 0 ? "Финишировавших экипажей нет."
           : "Результаты утверждены"}</p>}
     {contributionError && <p className="form-note error" role="status">Не удалось загрузить личный вклад.</p>}
@@ -45,7 +50,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
       {results.state !== "confirmed" && !results.canOperate &&
         <p className="form-note">Места и личный вклад появятся после утверждения итогов.</p>}
       <button className="button secondary" type="button" disabled={refreshing}
-        onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Обновляем…" : "Обновить итоги"}</button>
+        onClick={() => startRefresh(() => router.refresh())}><RefreshCw aria-hidden="true" />{refreshing ? "Обновляем…" : "Обновить итоги"}</button>
     </div>}
     {contribution && <nav className="results-tabs" aria-label="Итоги">
       <button type="button" aria-pressed={view === "ranking"} onClick={() => setView("ranking")}>Рейтинг</button>

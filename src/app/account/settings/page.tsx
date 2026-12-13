@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, Flag, LockKeyhole, Palette, Settings as SettingsIcon, UserRound } from "lucide-react";
+import { Bell, CalendarDays, Flag, LockKeyhole, Settings as SettingsIcon, UserRound } from "lucide-react";
 import type { CityAdministration } from "@/lib/city-administration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { canOpenDispatch } from "@/lib/game-operations";
@@ -20,14 +20,14 @@ export default async function Settings() {
   const canDispatch = canOpenDispatch(operators.data, workspace);
   const canOperate = Boolean(workspace?.cities.length) || canDispatch ||
     Boolean(administration?.hasAdminRole || administration?.invites.length);
-  return <main id="main" className="player-page">
+  return <main id="main" className="player-page account-menu">
     <h1>Настройки</h1>
     <div className="player-two-columns">
       <PlayerSection title="Аккаунт" className="player-mode-section">
         <div className="player-stack">
           <PlayerRow href="/account/edit" icon={UserRound} title="Личные данные" detail="Ник, имя, город" />
-          <PlayerRow href="/account/notifications" icon={Bell} title="Уведомления" detail="Лента, Push и ШУМ в Telegram" />
-          <PlayerRow href="/account/security" icon={LockKeyhole} title="Безопасность" detail="Пароль, двухфакторная защита и удаление аккаунта" />
+          <PlayerRow href="/account/notifications" icon={Bell} title="Уведомления" detail="Сообщения, Push и ШУМ в Telegram" />
+          <PlayerRow href="/account/security" icon={LockKeyhole} title="Безопасность" detail="Пароль, защита входа и удаление аккаунта" />
         </div>
       </PlayerSection>
       {canOperate && <PlayerSection title="Рабочие режимы" className="player-mode-section">
@@ -43,14 +43,10 @@ export default async function Settings() {
       </PlayerSection>}
       <PlayerSection title="Интерфейс" className="player-mode-section">
         <div className="player-stack">
-          <div className="player-row"><span className="player-row-icon"><Palette aria-hidden="true" /></span>
-            <strong className="player-row-text">Оформление</strong><ThemeControl />
-          </div>
+          <ThemeControl />
         </div>
       </PlayerSection>
     </div>
-    <PlayerSection title="Сессия" className="player-settings-session">
-      <SignOutButton />
-    </PlayerSection>
+    <div className="player-settings-session"><SignOutButton /></div>
   </main>;
 }

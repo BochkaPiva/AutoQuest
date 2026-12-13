@@ -7,6 +7,7 @@ import "@fontsource-variable/inter";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { SiteHeader } from "@/components/site-header";
 import { WorkspaceTransition } from "@/components/workspace-transition";
+import { ReturnNavigation } from "@/components/back-link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,10 +26,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <WorkspaceTransition>
           <a className="skip-link" href="#main">К содержанию</a>
-          <div className="app-content">
-            <SiteHeader />
-            {children}
-          </div>
+          <ReturnNavigation>
+            <div className="app-content">
+              <SiteHeader />
+              {children}
+            </div>
+          </ReturnNavigation>
           <BottomNavigation />
         </WorkspaceTransition>
       </body>

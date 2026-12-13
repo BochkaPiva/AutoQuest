@@ -46,8 +46,7 @@ body:has(.dispatch-shell) .bottom-nav { display: none; }
 .dispatch-shell .button.primary, .dispatch-dialog .button.primary { box-shadow: none; }
 .dispatch-shell .button.dispatch-outline { background: transparent; border: 1px solid var(--dispatch-outline); color: var(--ink); }
 .dispatch-shell .button.dispatch-outline:hover { background: var(--dispatch-panel); }
-.dispatch-shell .dispatch-exit { margin-left: auto; gap: 8px; white-space: nowrap; }
-.dispatch-exit span { margin-right: -5px; }
+.dispatch-top .workspace-exit { margin-inline-start: auto; }
 .dispatch-body { width: 100%; max-width: 1512px; margin-inline: auto; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 .dispatch-back {
   display: inline-flex; align-items: center; gap: 5px; min-height: 44px;
@@ -80,21 +79,21 @@ body:has(.dispatch-shell) .bottom-nav { display: none; }
 }
 .dispatch-game-list li { min-width: 0; }
 .dispatch-game {
-  display: flex; flex-direction: column; justify-content: center; min-height: 242px; height: 100%;
+  display: flex; flex-direction: column; min-height: 194px; height: 100%;
   border: 1px solid var(--dispatch-line); border-radius: 14px; background: var(--dispatch-card); overflow: hidden;
 }
 .dispatch-game:hover { border-color: var(--dispatch-outline); }
 .dispatch-game-band { position: relative; min-height: 70px; padding: 14px; background: var(--dispatch-panel); }
-.dispatch-game[data-cover="true"] { justify-content: start; }
-.dispatch-game[data-cover="true"] .dispatch-game-band { min-height: 117px; }
+@media (min-width: 900px) {
+  .dispatch-game-list:has([data-cover="true"]) .dispatch-game-band { min-height: 117px; }
+}
 .dispatch-game-band img { object-fit: cover; object-position: center 54%; }
 .dispatch-game[data-cover="true"] .dispatch-game-band::after {
   content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 35%, var(--dispatch-card));
 }
 .dispatch-game-band .dispatch-badge { position: relative; z-index: 1; }
 .dispatch-game[data-cover="true"] .dispatch-badge[data-phase="active"] { background: light-dark(#edf2d6, #303724); }
-.dispatch-game-content { padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
-.dispatch-game[data-cover="true"] .dispatch-game-content { flex: 1; padding-top: 10px; }
+.dispatch-game-content { flex: 1; padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
 .dispatch-game h2 { font-size: 22px; line-height: 1.15; }
 .dispatch-game p, .dispatch-game-open { color: var(--subtle); font-size: 13px; }
 .dispatch-game-open { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--dispatch-line); padding-top: 12px; margin-top: auto; }
@@ -506,8 +505,6 @@ body:has(.dispatch-shell) .bottom-nav { display: none; }
   .dispatch-top .brand img { width: 112px; }
   .dispatch-top nav { display: none; }
   .dispatch-word { border-left: 0; padding: 0; font-size: 11px; }
-  .dispatch-top .dispatch-exit { font-size: 12px; padding-inline: 11px; text-transform: capitalize; }
-  .dispatch-exit span { display: none; }
   .dispatch-back { min-height: 48px; }
   .dispatch-back > span { display: none; }
   .dispatch-catalog-header { padding-top: 24px; margin-bottom: 16px; }
@@ -593,10 +590,16 @@ body:has(.dispatch-shell) .bottom-nav { display: none; }
   }
 }
 @media (max-width: 540px) { .dispatch-game-list { grid-template-columns: 1fr; } }
+@media (max-width: 399px) {
+  .dispatch-journal-search { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .dispatch-journal-search [role="combobox"] { width: 100%; background: var(--control); }
+}
+@media (max-width: 379px) {
+  .dispatch-word { display: none; }
+}
 @media (max-width: 359px) {
   .dispatch-shell { --dispatch-edge: 12px; }
   .dispatch-top { gap: 7px; }
-  .dispatch-word { display: none; }
   .dispatch-top .brand img { width: 91px; }
   .dispatch-catalog-header { flex-direction: column; align-items: flex-start; }
   .dispatch-shell .ops-tabs > a:not(.button), .dispatch-shell .ops-tabs .button { padding-inline: 8px; }

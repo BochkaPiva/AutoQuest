@@ -19,7 +19,10 @@ test("аккаунт по нику восстанавливается с сох�
   const password = "local-test-password";
   await page.goto("/sign-in?method=signup");
   await page.getByLabel("Никнейм").fill(nickname);
-  await page.getByLabel("Пароль").fill(password);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Показать пароль" }).click();
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Скрыть пароль" }).click();
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();
   await expect(page).toHaveURL(/\/account\/setup/);
   await expect(page.getByLabel("Никнейм")).toHaveValue(nickname);
@@ -53,9 +56,16 @@ test("аккаунт по нику восстанавливается с сох�
 
   await page.goto("/account/security?next=%2Faccount%2Fsecurity");
   await page.getByRole("button", { name: "Настроить аутентификатор" }).click();
+  const qr = page.getByRole("dialog", { name: "QR-код для настройки" });
+  await page.getByRole("button", { name: "Показать QR-код" }).click();
+  await expect(qr).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => qr.evaluate(node => Math.abs(node.clientWidth - innerWidth))).toBeLessThan(4);
+  await qr.getByRole("button", { name: "Закрыть" }).click();
+  await expect(qr).toBeHidden();
   await page.getByRole("button", { name: "Показать ключ" }).click();
   const secret = (await page.locator(".security-key").innerText()).trim();
-  await page.getByLabel("Код из приложения").fill(totp(secret));
+  const digits = totp(secret);
+  await page.getByLabel("Код из приложения").fill(digits.slice(0, 3) + " " + digits.slice(3));
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/security$/);
 
@@ -72,7 +82,7 @@ test("аккаунт по нику восстанавливается с сох�
   await context.clearCookies();
   await page.goto("/sign-in?method=login");
   await page.getByLabel("Никнейм").fill(nickname);
-  await page.getByLabel("Пароль").fill(newPassword);
+  await page.getByLabel("Пароль", { exact: true }).fill(newPassword);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Подтвердите вход" })).toBeVisible();
 });

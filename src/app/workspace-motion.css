@@ -88,12 +88,40 @@
 .workspace-notice .icon-button { min-width: 44px; min-height: 44px; font-size: 23px; }
 .workspace-notice button.icon-button { border: 0; background: transparent; color: inherit; }
 .workspace-notice .icon-button:hover { background: var(--control-hover); }
-.workspace-exit { white-space: nowrap; }
+.workspace-exit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 9px;
+}
+.workspace-exit > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding-inline: 12px;
+  border-radius: inherit;
+  color: var(--action-text);
+  background: var(--action);
+  font: 650 13px/1.2 var(--font-interface);
+  white-space: nowrap;
+}
+.workspace-exit:hover > span { background: color-mix(in srgb, var(--action) 85%, white); }
+.workspace-exit:active > span { background: color-mix(in srgb, var(--action) 90%, black); }
+@media (max-width: 899px) {
+  .workspace-exit > span { min-height: 32px; padding-inline: 10px; gap: 5px; font-size: 12px; }
+}
+@media (max-width: 399px) {
+  :is(.work-top, .control[data-detail="true"] .control-top) .workspace-exit > span { padding-inline: 8px; }
+  :is(.work-top, .control[data-detail="true"] .control-top) .workspace-exit > span > span { display: none; }
+}
 .workspace-kicker { color: var(--subtle); font-size: .79rem; font-weight: 650; }
 .workspace-library-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 .workspace-library-top .brand { min-width: 0; }
 .workspace-library-top .brand img { max-width: 100%; height: auto; }
-.workspace-library-tools { display: flex; align-items: center; gap: 6px; flex: none; }
 #main :is(h1,[data-workspace-heading])[tabindex="-1"]:focus { outline: none; }
 
 button:is(.header-utility, .player-shell-icon) {

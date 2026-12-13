@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/password-input";
 import Link from "next/link";
 import { useActionState } from "react";
 import { signInUrl } from "@/lib/auth-destination";
@@ -22,9 +23,10 @@ export function PasswordForm({ next, method }: { next: string; method: "login" |
           autoCapitalize="none" spellCheck={false} required maxLength={25} readOnly={pending} />
         {!recover && <>
           <label htmlFor="password-entry">Пароль</label>
-          <input id="password-entry" className="entry-input" name="password" type="password"
+          <PasswordInput id="password-entry" className="entry-input" name="password" aria-describedby={signup ? "signup-hint" : undefined}
             autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 12 : undefined}
             maxLength={72} required readOnly={pending} />
+          {signup && <p className="entry-note" id="signup-hint">Минимум 12 символов.</p>}
         </>}
         {state.error && <p className="entry-error" role="alert">{state.error}</p>}
         {state.notice && <p className="entry-lead" role="status">{state.notice}</p>}

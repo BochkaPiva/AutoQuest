@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
+import { ChevronRight } from "lucide-react";
+import { PlayerDialog } from "./player-dialog";
 import { Icon } from "./icons";
 
 const options = [
@@ -48,53 +50,31 @@ function subscribe(onChange: () => void) {
 
 export function ThemeControl() {
   const theme = useSyncExternalStore(subscribe, getTheme, () => "dark");
-  const details = useRef<HTMLDetailsElement>(null);
-  const summary = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      const menu = details.current;
-      if (menu?.open && !event.composedPath().includes(menu)) menu.open = false;
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, []);
-
-  function close(restoreFocus: boolean) {
-    if (details.current) details.current.open = false;
-    if (restoreFocus) summary.current?.focus();
-  }
+  const dialog = useRef<HTMLDialogElement>(null);
+  const selected = options.find(option => option.value === theme) ?? options[0];
 
   function selectTheme(value: Theme) {
     applyTheme(value);
     try { localStorage.setItem(themeKey, value); } catch { /* The active tab can still switch themes. */ }
     window.dispatchEvent(new Event(themeKey));
-    close(false);
+    dialog.current?.close();
   }
 
-  return (
-    <details className="theme-control" ref={details}
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && details.current?.open) {
-          event.preventDefault();
-          close(true);
-        }
-      }}>
-      <summary ref={summary} aria-label="Тема оформления" title="Тема оформления">
-        <Icon name={options.find((option) => option.value === theme)?.icon ?? "moon"} />
-      </summary>
-      <div className="theme-options">
-        {options.map((option) => (
-          <button key={option.value} type="button" aria-pressed={option.value === theme}
-            onClick={(event) => { selectTheme(option.value); if (event.detail === 0) summary.current?.focus(); }}>
-            <Icon name={option.icon} /> {option.label}
-            {option.value === theme && <Icon className="theme-check" name="check" />}
-          </button>
-        ))}
+  return <>
+    <button type="button" className="player-row" aria-label="Тема оформления" aria-haspopup="dialog"
+      aria-describedby="selected-theme" onClick={() => dialog.current?.showModal()}>
+      <span className="player-row-icon"><Icon name={selected.icon} /></span>
+      <span className="player-row-text"><strong>Тема оформления</strong><small id="selected-theme">{selected.label}</small></span>
+      <span className="player-row-end"><ChevronRight aria-hidden="true" /></span>
+    </button>
+    <PlayerDialog title="Оформление" dialog={dialog}>
+      <div className="account-theme-choices">
+        {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === theme}
+          onClick={() => selectTheme(option.value)}>
+          <Icon name={option.icon} />{option.label}
+          {option.value === theme && <Icon name="check" />}
+        </button>)}
       </div>
-    </details>
-  );
+    </PlayerDialog>
+  </>;
 }

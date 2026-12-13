@@ -299,12 +299,14 @@ test("комендант проверяет свой город, отправл�
       await player.setViewportSize({ width, height: 900 });
       await expect(settings.getByRole("switch", { name: "Push на этом устройстве" })).toBeVisible();
       await expect(settings.getByRole("switch", { name: "ШУМ в Telegram" })).toBeVisible();
-      await expect(settings.getByRole("link", { name: /Подключить ШУМа|Управлять подключением ШУМа/ })).toHaveAttribute("href", "/account/shum");
+      await expect(settings.getByRole("link", { name: /Подключить ШУМа|Управлять подключением ШУМа|ШУМ и Telegram/ })).toHaveAttribute("href", "/account/shum");
       const settingsBox = (await settings.boundingBox())!;
       const inboxBox = (await inbox.boundingBox())!;
       expect(settingsBox.y + settingsBox.height).toBeLessThan(inboxBox.y);
     }
-    await player.getByRole("link", { name: "Назад в настройки" }).click();
+    await player.getByRole("link", { name: "Назад", exact: true }).click();
+    await expect(player).toHaveURL(/\/account$/);
+    await player.getByRole("link", { name: "Настройки", exact: true }).click();
     await expect(player).toHaveURL(/\/account\/settings$/);
     await player.getByRole("link", { name: /Уведомления/ }).click();
     await expect(player).toHaveURL(/\/account\/notifications$/);

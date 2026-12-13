@@ -2,8 +2,13 @@
 
 import { SelectField } from "@/components/select-field";
 import Link from "next/link";
+import Image from "next/image";
+import { Check } from "lucide-react";
+import { teamCovers, teamTitles } from "@/lib/team-moderation";
 
 import { useActionState, useState } from "react";
+import { PlayerMark } from "@/components/player-mark";
+import { playerHandle } from "@/lib/player-identity";
 import { Icon } from "@/components/icons";
 import { answerInvite, answerTeamApplication, applyToTeam, createTeam, manageTeam, type TeamActionState } from "./actions";
 import { TeamPictureField } from "./team-picture-field";
@@ -58,51 +63,102 @@ function MottoField({ motto = "", busy }: { motto?: string; busy: boolean }) {
   </label>;
 }
 
-export function TeamCardForm({ id, request, motto, picture, initials }: {
+export function TeamCardForm({ id, request, motto, picture, initials, name, cover, title, finishes }: {
+  name: string; cover: string; title: string | null; finishes: number;
   id: string; request: string; motto: string | null; picture?: string; initials: string;
 }) {
   const [state, action, pending] = useActionState(
     (previous: TeamActionState, form: FormData) => submitTeamAction(manageTeam.bind(null, id), previous, form), {},
   );
-  return <form className={styles.editorForm} action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
-    <input type="hidden" name="request" value={request} />
-    <input type="hidden" name="operation" value="edit" />
-    <TeamPictureField picture={picture} initials={initials} busy={pending} />
-    <MottoField motto={motto ?? ""} busy={pending} />
-    <Feedback state={state} />
-    <div className={styles.editorActions}>
-      <Link href="/team" className="button secondary">Отмена</Link>
-      <button className="button primary" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить карточку"}</button>
+  const [banner, setBanner] = useState(teamCovers.find(item => item.id === cover) ?? teamCovers[0]);
+  const available = teamTitles.filter(item => item.finishes <= finishes);
+  const next = teamTitles.find(item => item.finishes > finishes);
+  const [selected, setSelected] = useState<string>(available.find(item => item.id === title)?.id ?? "");
+  return <>
+    <div className={styles.editorCover}>
+      <Image src={banner.src} alt="" fill sizes="(max-width: 720px) 100vw, 680px" />
+      <div><h1>Карточка экипажа</h1><p>{name}{selected && " · " + available.find(item => item.id === selected)?.label}</p></div>
     </div>
-  </form>;
+    <form className={`${styles.editorPanel} ${styles.editorForm}`} aria-label="Редактирование карточки"
+      action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
+      <input type="hidden" name="request" value={request} />
+      <input type="hidden" name="operation" value="edit" />
+      <fieldset className={styles.coverPicker} disabled={pending}>
+        <legend>Обложка <small>· {banner.label}</small></legend>
+        <div className={styles.coverChoices}>
+          {teamCovers.map(item => <label key={item.id} title={item.label}>
+            <Image src={item.src} alt="" fill sizes="155px" />
+            <input type="radio" name="team-cover" value={item.id} aria-label={item.label}
+              checked={banner.id === item.id} onChange={() => setBanner(item)} />
+            {banner.id === item.id && <Check aria-hidden="true" />}
+          </label>)}
+        </div>
+      </fieldset>
+      <TeamPictureField picture={picture} initials={initials} busy={pending} />
+      <MottoField motto={motto ?? ""} busy={pending} />
+      <div className={styles.titleHint}>
+        <input type="hidden" name="team-title" value={selected} />
+        {available.length ? <SelectField label="Титул" value={selected || "none"} disabled={pending}
+          onValueChange={value => setSelected(value === "none" ? "" : value)} options={[{ value: "none", label: "Без титула" },
+            ...available.map(item => ({ value: item.id, label: item.label }))]} /> : <strong>Титул</strong>}
+        {next && <small>«{next.label}» откроется после {next.finishes === 1 ? "первого финиша" : next.finishes + " финишей"} в утверждённых играх.</small>}
+      </div>
+      <Feedback state={state} />
+      <div className={styles.editorActions}>
+        <Link href="/team" className="button secondary">Отмена</Link>
+        <button className="button primary" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить карточку"}</button>
+      </div>
+    </form>
+  </>;
 }
 
 export function TeamRoleForm({ id, request, members }: {
   id: string; request: string; members: { id: string; nickname: string | null; deputy: boolean }[];
 }) {
-  const [state, action, pending] = useActionState(manageTeam.bind(null, id), {});
   const [player, setPlayer] = useState("");
-  const [operation, setOperation] = useState("promote");
-  const selected = members.find(member => member.id === player) ?? members[0];
-  return <form className="auth-form team-form" action={action} aria-busy={pending}>
+  const [transfer, setTransfer] = useState(false);
+  const selected = members.find(member => member.id === player);
+  const [state, action, pending] = useActionState(async (previous: TeamActionState, form: FormData) => {
+    const result = await submitTeamAction(manageTeam.bind(null, id), previous, form);
+    if (result.error) return result;
+    setPlayer("");
+    setTransfer(false);
+    return { notice: "Роль обновлена." };
+  }, {});
+  const operation = transfer ? "transfer" : selected?.deputy ? "demote" : "promote";
+  const label = transfer ? "Передать капитанство" : selected?.deputy ? "Снять с должности" : "Назначить заместителем";
+
+  return <form className={styles.editorForm} action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
     <input type="hidden" name="request" value={request} />
-    <SelectField label="Игрок" className="form-label" name="player" fitTrigger value={selected.id} onValueChange={next => {
-      setPlayer(next);
-      setOperation(members.find(member => member.id === next)?.deputy ? "demote" : "promote");
-    }} options={members.map(member => ({
-      value: member.id,
-      label: `${member.nickname ? `@${member.nickname}` : "Игрок"}${member.deputy ? " · Заместитель" : ""}`,
-    }))} />
-    <SelectField label="Действие" className="form-label" name="operation" fitTrigger
-      value={operation === "transfer" ? operation : selected.deputy ? "demote" : "promote"} onValueChange={setOperation}
-      options={[
-        selected.deputy ? { value: "demote", label: "Снять с должности" } : { value: "promote", label: "Назначить заместителем" },
-        { value: "transfer", label: "Передать капитанство" },
-      ]} />
-    {operation === "transfer" && <label><input type="checkbox" name="confirm-transfer" required /> Подтверждаю передачу капитанства</label>}
-    <button className="button primary" disabled={pending}>{pending ? "Сохраняем…" :
-      operation === "transfer" ? "Передать капитанство" : "Обновить роль"}</button>
-    <Feedback state={state} />
+    <input type="hidden" name="player" value={player} />
+    <input type="hidden" name="operation" value={operation} />
+    <div className={styles.results}>
+      <ul aria-label="Выбери участника">{members.map(member => <li key={member.id}>
+        <button type="button" aria-pressed={selected === member} disabled={pending}
+          onClick={() => { setPlayer(member.id); setTransfer(false); }}>
+          <PlayerMark nickname={member.nickname} />
+          <span className={styles.roleName}><strong>{playerHandle(member.nickname)}</strong>
+            <small>{member.deputy ? "Заместитель" : "Участник"}</small></span>
+          {selected === member && <Check aria-hidden="true" />}
+        </button>
+      </li>)}</ul>
+    </div>
+    {!selected ? <>{state.notice ? <Feedback state={state} /> :
+      <p className="form-note">Выбери участника, чтобы изменить его роль.</p>}</> : <>
+      <SelectField label="Новая роль" fitTrigger disabled={pending} value={operation}
+        onValueChange={value => setTransfer(value === "transfer")}
+        options={[
+          selected.deputy ? { value: "demote", label: "Участник" } : { value: "promote", label: "Заместитель" },
+          { value: "transfer", label: "Капитан" },
+        ]} />
+      {transfer && <label key={player} className={styles.transfer}>
+        <input type="checkbox" name="confirm-transfer" required />
+        <span>Передаю капитанство {playerHandle(selected.nickname)} и становлюсь участником без прав управления.</span>
+      </label>}
+      {state.error && <Feedback state={state} />}
+      <button className={transfer || selected.deputy ? "button secondary" : "button primary"}
+        disabled={pending}>{pending ? "Сохраняем…" : label}</button>
+    </>}
   </form>;
 }
 

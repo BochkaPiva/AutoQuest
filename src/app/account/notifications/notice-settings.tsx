@@ -77,27 +77,32 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
 
   return <section className="player-panel notice-settings" id="notice-settings" aria-labelledby="notice-settings-title">
     <h2 id="notice-settings-title">Настройки уведомлений</h2>
-    <p>Настройки анонсов города и платформы. Уведомления о прохождении включаются отдельно в игровой комнате.</p>
+    <p>Здесь можно выбрать, куда получать анонсы. Уведомления о ходе игры включаются в игровой комнате.</p>
     <div className="notice-options">
       <label className="notice-option">Анонсы города и платформы
         <input type="checkbox" role="switch" checked={preferences.editorial} disabled={Boolean(pending)}
           onChange={event => void save("editorial", event.currentTarget.checked)} />
       </label>
       <label className="notice-option">Push на этом устройстве
-        <input type="checkbox" role="switch" checked={preferences.push}
+        <input type="checkbox" role="switch" checked={preferences.push} aria-describedby={preferences.push ? undefined : "push-hint"}
           disabled={Boolean(pending) || !preferences.push && (!preferences.editorial || !publicKey)}
           onChange={event => void save("push", event.currentTarget.checked)} />
       </label>
-      {!preferences.push && publicKey && <p>Включи Push отдельно на каждом устройстве. На iPhone открой MADZONE с экрана «Домой».</p>}
+      {!preferences.push && <p className="notice-hint" id="push-hint">{!publicKey ? "Push пока недоступен."
+        : !preferences.editorial ? "Сначала включи анонсы города и платформы."
+        : "Включи Push на каждом устройстве. На iPhone открой MADZONE с экрана «Домой»."}</p>}
       <div className="notice-telegram-option">
         <label className="notice-option">ШУМ в Telegram
-          <input type="checkbox" role="switch" checked={preferences.telegram} disabled={Boolean(pending) ||
+          <input type="checkbox" role="switch" checked={preferences.telegram} aria-describedby={preferences.telegram ? undefined : "telegram-hint"} disabled={Boolean(pending) ||
             !preferences.telegram && (!preferences.editorial || !telegramAvailable || !preferences.telegramConnected)}
             onChange={event => void save("telegram", event.currentTarget.checked)} />
         </label>
-        {preferences.telegramConnected && !preferences.telegram && <p>ШУМ подключён. Включи этот переключатель, чтобы получать анонсы в Telegram.</p>}
+        {!preferences.telegram && <p className="notice-hint" id="telegram-hint">{!telegramAvailable ? "Доставка в Telegram пока недоступна."
+          : !preferences.editorial ? "Сначала включи анонсы города и платформы."
+          : !preferences.telegramConnected ? "Подключи ШУМа и вернись сюда, чтобы включить анонсы."
+          : "ШУМ подключён. Включи переключатель, чтобы получать анонсы."}</p>}
         <Link href="/account/shum" className="player-text-action notice-telegram-link">
-          {preferences.telegramConnected ? "Управлять подключением ШУМа" : "Подключить ШУМа"}
+          {preferences.telegramConnected ? "Управлять подключением ШУМа" : telegramAvailable ? "Подключить ШУМа" : "ШУМ и Telegram"}
           <ChevronRight aria-hidden="true" />
         </Link>
       </div>

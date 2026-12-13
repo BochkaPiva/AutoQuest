@@ -84,7 +84,7 @@ function TeamDetail({ game, team, number, workspace, canMessage, connected }: {
         active={workspace.phase === "active" && connected} snapshot={workspace.snapshotAt} /></span>}
     </div>
     <div className="dispatch-detail-heading">
-      <div><p className="dispatch-eyebrow">Экипаж {number} · {team.completed} из {workspace.stageCount} этапов</p>
+      <div><p className="dispatch-eyebrow">Экипаж {number} · {team.completed} из {workspace.stageCount} {workspace.stageCount === 1 ? "этапа" : "этапов"}</p>
         <h2 id="ops-team-title">{team.name}</h2>
       </div>
       <span className="dispatch-badge" data-phase={delayed ? "paused" : team.finished ? "active" : undefined}>{delayed ? "! Долго на этапе" : label}</span>
@@ -405,6 +405,10 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
   const mode = query.get("mode");
   const audience = mode === "team" || mode === "stage" ? mode : "all";
   const recipient = query.get("recipient") ?? "";
+  // The return destination must not narrow a route-wide decision to one crew.
+  const sourceTeam = incident ? selected ?? teams.find(team => team.id === query.get("fromTeam"))
+    : view === "send" && audience === "team" ? teams.find(team => team.id === recipient) : undefined;
+  const back = sourceTeam ? `?view=team&team=${sourceTeam.id}` : incident ? "?" : "/operations";
   const crewNumbers = workspace.crewNumbers ?? Object.fromEntries(teams.map(team => team.id).sort().map((id, index) => [id, index + 1]));
   const crewNumber = (team: OperatorTeam) => crewNumbers[team.id] === undefined ? "—" : String(crewNumbers[team.id]).padStart(2, "0");
   const visible = teams.filter(team => team.name.toLocaleLowerCase("ru").includes(filter.trim().toLocaleLowerCase("ru")) &&
@@ -483,8 +487,8 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
   const routeActions = canMessage && !workspace.resultsConfirmed;
 
   return <div className="ops-console" data-view={incident ? "incident" : detail ? "team" : missingTeam ? "list" : view || "list"}>
-    <div className="dispatch-game-back"><DispatchBack href={incident ? selected ? `?view=team&team=${selected.id}` : "?" : "/operations"}
-      label={incident ? "Назад" : "Запуски"} title={workspace.title} /></div>
+    <div className="dispatch-game-back"><DispatchBack href={back}
+      label={incident || sourceTeam ? "Назад" : "Запуски"} title={workspace.title} /></div>
     {!incident && <GameControl game={game} workspace={workspace} connected={connected} />}
     {!connected && <p className="dispatch-offline" role="status">Последняя сводка сохранена. Действия недоступны до восстановления связи.</p>}
     <div className="ops-workspace">

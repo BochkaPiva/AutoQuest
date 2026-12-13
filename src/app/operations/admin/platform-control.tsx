@@ -14,6 +14,7 @@ import { CrewDetail, EventDetail, GameDetail, PlayerDetail, RequestDetail } from
 import { ControlFilters, JournalEvent, JournalFilterSheet } from "./control-interactions";
 import { ReviewDetail } from "./control-review";
 import { ControlMenu, ControlShell, PageHeading, controlPages, controlUrl, type ControlSection } from "./control-shell";
+import { countLabel } from "@/lib/count-label";
 import { eventTitle, journalDate, type Catalog, type ControlDetail, type ControlRow, type Overview } from "./control-data";
 
 export type AdminQuery = Partial<Record<"city" | "view" | "section" | "q" | "page" | "item" | "state" | "kind" | "tab" | "from" | "until" | "step", string>>;
@@ -146,9 +147,9 @@ export async function PlatformControl({ workspace, owner, query }: {
   ]);
   const detail = (details?.data ?? {}) as ControlDetail;
   const draft = route?.data as BuilderDraft | null | undefined;
-  const subtitle = section === "players" ? `${data?.total ?? 0} аккаунтов` : section === "teams" ? `${data?.total ?? 0} действующих экипажей`
-    : section === "requests" ? `${data?.pending ?? 0} требуют решения`
-    : section === "game_review" ? `${data?.pending ?? 0} маршрутов ожидают решения`
+  const subtitle = section === "players" ? countLabel(data?.total ?? 0, "аккаунт", "аккаунта", "аккаунтов")
+    : section === "teams" ? countLabel(data?.total ?? 0, "действующий экипаж", "действующих экипажа", "действующих экипажей")
+    : tabs ? (data?.pending ? `В очереди · ${data.pending}` : "Очередь пуста")
     : section === "games" ? "Каталог запусков по всем городам" : "История административных решений";
 
   return <ControlShell {...shell} detail={wanted ? { title: viewTitle, back: detailBack } : undefined}>

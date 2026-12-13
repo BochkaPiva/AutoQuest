@@ -13,6 +13,8 @@ if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !["localhost", "127.0.0.1"].include
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // The review, dispatch and roster suites share accounts and mutable local games.
+  workers: 1,
   timeout: 45_000,
   use: {
     ...devices["Pixel 7"],

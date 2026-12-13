@@ -1,11 +1,14 @@
-:root {
-  color-scheme: dark;
+:root { color-scheme: dark; }
+
+/* Resolve light-dark() locally where the surface overrides the document theme. */
+:root, .landing, .entry-surface, .mini-app-surface {
   --color-background: light-dark(#f4f5f7, #0c0d0f);
   --color-surface: light-dark(#fff, #15171b);
   --color-surface-elevated: light-dark(#ebedf0, #1d1f24);
   --color-surface-hover: light-dark(#e2e5e9, #25282d);
   --color-control: light-dark(#e4e6ea, #24262b);
   --color-control-hover: light-dark(#dadddf, #30333a);
+  --color-control-pressed: light-dark(#cdd1d7, #393d45);
   --color-accent: #d9ff43;
   --color-accent-hover: #e3ff70;
   --color-accent-pressed: #c4e831;

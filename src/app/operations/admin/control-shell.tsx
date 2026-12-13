@@ -1,8 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Bell, ChevronRight, Flag, Inbox, LayoutGrid, LogOut, MapPin, MoreHorizontal, NotebookText, Route, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { BackLink } from "@/components/back-link";
+import { Bell, ChevronRight, Flag, Inbox, LayoutGrid, MapPin, MoreHorizontal, NotebookText, Route, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { commandNotificationsPath } from "@/lib/command-notifications";
 import { WorkspaceLink } from "@/components/workspace-transition";
+import { WorkspaceExit } from "@/components/workspace-exit";
 import type { CSSProperties, ReactNode } from "react";
 import { ControlViewport } from "./control-interactions";
 import "./command-desk.css";
@@ -52,10 +54,10 @@ export function ControlShell({ section, requests, reviews, detail, children }: {
     </aside>
     <header className="control-top">
       <div className="control-top-identity">
-        {detail ? <><Link href={detail.back} scroll={false} aria-label="Назад" className="control-icon"><ArrowLeft /></Link>
-          <strong>{detail.title}</strong></> : brand()}
+        {detail ? <><BackLink href={detail.back} parents={["/operations/admin"]} scroll={false} />
+          <strong>{detail.title}</strong></> : section !== activeTab ? <BackLink href={controlUrl(activeTab)} /> : brand()}
       </div>
-      <WorkspaceLink href="/games" resume className="button primary workspace-exit"><LogOut aria-hidden="true" />На платформу</WorkspaceLink>
+      <WorkspaceExit />
     </header>
     <div className="control-body">{children}</div>
     {!detail && <nav className="control-bottom" aria-label="Быстрые разделы Командования"

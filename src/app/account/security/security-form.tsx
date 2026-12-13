@@ -1,9 +1,10 @@
 "use client";
 
+import { AuthenticatorCode } from "@/components/authenticator-code";
 import { SelectField } from "@/components/select-field";
 import { useDialogMotion } from "@/components/use-dialog-motion";
 
-import { Copy, QrCode, ShieldCheck } from "lucide-react";
+import { Copy, Plus, QrCode, ShieldCheck } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import { setupTotp, verifyTotp, type SecurityState } from "./actions";
 
@@ -25,24 +26,28 @@ export function SecurityForm({ factors, next, arrival }: { factors: { id: string
     // eslint-disable-next-line @next/next/no-img-element
     <img className="security-qr" src={enrollment.qr} alt="QR-код настройки второго фактора" width={180} height={180} />
   );
-  return <form className="security-form" action={submit} aria-busy={pending}>
-    <header className="security-intro"><ShieldCheck size={28} aria-hidden="true" />
-      <h1>{enrollment || !factors.length ? "Настройте второй фактор" : "Подтвердите вход"}</h1>
-      <p>{enrollment || !factors.length ? "Добавьте MADZONE в приложение-аутентификатор." : "Введите 6 цифр из приложения-аутентификатора."}</p>
+  return <form className="security-form player-panel" action={submit} aria-busy={pending}>
+    <header className="security-intro"><span className="security-emblem"><ShieldCheck aria-hidden="true" /></span>
+      <h1>{enrollment || !factors.length ? "Двухфакторная защита" : "Подтвердите вход"}</h1>
+      <p>{enrollment ? "Добавь MADZONE в приложение-аутентификатор и введи код для проверки."
+        : !factors.length ? "При входе понадобится одноразовый код. Для настройки открой приложение-аутентификатор на телефоне."
+        : "Введи 6 цифр из приложения-аутентификатора."}</p>
     </header>
     {enrollment ? <>
       <div className="security-setup">
-        <h2>Добавьте MADZONE</h2>
+        <h2>1. Добавь аккаунт</h2>
+        <p>Скопируй ключ в приложение или отсканируй QR-код другим устройством.</p>
         <div className="security-desktop-qr">{qr}</div>
-        <button type="button" className="button secondary security-show-qr" onClick={() => qrDialog.current?.showModal()}>
+        <button type="button" className="player-button player-button-secondary security-show-qr" onClick={() => qrDialog.current?.showModal()}>
           <QrCode size={18} />Показать QR-код</button>
         <dialog ref={qrDialog} className="security-dialog" aria-label="QR-код для настройки" data-swipe-sheet="">
           <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />
-          <h2>QR-код для настройки</h2><p>Отсканируйте код другим устройством.</p>{qr}
-          <button type="button" className="button secondary" onClick={() => qrDialog.current?.close()}>Закрыть</button>
+          <h2>QR-код для настройки</h2><p>Отсканируй код другим устройством.</p>{qr}
+          <button type="button" className="player-button player-button-secondary player-button-wide" onClick={() => qrDialog.current?.close()}>Закрыть</button>
         </dialog>
+        <span className="security-key-label">Ключ настройки</span>
         <div className="security-secret">
-          <button type="button" className="button secondary" aria-label={showKey ? "Скрыть ключ" : "Показать ключ"}
+          <button type="button" className="player-button player-button-secondary" aria-label={showKey ? "Скрыть ключ" : "Показать ключ"}
             aria-pressed={showKey} onClick={() => setShowKey(!showKey)}>
             <code className="security-key">{showKey ? enrollment.secret : "•••• •••• •••• ••••"}</code>
           </button>
@@ -58,21 +63,16 @@ export function SecurityForm({ factors, next, arrival }: { factors: { id: string
       options={factors.map(factor => ({ value: factor.id, label: factor.label }))} />
       : factors.length === 1 ? <input type="hidden" name="factor" value={factors[0].id} /> : null}
     {(enrollment || factors.length > 0) && <div className="security-verify">
-      <label htmlFor="totp-code">Код из приложения</label>
-      <div className="security-code" data-error={Boolean(visibleError)}>
-        <input id="totp-code" name="code" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
-          autoComplete="one-time-code" required readOnly={pending} value={code}
-          aria-invalid={Boolean(visibleError)} aria-describedby={visibleError ? "security-error" : undefined}
-          onChange={event => { setCode(event.target.value.replace(/[^0-9]/g, "")); setRetrying(true); }} />
-        <span aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index}>{code[index] || "–"}</span>)}</span>
-      </div>
-      {visibleError && <p id="security-error" className="form-note error" role="alert">{visibleError}</p>}
-      <button className="button primary" name="intent" value="verify" disabled={pending || code.length !== 6} onClick={() => setRetrying(false)}>
+      {enrollment && <h2>2. Подтверди подключение</h2>}
+      <AuthenticatorCode id="totp-code" code={code} error={visibleError} pending={pending}
+        onChange={value => { setCode(value); setRetrying(true); }} />
+      <button className="player-button player-button-primary player-button-wide" name="intent" value="verify" disabled={pending || code.length !== 6} onClick={() => setRetrying(false)}>
         {pending ? "Проверяем…" : visibleError ? "Повторить" : "Подтвердить"}
       </button>
     </div>}
-    {!enrollment && <button className={factors.length ? "button secondary" : "button primary"}
+    {!enrollment && <button className={factors.length ? "security-add" : "player-button player-button-wide player-button-primary"}
       name="intent" value="setup" type="submit" formNoValidate disabled={pending}>
+      {factors.length > 0 && <Plus aria-hidden="true" />}
       {pending ? "Подождите…" : factors.length ? "Добавить аутентификатор" : "Настроить аутентификатор"}
     </button>}
     {state.error && !enrollment && !factors.length && <p className="form-note error" role="alert">{state.error}</p>}

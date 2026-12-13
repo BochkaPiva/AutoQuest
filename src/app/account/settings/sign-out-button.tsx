@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { PlayerDialog } from "@/components/player-dialog";
@@ -9,18 +10,21 @@ import { signOut } from "../actions";
 export function SignOutButton() {
   const dialog = useRef<HTMLDialogElement>(null);
   return <div>
-    <button type="button" className="player-button player-button-danger" aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()}>Выйти из аккаунта</button>
+    <button type="button" className="player-button account-sign-out" aria-haspopup="dialog"
+      onClick={() => dialog.current?.showModal()}><LogOut aria-hidden="true" />Выйти из аккаунта</button>
     <PlayerDialog title="Выйти из аккаунта" dialog={dialog} confirmation>
-      <p>Ты сможешь войти снова. Игровые данные сохранятся.</p>
-      <form action={signOut} onSubmit={clearOfflineRoomSessions}><ConfirmSignOut /></form>
+      <p>Игровые данные сохранятся. Ты сможешь войти снова.</p>
+      <form className="sign-out-actions" action={signOut} onSubmit={clearOfflineRoomSessions}>
+        <button type="button" className="player-button player-button-secondary" onClick={() => dialog.current?.close()}>Отмена</button>
+        <ConfirmSignOut />
+      </form>
     </PlayerDialog>
   </div>;
 }
 
 function ConfirmSignOut() {
   const { pending } = useFormStatus();
-  return <button className="player-button player-button-danger player-button-wide" disabled={pending}>
+  return <button className="player-button account-sign-out player-button-wide" disabled={pending}>
     {pending ? "Выходим…" : "Выйти"}
   </button>;
 }
