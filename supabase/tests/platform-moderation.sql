@@ -478,6 +478,7 @@ begin
   perform public.submit_game_roster_with_lead(game,array[flow_captain,flow_lead],array[]::text[],flow_lead);
   assert public.game_roster_workspace(game)->'captainRoster'->>'stageLeadId' = flow_lead::text;
   assert public.game_room(game)->>'phase' = 'waiting';
+  assert jsonb_array_length(public.game_room(game)->'waiting'->'players') = 2;
   assert public.game_room_history(game)->'stages' = '[]'::jsonb;
 
   -- Move through the planned start in the isolated test without sleeping.
@@ -485,6 +486,8 @@ begin
     starts_at = statement_timestamp() - interval '5 seconds' where g.id = game;
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.operate_game(game,'start',0) = 'ok';
+  assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'forbidden';
+  assert public.game_room(game) is null;
   update madzone.game_run_control c set started_at = statement_timestamp() - interval '5 seconds' where c.game_id = game;
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
@@ -508,7 +511,7 @@ begin
   assert public.open_sequenced_stage_hint(game,1,search_hint);
   assert public.game_sequenced_hint_media(game,1,search_hint,hint_medium)->>'id' = hint_medium::text;
   assert public.submit_game_room_code(game,1,'AB123')->>'result' = 'accepted';
-  assert public.game_stage_respond(game,1,'skip_code',gen_random_uuid())->>'result' = 'lead_required';
+  assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'threshold_required';
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_lead,'aal','aal1')::text,true);
   assert public.game_room(game)->'stage'->'point'->'maps'->>'gis' = 'https://2gis.ru/omsk';
@@ -525,8 +528,12 @@ begin
   assert public.submit_game_room_code(game,1,'AB125')->>'result' = 'accepted';
   assert public.game_room(game)->'stage'->>'position' = '1';
   assert public.game_room(game)->'stage'->'completion'->>'skipped' = '1';
+  -- The second starter spent a skip. The captain can finish despite the legacy lead id.
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
   assert public.game_stage_respond(game,1,'complete',close_request)->>'result' = 'ok';
   assert public.game_stage_respond(game,1,'complete',close_request)->>'result' = 'ok';
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_lead,'aal','aal1')::text,true);
+  assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'stage_changed';
   assert public.game_room(game)->'stage'->>'position' = '2';
   assert public.game_room_history(game)->>'intro' = 'Начните с первой загадки';
   assert jsonb_array_length(public.game_room_history(game)->'stages') = 2;

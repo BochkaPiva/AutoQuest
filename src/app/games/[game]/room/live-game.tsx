@@ -20,7 +20,8 @@ import { RoomStageMedia } from "./room-stage-media";
 import { StageCompletionControls } from "./stage-completion";
 import { StageHint } from "./stage-hints";
 import { RoomHistory } from "./room-history";
-import { RoomPushSettings } from "./room-push-settings";
+import { RoomNotificationSettings } from "./room-notification-settings";
+import { WaitingRoom } from "./waiting-room";
 import { MiniRoomContext } from "./room-surface";
 import { inMiniApp } from "@/lib/telegram-mini";
 import "./room-unlocks.css";
@@ -58,7 +59,7 @@ const stageActionFeedback: Record<Exclude<StageActionResult, "ok">, string> = {
   request_conflict: "Этот запрос уже использован.",
   forbidden: "Игровая комната недоступна.",
   unavailable: "Сдача для этого этапа недоступна.",
-  lead_required: "Действие подтверждает назначенный игрок.",
+  lead_required: "Обнови комнату и проверь участие в стартовом составе.",
   threshold_required: "Нужно набрать порог основных кодов.",
   threshold_met: "Порог уже выполнен. Можно сдать локацию.",
   timer_required: "Таймер сдачи ещё не истёк.",
@@ -655,6 +656,10 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       return response.ok;
     } catch { return false; }
   }
+  const settings = connection !== "denied" && room.phase !== "disqualified" &&
+    <RoomNotificationSettings pushPublicKey={pushPublicKey} pushEnabled={pushEnabled} endpoint={endpoint} player={player}
+      offline={connection === "offline"} telegramNotice={room.telegramNotice} telegramDeliveryReady={telegramDeliveryReady}
+      telegramPending={telegramPending} telegramError={telegramError} onTelegramChange={changeTelegramPreference} miniApp={miniApp} />;
   return (
     <MiniRoomContext.Provider value={miniApp}>
     <section className="game-screen live-room" aria-label={`Игровая комната · ${room.teamName}`}>
@@ -669,21 +674,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       <div className="room-notices">
       {connection !== "denied" && !["waiting", "disqualified"].includes(room.phase) &&
         <RoomHistory game={game} player={player} phase={room.phase} stage={room.stage?.position} locked={Boolean(room.stage?.riddle)} />}
-      {connection !== "denied" && room.phase !== "disqualified" && (pushPublicKey || pushEnabled ||
-        (room.telegramNotice && (telegramDeliveryReady || room.telegramNotice.enabled))) && <details className="room-notification-settings">
-        <summary>Уведомления этой игры</summary>
-        {(pushPublicKey || pushEnabled) && <RoomPushSettings publicKey={pushPublicKey} initialEnabled={pushEnabled}
-          endpoint={endpoint} player={player} offline={connection === "offline"} />}
-        {room.telegramNotice && (telegramDeliveryReady || room.telegramNotice.enabled) && <>
-        <label><input type="checkbox" checked={room.telegramNotice.enabled}
-          disabled={telegramPending || connection === "offline" ||
-            (!room.telegramNotice.enabled && (!telegramDeliveryReady || !room.telegramNotice.available))}
-          onChange={event => void changeTelegramPreference(event.target.checked)} />ШУМ в Telegram</label>
-        {!room.telegramNotice.available && <Link href="/account/shum" target={miniApp ? "_blank" : undefined}
-          rel={miniApp ? "noopener noreferrer" : undefined}>Проверить подключение ШУМа</Link>}
-        {telegramError && <p className="form-note error" role="status">{telegramError}</p>}
-        </>}
-      </details>}
+      {room.phase !== "waiting" && settings}
       {connection !== "denied" && room.phase !== "disqualified" && announcement && (
         <aside className="game-panel room-announcement" aria-label={noticeTitle} aria-live="polite">
           <strong><Icon name={announcement.kind === "message" ? "message" : "light"} />{noticeTitle}</strong>
@@ -713,9 +704,9 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
         <Link className="button secondary" href={`/games/${game}/results`} target={miniApp ? "_blank" : undefined}
           rel={miniApp ? "noopener noreferrer" : undefined}>Итоги игры</Link>
       </div> : room.phase === "waiting" ? (
-        <div className="game-panel"><h1>Ожидание старта</h1>
-          <p>{beforeStart > 0 ? `До планового старта ${timeOnRoute(beforeStart)}` : "Организатор скоро запустит игру."}</p>
-        </div>
+        <WaitingRoom room={room} game={game} seconds={beforeStart} offline={connection === "offline"} miniApp={miniApp}>
+          {settings}
+        </WaitingRoom>
       ) : done ? (
         <div className="game-panel room-end">
           <TaskCard title={room.phase === "finished" ? "Маршрут пройден" : room.phase === "stopped" ? "Игра завершена" : "Время вышло"}>

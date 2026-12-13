@@ -1,0 +1,86 @@
+.room-game-notifications {
+  min-width: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font: 500 14px/1.35 var(--font-interface);
+  overflow-wrap: anywhere;
+}
+
+.room-game-notifications > summary,
+.room-game-notifications .room-channel label {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.room-game-notifications > summary {
+  list-style: none;
+  font-weight: 610;
+  letter-spacing: -.015em;
+  border-radius: inherit;
+}
+.room-game-notifications > summary::-webkit-details-marker { display: none; }
+.room-game-notifications > summary:focus-visible { outline-offset: -3px; }
+.room-game-notifications svg { width: 19px; height: 19px; stroke-width: 1.8; color: var(--subtle); }
+.room-game-notifications[open] > summary svg:first-child { color: var(--accent); }
+.room-game-notifications[open] .room-channel-chevron { transform: rotate(180deg); }
+.room-game-notifications .room-channel { border-top: 1px solid var(--line); }
+.room-game-notifications .room-channel label:has(input:disabled) { color: var(--subtle); cursor: default; }
+.room-game-notifications .room-channel label:has(input[aria-busy="true"]) { cursor: progress; }
+.room-game-notifications input[role="switch"] {
+  appearance: none;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  margin: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 20px;
+  background: var(--control);
+  cursor: inherit;
+}
+.room-game-notifications input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+.room-game-notifications input[role="switch"]:checked { background: var(--action); border-color: var(--action); }
+.room-game-notifications input[role="switch"]:checked::before { transform: translateX(18px); background: var(--action-text); }
+.room-game-notifications input[role="switch"]:disabled { opacity: .6; }
+.room-game-notifications p, .room-game-notifications .room-channel a {
+  margin: 0;
+  padding: 0 14px 12px 43px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+.room-game-notifications p[data-error="true"] { color: var(--negative); }
+.room-game-notifications .room-channel a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 4px;
+  gap: 4px;
+  color: var(--accent);
+}
+.room-game-notifications .room-channel a svg { width: 16px; height: 16px; color: inherit; }
+@media (hover: hover) {
+  .room-game-notifications > summary:hover { background: var(--control); }
+  .room-game-notifications .room-channel a:hover { text-decoration: underline; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-game-notifications .room-channel-chevron,
+  .room-game-notifications input[role="switch"]::before { transition: transform 160ms var(--ease-standard); }
+}
+@media (forced-colors: active) {
+  .room-game-notifications input[role="switch"] { appearance: auto; }
+  .room-game-notifications input[role="switch"]::before { content: none; }
+}

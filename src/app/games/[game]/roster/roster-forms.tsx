@@ -6,7 +6,6 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
-import { SelectField } from "@/components/select-field";
 import { guestLabels, type RosterWorkspace } from "@/lib/game-registration";
 import { normalizeHandle, playerHandle } from "@/lib/player-identity";
 import { findPlayerByHandle } from "@/app/player-lookup";
@@ -33,16 +32,14 @@ async function submitRosterAction(
   }
 }
 
-export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, hasStageCompletion, initialView }: {
+export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, initialView }: {
   game: string; roster: NonNullable<RosterWorkspace["captainRoster"]>; min: number; max: number;
   deadline: string; deadlineLabel: string;
-  hasStageCompletion?: boolean;
   initialView: "members" | "guests";
 }) {
   const [view, setView] = useState(initialView);
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
-  const [pickedLead, setPickedLead] = useState("");
   const [selected, setSelected] = useState(() => roster.members.filter((member) => member.selected).map((member) => member.id));
   const [guests, setGuests] = useState(() => roster.guests.map(({ id }) => id));
   const [guestInput, setGuestInput] = useState("");
@@ -178,6 +175,7 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
       <div className="roster-actions">
         <div className="roster-checkout">
           <h2>На старте</h2>
+          {!confirmedCount && <p className="form-note">Выбери игроков из команды или пригласи гостей.</p>}
           <ul>{[...roster.members.filter(member => selected.includes(member.id)), ...accepted].map(member =>
             <li key={member.id}><PlayerMark nickname={member.nickname} /><span>{playerHandle(member.nickname)}</span>
               <small>{"isCaptain" in member ? "Свой" : "Гость"}</small></li>)}</ul>
@@ -187,8 +185,6 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
             <div><dt>Приём заявок до</dt><dd><time dateTime={deadline}>{deadlineLabel}</time></dd></div>
           </dl>
         </div>
-        {hasStageCompletion && <StageLeadPicker members={[...roster.members.filter(member => selected.includes(member.id)), ...accepted]}
-          picked={pickedLead} onPick={setPickedLead} disabled={pending} />}
         <Feedback state={state} />
         {unresolvedGuests > 0 && <>
           <p className="form-note">Перед подтверждением дождитесь ответов гостей или уберите их из состава.</p>
@@ -202,17 +198,6 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
       </div>
     </form>
   );
-}
-
-function StageLeadPicker({ members, picked, onPick, disabled }: {
-  members: { id: string; nickname: string | null; isCaptain?: boolean }[];
-  picked: string; onPick: (id: string) => void; disabled: boolean;
-}) {
-  const current = members.find(member => member.id === picked) ?? members.find(member => member.isCaptain) ?? members[0];
-  return current ? <SelectField label="Кто сдаёт локации" name="stageLead" value={current.id}
-    disabled={disabled} onValueChange={onPick}
-    options={members.map(member => ({ value: member.id, label: playerHandle(member.nickname) }))} />
-    : <p className="form-note">Выберите участников, чтобы назначить ответственного за сдачу локаций.</p>;
 }
 
 export function GuestResponse({ game, team }: { game: string; team: string }) {

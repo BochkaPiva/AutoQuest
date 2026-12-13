@@ -52,12 +52,11 @@ export default async function RosterPage({ params, searchParams }: {
             <header><h2><Icon name="check" />Состав подтверждён</h2><p>{roster.teamName}</p></header>
             <ul>{roster.lineup.map(({ id, nickname, isGuest }) => (
               <li key={id} className="roster-player"><PlayerMark nickname={nickname} /><span>{playerHandle(nickname)}
-                {isGuest && <small>Гость</small>}{roster.stageLeadId === id && <small>Сдаёт локации</small>}</span></li>
+                {isGuest && <small>Гость</small>}</span></li>
             ))}</ul>
           </section> : roster && workspace.registrationOpen ?
             <RosterForm game={gameId} roster={roster} min={game.minPlayers} max={game.maxPlayers}
               initialView={query.tab === "guests" ? "guests" : "members"}
-              hasStageCompletion={workspace.hasStageCompletion}
               deadline={game.registrationClosesAt}
               deadlineLabel={`${gameDate(game, game.registrationClosesAt)}, ${gameTime(game, game.registrationClosesAt)}`} />
           : !workspace.assignment && !workspace.guestInvites.length && (

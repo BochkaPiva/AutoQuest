@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Smartphone } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
 type PushState = "loading" | "ready" | "blocked" | "home-screen" | "unsupported";
 
@@ -11,6 +12,7 @@ export function RoomPushSettings({ publicKey, initialEnabled, endpoint, player, 
   const [enabled, setEnabled] = useState(initialEnabled);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const hint = useId();
   const worker = useRef<ServiceWorkerRegistration | null>(null);
 
   useEffect(() => {
@@ -52,13 +54,21 @@ export function RoomPushSettings({ publicKey, initialEnabled, endpoint, player, 
     } finally { setPending(false); }
   }
 
-  const unavailable = state === "blocked" ? "Разреши уведомления MADZONE в настройках устройства."
+  const unavailable = !publicKey ? "Push временно недоступны."
+    : state === "blocked" ? "Разреши уведомления MADZONE в настройках устройства."
     : state === "home-screen" ? "На iPhone и iPad добавь MADZONE на экран «Домой» и открой оттуда."
-      : state === "unsupported" ? "В этом браузере push недоступны." : "";
-  return <>
-    <label><input type="checkbox" checked={enabled} disabled={pending || offline ||
-      (!enabled && (state !== "ready" || !publicKey))} onChange={() => void save(!enabled)} />Push на этом устройстве</label>
-    {unavailable && <p className="form-note" role="status">{unavailable}</p>}
-    {error && <p className="form-note error" role="status">{error}</p>}
-  </>;
+      : state === "unsupported" ? "В этом браузере push недоступны."
+        : state === "loading" && !offline ? "Проверяем доступность Push…" : "";
+  const status = pending ? "Сохраняем…" : error || unavailable;
+  return <div className="room-channel">
+    <label>
+      <Smartphone aria-hidden="true" />
+      Push на этом устройстве
+      <input type="checkbox" role="switch" checked={enabled} aria-busy={pending}
+        aria-describedby={status ? hint : undefined}
+        disabled={pending || offline || (!enabled && (state !== "ready" || !publicKey))}
+        onChange={event => void save(event.currentTarget.checked)} />
+    </label>
+    {status && <p id={hint} role="status" data-error={Boolean(error)}>{status}</p>}
+  </div>;
 }

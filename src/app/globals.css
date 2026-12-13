@@ -9,6 +9,7 @@
 @import "./workspace-motion.css";
 @import "./dialog-motion.css";
 @import "./dispatch.css";
+@import "./checkbox.css";
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

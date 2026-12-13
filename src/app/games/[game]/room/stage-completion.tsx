@@ -26,7 +26,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   const surrenderPenalty = state.surrenderPenaltySeconds ?? 0;
   const ready = counted >= state.threshold;
   const availability = { complete: ready, skip_code: !ready && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
-  const available = state.isLead && availability[action];
+  const available = availability[action];
   const canConfirm = available && !disabled && !sending;
   const minutes = Math.floor((remaining ?? 0) / 60);
   const seconds = String((remaining ?? 0) % 60).padStart(2, "0");
@@ -36,7 +36,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   }, [available, sending]);
 
   function show(next: StageAction) {
-    if (!state.isLead || !availability[next] || disabled || sending) return;
+    if (!availability[next] || disabled || sending) return;
     setAction(next);
     setFailed(false);
     dialog.current?.showModal();
@@ -64,8 +64,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
       {penalty > 0 && <div><dt>Штраф экипажа</dt><dd>+{timeOnRoute(penalty)}</dd></div>}
       {remaining !== null && remaining > 0 && !ready && <div><dt>Можно сдаться через</dt><dd>{minutes}:{seconds}</dd></div>}
     </dl>
-    {!state.isLead ? <p className="form-note">Сдачу и сливы подтверждает назначенный игрок.</p>
-      : <div className="room-completion-actions">
+    <div className="room-completion-actions">
         {availability.skip_code && <button type="button" className="button secondary" disabled={disabled}
           onClick={() => show("skip_code")}>{labels.skip_code}</button>}
         {availability.surrender && <button type="button" className="button secondary" disabled={disabled}
@@ -73,7 +72,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
         <button type="button" className="button primary" disabled={disabled || !ready} onClick={() => show("complete")}>
           {labels.complete}
         </button>
-      </div>}
+    </div>
     <dialog ref={dialog} className="room-map-dialog" aria-label={labels[action]} data-swipe-sheet="" aria-busy={sending}
       onCancel={event => { if (sending) event.preventDefault(); }}>
       <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />

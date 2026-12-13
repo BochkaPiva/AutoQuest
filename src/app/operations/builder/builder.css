@@ -64,22 +64,7 @@
 .builder textarea { resize: vertical; }
 .builder-media { min-width: 0; }
 .builder-check { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; font-size: .88rem; cursor: pointer; }
-.builder input[type="checkbox"] {
-  appearance: none; display: inline-grid; place-content: center; flex: none;
-  width: 21px; height: 21px; margin: 0; border: 1px solid var(--subtle);
-  border-radius: 6px; background: var(--control); color: var(--action-text); cursor: inherit;
-}
-.builder input[type="checkbox"]::before {
-  content: ""; width: 10px; height: 6px; border: solid currentColor; border-width: 0 0 2px 2px;
-  rotate: -45deg; translate: 0 -1px; visibility: hidden;
-}
-.builder input[type="checkbox"]:checked { background: var(--action); border-color: var(--action); }
-.builder input[type="checkbox"]:checked::before { visibility: visible; }
-.builder input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (forced-colors: active) {
-  .builder input[type="checkbox"] { appearance: auto; }
-  .builder input[type="checkbox"]::before { display: none; }
-}
+.builder input[type="checkbox"] { margin: 0; }
 .builder-grid-two { display: grid; gap: 12px; align-items: end; }
 .builder-section-row, .builder-actions, .builder-recovery { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
 .builder-section-row { justify-content: space-between; }

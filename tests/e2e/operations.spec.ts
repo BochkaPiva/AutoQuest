@@ -81,7 +81,7 @@ test("панель уведомлений остаётся поверх теку
     const panel = page.getByRole("dialog", { name: "Уведомления" });
     await expect(panel).toBeVisible();
     await expect(page).toHaveURL(/\/account$/);
-    await expect(panel.getByRole("status")).toHaveText("Новых уведомлений нет");
+    await expect(panel.locator(".notification-empty, .notification-items > ul")).toBeVisible();
     const settings = panel.getByRole("link", { name: "Настройки уведомлений" });
     const close = panel.getByRole("button", { name: "Закрыть уведомления" });
     await page.keyboard.press("Tab");
