@@ -4,10 +4,11 @@ import { ArrowRight } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { WorkspaceExit } from "@/components/workspace-exit";
 import { secondFactorUrl } from "@/lib/auth-destination";
-import { builderCityTitle, builderHasQuota, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
+import { builderCityTitle, builderHasQuota, builderStatus, draftBuilderPath, gameKindLabels, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { createBuilderDraft } from "./actions";
 import { CreateDraftButton } from "./create-draft-button";
+import { GameKindField } from "./game-kind-field";
 import "./builder.css";
 
 export const metadata = { title: "Конструктор игр" };
@@ -35,7 +36,7 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
                 {drafts.map(game => <li key={game.id}>
                   <Link href={draftBuilderPath(game.id)}>
                     <span><strong>{game.title.trim() || "Игра без названия"}</strong>
-                      <small>{builderCityTitle(game.city, cities)}</small>
+                      <small>{builderCityTitle(game.city, cities)} · {gameKindLabels[game.gameKind ?? "main"]}</small>
                       {game.reviewNote && <small>{game.reviewNote}</small>}
                     </span>
                     <span className="builder-state" data-published={game.status === "published"}>{builderStatus[game.status]}</span>
@@ -46,6 +47,7 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
           </section>
           <form action={createBuilderDraft} className="builder-create">
             <h2>Новая игра</h2>
+            <GameKindField disabled={!canCreate.length} />
             <SelectField label="Город" id="builder-city" name="city" defaultValue={canCreate[0]?.slug ?? cities[0].slug} disabled={!canCreate.length}
               options={cities.map(city => ({ value: city.slug, disabled: city.requiresMfa || !builderHasQuota(city),
                 label: `${city.name}${city.requiresMfa ? " · требуется 2FA" : city.remaining == null ? " · без лимита"

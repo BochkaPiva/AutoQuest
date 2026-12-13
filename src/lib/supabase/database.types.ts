@@ -156,7 +156,7 @@ export type Database = {
 { Args: { "draft": string,"expected_version": number,"payload": Json }; Returns: boolean
                            },
 "game_builder_create":
-{ Args: { "city": string }; Returns: string
+{ Args: { "city": string,"game_kind"?: string }; Returns: string
                            },
 "game_builder_publish":
 { Args: { "draft": string,"expected_version": number }; Returns: string

@@ -6,7 +6,7 @@ import { GamePreparation } from "@/components/game-preparation";
 import { SelectField } from "@/components/select-field";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { draftMediaUrl } from "@/lib/game-media";
-import { builderCodeClass, builderMapUrl, clockGateLabels, draftBuilderPath, type BuilderDraft, type BuilderStage, type BuilderWorkspace } from "@/lib/game-builder";
+import { builderCodeClass, builderMapUrl, clockGateLabels, draftBuilderPath, gameFormatLabels, gameKindLabels, type BuilderDraft, type BuilderStage, type BuilderWorkspace } from "@/lib/game-builder";
 import type { OperatorGame } from "@/lib/game-operations";
 import { serverSupabase } from "@/lib/supabase/server";
 import { DraftRun } from "../builder/draft-preview";
@@ -44,6 +44,7 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
   view?: string; step?: string; destination: string; ownDraft: boolean;
 }) {
   const stages = draft?.payload.stages ?? [];
+  const signalStage = stages.find(stage => stage.codes?.some(code => code.isShumSignal));
   const index = Math.max(0, stages.findIndex(stage => stage.id === step));
   const selected = stages[index];
   const required = selected?.codes.filter(code => !code.isBonus).length ?? 0;
@@ -67,7 +68,9 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
     {view === "codes" ? <>
       {[false, true].map(bonus => <section key={String(bonus)}><h3>{bonus ? "Бонусные" : "Обязательные"}</h3>
         {selected.codes.some(code => Boolean(code.isBonus) === bonus) ? selected.codes.filter(code => Boolean(code.isBonus) === bonus).map((code, position) =>
-          <DetailLine key={position} icon={Flag} title={code.value}>Класс {builderCodeClass(code)}</DetailLine>) : <EmptyState>Кодов нет.</EmptyState>}</section>)}
+          <DetailLine key={position} icon={Flag} title={code.value} sub={code.isShumSignal ? "Пасхалка ШУМа" : undefined}>
+            Класс {builderCodeClass(code)}
+          </DetailLine>) : <EmptyState>Кодов нет.</EmptyState>}</section>)}
     </> : <>
       {(["riddle", "task", "hint"] as const).map(slot => {
         const media = selected.media?.[slot];
@@ -131,6 +134,17 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
       <section><h3>{row.status === "pending" ? "Версия на проверке" : "Сведения о маршруте"}</h3>
         <DetailLine icon={Clock3} title="Дата запуска">{when(row.startsAt, row.zone)}</DetailLine>
         {draft && <>
+          <DetailLine icon={Flag} title="Тип игры">{gameKindLabels[draft.payload.gameKind ?? "main"]}</DetailLine>
+          <DetailLine icon={Flag} title="Формат игры">
+            {draft.payload.gameFormat ? gameFormatLabels[draft.payload.gameFormat] : "Не указан"}
+          </DetailLine>
+          {signalStage && <DetailLine icon={Flag} title="Пасхалка ШУМа" sub={signalStage.title}
+            href={href("codes", signalStage.id)}>{signalStage.codes.find(code => code.isShumSignal)?.value}</DetailLine>}
+          {draft.payload.gameKind === "prequel" && <DetailLine icon={Flag} title="Основная игра"
+            href={draft.mainGame ? `/games/${draft.mainGame.id}` : undefined}
+            sub={draft.mainGame && when(draft.mainGame.startsAt, row.zone)}>
+            {draft.mainGame?.title ?? (draft.payload.mainGameId ? "Игра недоступна" : "Без привязки")}
+          </DetailLine>}
           <DetailLine icon={Clock3} title="Закрытие регистрации">{when(draft.payload.registrationClosesAt, row.zone)}</DetailLine>
           <DetailLine icon={Clock3} title="Длительность">{draft.payload.durationMinutes} мин.</DetailLine>
           <DetailLine icon={UserRound} title="Игроков в экипаже">{draft.payload.minPlayers}–{draft.payload.maxPlayers}</DetailLine>

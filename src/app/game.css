@@ -166,7 +166,40 @@
 .game-list { display: contents; }
 .game-demo { display: grid; min-width: 0; }
 .game-catalog-results > .empty-state, .game-catalog-results > .game-demo:only-child,
-.game-catalog-results .game-list:only-child > .game-card:only-child { grid-column: 1 / -1; }
+.game-catalog-results .game-list:only-child > :only-child { grid-column: 1 / -1; }
+.game-stack { min-width: 0; display: grid; grid-template-rows: 1fr; isolation: isolate; }
+.game-stack > .game-card { z-index: 1; box-shadow: 0 7px 15px #0006; }
+.linked-game {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #474a51;
+  border-radius: var(--radius-lg);
+  color: #fff;
+  background: #101114;
+}
+.linked-game img { z-index: -2; object-fit: cover; }
+.linked-game::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(95deg, #0b0c0ff7, #101114d6 50%, #10111480);
+}
+.linked-game small { font-size: .75rem; font-weight: 650; color: var(--color-accent); }
+.linked-game strong { display: block; margin-top: 3px; overflow-wrap: anywhere; line-height: 1.2; }
+.linked-game svg { width: 20px; flex: none; }
+.linked-game:is(:focus-visible, :hover) { border-color: var(--color-accent); }
+.game-stack .linked-game { margin: -24px 9px 0; padding-top: 38px; border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+.game-stack .linked-game + .linked-game { margin-top: 5px; padding-top: 14px; border-radius: var(--radius-lg); }
+.announcement-related { display: grid; gap: 8px; min-width: 0; }
+.announcement-related p { font-size: .82rem; color: var(--subtle); }
 .game-catalog-results .game-card {
   min-height: clamp(340px, 30vw, 410px);
   max-width: none;
@@ -181,7 +214,20 @@
   font-size: clamp(1.65rem, 2.45vw, 2.15rem);
   text-transform: none;
 }
-.game-catalog-results .game-type { display: none; }
+.game-catalog-results .game-card:not([data-kind]) .game-type { display: none; }
+.game-catalog-results .game-type {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #101114e6;
+  color: #fff;
+  letter-spacing: .035em;
+}
+.game-catalog-results [data-kind] .game-card-content { padding-top: 62px; }
+.linked-game time { white-space: nowrap; }
 .game-catalog-results .game-status {
   border: 0;
   background: #17191ce6;

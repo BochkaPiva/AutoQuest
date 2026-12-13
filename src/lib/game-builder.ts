@@ -1,4 +1,4 @@
-import { isGameId } from "./game-registration";
+import { isGameId, type GameKind, type LinkedGame } from "./game-registration";
 import type { GameMedia, GameMediaSlot } from "./game-media";
 import { maxRiddleVariants, riddleMatches, validRiddleAnswer } from "./game-riddle";
 
@@ -7,7 +7,9 @@ export const legacyCodeClasses = ["C", "D"] as const;
 export type CodeClass = (typeof codeClasses)[number] | (typeof legacyCodeClasses)[number];
 export type CodePlan = Partial<Record<(typeof codeClasses)[number], number>>;
 export const maxStageCodes = 100;
-export type BuilderCode = { value: string; difficulty: CodeClass; camouflaged: boolean; isBonus: boolean };
+export type BuilderCode = { value: string; difficulty: CodeClass; camouflaged: boolean; isBonus: boolean; isShumSignal?: boolean };
+export const gameFormatLabels = { classic: "Классика", sprint: "Спринт" } as const;
+export const sprintDuration = { min: 30, max: 90 } as const;
 
 export function builderCodeClass(code: BuilderCode): CodeClass {
   return code.camouflaged ? "N" : code.difficulty;
@@ -59,6 +61,9 @@ export type BuilderStage = {
 };
 
 export type BuilderPayload = {
+  gameKind?: GameKind;
+  gameFormat?: keyof typeof gameFormatLabels;
+  mainGameId?: string;
   cover?: import("./game-covers").GameCover;
   title: string;
   summary: string;
@@ -82,6 +87,7 @@ export function builderHasQuota(city: BuilderCity) {
   return city.remaining == null || city.remaining > (city.reserved ?? 0);
 }
 export type BuilderSummary = {
+  gameKind?: GameKind;
   id: string;
   title: string;
   city: string;
@@ -95,14 +101,34 @@ export const builderStatus = {
   draft: "Черновик", published: "Опубликована", pending: "На согласовании",
   changes_requested: "На доработке", rejected: "Отклонена", archived: "В архиве",
 } as const;
-export type BuilderDraft = BuilderSummary & { payload: BuilderPayload; reviewer?: boolean; canDecide?: boolean; quotaReserved?: boolean };
+export type BuilderDraft = BuilderSummary & {
+  payload: BuilderPayload;
+  mainGames?: LinkedGame[];
+  mainGame?: LinkedGame | null;
+  reviewer?: boolean;
+  canDecide?: boolean;
+  quotaReserved?: boolean;
+};
+export const gameKindLabels = { main: "Основная игра", prequel: "Приквел" } as const;
 export type BuilderWorkspace = { cities: BuilderCity[]; drafts: BuilderSummary[]; draft: BuilderDraft | null };
 export type BuilderIssue = { field: string; message: string; step?: string };
 
 export const emptyBuilderPayload: BuilderPayload = {
+  gameKind: "main",
+  gameFormat: "classic",
   title: "", summary: "", startsAt: "", registrationClosesAt: "", meetingPoint: "",
   durationMinutes: 90, minPlayers: 2, maxPlayers: 6, ranked: false, stages: [],
 };
+
+export function setShumSignal(stages: BuilderStage[], stageId: string, index: number, enabled: boolean) {
+  return stages.map(stage => {
+    if (stage.id !== stageId && !stage.codes.some(code => code.isShumSignal)) return stage;
+    return { ...stage, codes: stage.codes.map((code, position) => {
+      const selected = enabled && !stage.clockGate && stage.id === stageId && index === position;
+      return selected || code.isShumSignal ? { ...code, isShumSignal: selected || undefined } : code;
+    }) };
+  });
+}
 
 export function newBuilderStage(): BuilderStage {
   return {
@@ -161,16 +187,22 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   if (!payload.meetingPoint.trim()) add("meetingPoint", "Укажи точку сбора.");
   if ((payload.territory?.length ?? 0) > 400) add("territory", "Сократи описание территории до 400 символов.");
   if ((payload.equipment?.length ?? 0) > 1200) add("equipment", "Сократи список снаряжения до 1200 символов.");
-  if (!Number.isInteger(payload.durationMinutes) || payload.durationMinutes < 1 || payload.durationMinutes > 1440)
+  if (payload.gameFormat === "sprint" && (!Number.isInteger(payload.durationMinutes) ||
+      payload.durationMinutes < sprintDuration.min || payload.durationMinutes > sprintDuration.max))
+    add("durationMinutes", "Спринт длится от 30 до 90 минут. Измени время или выбери «Классика».");
+  else if (!Number.isInteger(payload.durationMinutes) || payload.durationMinutes < 1 || payload.durationMinutes > 1440)
     add("durationMinutes", "Длительность должна быть от 1 до 1440 минут.");
   if (!Number.isInteger(payload.minPlayers) || !Number.isInteger(payload.maxPlayers) || payload.minPlayers < 1 ||
     payload.maxPlayers < payload.minPlayers || payload.maxPlayers > 20) add("minPlayers", "Укажи допустимый состав от 1 до 20 игроков.");
   if (!payload.stages.length) add("stages", "Добавь хотя бы один этап.");
   const checked = new Set<string>();
+  let hasSignal = false;
   for (const [index, stage] of payload.stages.entries()) {
     const number = index + 1;
     if (!stage.title.trim()) add("stage-title", `Этап ${number}. Укажи название.`, stage.id);
     if (stage.clockGate) {
+      if (stage.codes.some(code => code.isShumSignal))
+        add("stage-clock-answer", `Этап ${number}. Пасхалку ШУМа можно поставить только на код локации.`, stage.id);
       if (!stage.task.trim()) add("stage-task", `Этап ${number}. Добавь инструкцию экипажу.`, stage.id);
       if (stage.answers.length !== 1 || !validRiddleAnswer(stage.answers[0]))
         add("stage-clock-answer", `Этап ${number}. Добавь код заглушки.`, stage.id);
@@ -227,6 +259,10 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
       !Number.isInteger(hint.delaySeconds) || hint.delaySeconds < 0 || hint.delaySeconds >= payload.durationMinutes * 60)))
       add("stage-hint", `Этап ${number}. Проверь содержимое подсказок, шаг показа и задержку.`, stage.id);
     for (const code of stage.codes) {
+      if (code.isShumSignal) {
+        if (hasSignal) add("stage-codes", `Этап ${number}. Оставь только одну пасхалку ШУМа на всю игру.`, stage.id);
+        hasSignal = true;
+      }
       const value = cleanBuilderCode(code.value);
       if (value.length !== 5) add("stage-codes", `Этап ${number}. Код состоит из пяти символов.`, stage.id);
       else if (checked.has(value)) add("stage-codes", `Этап ${number}. Код ${value} уже используется.`, stage.id);

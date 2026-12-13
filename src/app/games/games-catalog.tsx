@@ -4,6 +4,7 @@ import { gameCover } from "@/lib/game-covers";
 import { useEffect, useState } from "react";
 import { CityFilter } from "@/components/city-filter";
 import { GameCard } from "@/components/game-card";
+import { LinkedGameLink } from "@/components/linked-game";
 import { useDemoSession } from "@/lib/demo-session";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
 import { gameDate, gameTime, type Announcement } from "@/lib/game-registration";
@@ -14,6 +15,35 @@ const filters = [
   { id: "live", label: "Активные", empty: "Активных игр пока нет." },
   { id: "finished", label: "Завершённые", empty: "Завершённых игр пока нет." },
 ] as const;
+
+// The first game in the filtered timeline leads the stack. A finished prequel
+// remains reachable even after it has left the catalog's recent-games window.
+function gameStacks(games: Announcement[]) {
+  const stacks = new Map<string, Announcement[]>();
+  for (const game of games) {
+    const key = game.mainGame?.id ?? game.id;
+    const stack = stacks.get(key);
+    if (stack) stack.push(game);
+    else stacks.set(key, [game]);
+  }
+  return Array.from(stacks.values());
+}
+
+function GameStack({ games }: { games: Announcement[] }) {
+  const [game, ...others] = games;
+  const linked = game.mainGame
+    ? [...others.filter(other => other.id !== game.mainGame?.id), game.mainGame]
+    : game.prequels ?? [];
+  const card = <GameCard image={gameCover(game).src} title={game.title} href={`/games/${game.id}`}
+    gameKind={game.gameKind === "prequel" || linked.length ? game.gameKind : undefined}
+    status={game.phase === "live" ? "active" : game.phase === "finished" ? "finished" : game.registrationOpen ? "open" : "closed"}
+    date={`${gameDate(game)} · ${game.city.name}`} time={gameTime(game)} />;
+  if (!linked.length) return card;
+  return <div className="game-stack">
+    {card}
+    {linked.map(other => <LinkedGameLink key={other.id} game={game} linked={other} main={game.mainGame?.id === other.id} />)}
+  </div>;
+}
 
 export function GamesCatalog({ announcements, cities, defaultCity, initialQuery, unavailable }: {
   announcements: Announcement[]; cities: PlayerCity[]; defaultCity: string; initialQuery: string; unavailable: boolean;
@@ -66,11 +96,7 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
     </div>
     <div className="game-catalog-results" id="game-catalog-results">
       {visibleGames.length > 0 && <section className="game-list" aria-label="Игры по городу и статусу">
-        {visibleGames.map((game) => (
-          <GameCard key={game.id} image={gameCover(game).src} title={game.title} href={`/games/${game.id}`}
-            status={game.phase === "live" ? "active" : game.phase === "finished" ? "finished" : game.registrationOpen ? "open" : "closed"}
-            date={`${gameDate(game)} · ${game.city.name}`} time={gameTime(game)} />
-        ))}
+        {gameStacks(visibleGames).map(stack => <GameStack key={stack[0].id} games={stack} />)}
       </section>}
       {showDemo && <section className="game-demo" aria-label="Демонстрационная игра">
         <GameCard title={demoGameTitle} status={active ? "active" : finished ? "finished" : "demo"}

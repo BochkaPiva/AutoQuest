@@ -14,6 +14,9 @@ const errors: Record<string, string> = {
   builder_invalid_payload: "Проверь заполнение полей и размер черновика.",
   builder_invalid_media: "Вложение недоступно. Убери его и выбери файл заново.",
   builder_invalid_title: "Проверь название игры.",
+  builder_invalid_game_format: "Проверь формат игры. Спринт длится от 30 до 90 минут.",
+  builder_invalid_shum_signal: "Пасхалкой ШУМа может быть только один код локации на всю игру.",
+  builder_invalid_main_game: "Выбери опубликованную игру своего города, которая начнётся после приквела, или убери привязку.",
   builder_invalid_schedule: "Старт должен быть в будущем, а регистрация — завершиться до старта.",
   builder_invalid_meeting_point: "Укажи точку сбора.",
   builder_invalid_crew: "Проверь допустимый размер экипажа.",
@@ -34,6 +37,9 @@ const errors: Record<string, string> = {
   builder_required_code: "Добавь обязательный код на каждом этапе.",
 };
 const invalidFields: Record<string, string> = {
+  builder_invalid_game_format: "durationMinutes",
+  builder_invalid_shum_signal: "stages",
+  builder_invalid_main_game: "mainGameId",
   builder_invalid_title: "title", builder_invalid_schedule: "startsAt", builder_invalid_meeting_point: "meetingPoint",
   builder_invalid_crew: "minPlayers", builder_invalid_stages: "stages", builder_invalid_stage: "stage-task",
   builder_invalid_point: "stage-point", builder_invalid_riddle: "stage-answer", builder_invalid_code: "stage-codes",
@@ -66,9 +72,10 @@ export async function checkBuilderDraft(draft: string, version: number) {
 
 export async function createBuilderDraft(form: FormData) {
   const city = String(form.get("city") ?? "");
+  const gameKind = form.get("gameKind") === "prequel" ? "prequel" : "main";
   const { supabase } = await requirePlayer("/operations/builder");
   if (!/^[a-z0-9-]{1,63}$/.test(city)) redirect("/operations/builder?status=city");
-  const { data, error } = await supabase.rpc("game_builder_create", { city });
+  const { data, error } = await supabase.rpc("game_builder_create", { city, game_kind: gameKind });
   if (error || !isGameId(data)) redirect(`/operations/builder?status=${error?.message === "builder_forbidden" ? "access"
     : error?.message === "builder_allowance_used" ? "limit" : "create"}`);
   redirect(draftBuilderPath(data));

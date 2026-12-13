@@ -76,11 +76,16 @@ test("рейтинг сохраняет сезон и город, выделяе
   await page.goBack();
   await ownPlayer.getByRole("link", { name: /rating_player_qa/ }).click();
   await expect(page.getByText("80 / 150 XP")).toBeVisible();
+  const shelf = page.getByRole("list", { name: "Полученные медали" });
+  await expect(shelf.getByRole("link")).toHaveCount(6);
+  await shelf.getByRole("link", { name: "Первый след" }).click();
+  await expect(page.locator("#reward-preview h2")).toHaveText("Первый след");
+  await page.getByRole("link", { name: "Назад", exact: true }).click();
   await page.getByRole("link", { name: /Медали/ }).click();
-  await expect(page.getByText("Первый след", { exact: true })).toBeVisible();
-  await expect(page.getByText("Получена", { exact: true })).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /^Первый след/ })).toBeVisible();
+  await expect(page.getByText("Получена", { exact: true })).toHaveCount(6);
   await page.getByRole("link", { name: "Титулы", exact: true }).click();
-  await expect(page.getByText("Новичок", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Новичок/ })).toBeVisible();
   await expect(page.getByText("Текущий", { exact: true })).toBeVisible();
   await page.goto("/rating?season=2025-12-01");
 

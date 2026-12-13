@@ -190,17 +190,33 @@ button.player-text-action { cursor: pointer; }
 
 .player-profile-grid { display: grid; gap: 16px; reading-flow: grid-rows; }
 .player-profile-main { min-width: 0; }
+.profile-rewards, .player-profile-public .profile-title-badge {
+  min-width: 0;
+  padding: 6px 12px;
+  background: var(--v2-surface);
+  border-radius: 18px;
+}
+.profile-title-badge { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; }
+.profile-title-badge svg { margin-left: auto; width: 18px; color: var(--v2-muted); }
+.profile-rewards ul {
+  display: flex;
+  list-style: none;
+  overflow-x: auto;
+  padding: 6px 0;
+  margin: 0;
+  gap: 4px;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+.profile-rewards li { flex: none; scroll-snap-align: start; }
+.profile-rewards li a { display: block; border-radius: 50%; outline-offset: -2px; }
+.profile-rewards li img { display: block; }
+.profile-rewards p { padding: 4px 4px 10px; font-size: 13px; color: var(--v2-muted); }
 .player-profile-grid > .player-section { min-width: 0; margin-top: 0; }
 .player-profile-own > .player-profile-achievements { order: 1; }
 .player-profile-own > .player-profile-crew { order: 2; }
 .player-profile-public > .player-profile-crew { order: 1; }
 .player-profile-public > .player-profile-achievements { order: 2; }
-.player-profile-own > .player-profile-shum { order: 3; scroll-margin-top: 80px; }
-.player-profile-shum-avatar { position: relative; flex: none; }
-.player-profile-shum-avatar svg {
-  position: absolute; inset: auto 0 0 auto; width: 15px; height: 15px; padding: 2px;
-  border-radius: 50%; color: var(--action-text); background: var(--action);
-}
 .player-profile-grid .dossier-hero {
   display: grid;
   align-content: end;
@@ -216,6 +232,42 @@ button.player-text-action { cursor: pointer; }
 .player-profile-grid .player-hero-loading::before { display: none; }
 .player-profile-grid .player-hero-loading .dossier-portrait-button { height: auto; border: 0; background: var(--v2-raised); }
 .player-profile-grid .dossier-identity { padding: 0; }
+.player-profile-own .dossier-identity {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: clamp(8px, 3vw, 18px);
+}
+.profile-portrait-tools { position: relative; }
+.profile-edit-shortcut {
+  position: absolute; bottom: -9px; right: -9px;
+  display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 50%;
+}
+.profile-edit-shortcut svg {
+  width: 32px; height: 32px; padding: 6px; border-radius: 50%;
+  background: #f4f5f7; color: #141519; border: 2px solid #101114; stroke-width: 2.3;
+}
+.dossier-identity .profile-shum {
+  position: relative; width: clamp(48px, 14vw, 78px); height: auto; aspect-ratio: 1;
+  border-radius: 50%; scroll-margin-top: 90px;
+}
+.profile-shum img {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  filter: drop-shadow(0 3px 4px #0009);
+}
+.profile-shum[data-active="false"] img { filter: saturate(.35) drop-shadow(0 3px 4px #0009); }
+.profile-shum svg {
+  position: absolute; bottom: 0; right: 0; width: 20px; height: 20px; padding: 2px;
+  border-radius: 50%; border: 2px solid #101114; background: #383b43; color: white; stroke-width: 2.5;
+}
+.profile-shum[data-active="true"] svg { background: var(--action); color: var(--action-text); stroke-width: 3; }
+@media (hover: hover) {
+  .profile-edit-shortcut:hover svg { background: var(--action); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .profile-shum img, .profile-edit-shortcut svg { transition: transform 160ms ease-out; }
+  .profile-shum:is(:hover, :focus-visible) img { transform: translateY(-2px) rotate(5deg); }
+  .profile-edit-shortcut:active svg { transform: scale(.93); }
+}
 .player-profile-grid .dossier-portrait-button {
   width: 68px;
   border: 2px solid #d5d7d933;
@@ -232,6 +284,13 @@ button.player-text-action { cursor: pointer; }
 }
 .player-profile-grid .dossier-person p { color: #a7aab2; font-size: 12px; line-height: 17px; margin-top: 1px; gap: 4px; }
 .player-profile-grid .dossier-person p svg { display: none; }
+.player-profile-own .dossier-person p { color: #d3d5da; gap: 0 4px; }
+.player-profile-own .dossier-person h1 { font-size: clamp(15px, 4.7vw, 20px); }
+@media (width < 440px) {
+  .player-profile-own .dossier-person h1[data-long="true"] { font-size: clamp(14px, 4vw, 17px); }
+}
+.player-profile-own .dossier-handle { gap: 0; }
+.player-profile-own .profile-copy { margin-inline: -5px -7px; }
 .player-profile-grid .profile-copy .profile-icon { background: transparent; }
 .player-profile-grid .profile-copy .profile-icon svg { width: 15px; height: 15px; }
 .player-hero-actions { display: flex; gap: 8px; margin-top: 13px; }
@@ -426,7 +485,7 @@ body:has(.player-dialog[open]) { overflow: hidden; }
   .player-profile-level strong { line-height: 39px; }
   .player-profile-stats { padding-block: 13px; }
   .player-profile-stats .dossier-stat strong { font-size: 34px; line-height: 41px; }
-  .player-profile-grid .player-hero-actions { max-width: 440px; }
+  .player-profile-public .player-hero-actions { max-width: 440px; }
   .player-profile-grid > .player-section { gap: 5px; }
   .player-profile-grid .player-section-heading { min-height: 36px; }
   .player-profile-grid > .player-history-empty { display: grid; }
@@ -435,16 +494,9 @@ body:has(.player-dialog[open]) { overflow: hidden; }
     background: linear-gradient(90deg, var(--v2-surface) 38%, transparent), linear-gradient(#1a1c2050, #1a1c2090),
       var(--v2-surface) url("/images/crew-night.webp") right 53% / 57% auto no-repeat;
   }
-  .player-profile-own > :is(.player-profile-shum, .dossier-hero) { grid-area: 1 / 1; }
-  .player-profile-grid > :is(.player-profile-crew, .player-profile-achievements, .player-profile-shum) { order: 0; }
-  .player-profile-own > .player-profile-shum {
-    position: relative; align-self: end; justify-self: end; z-index: 1; width: auto;
-    margin: 0 24px 23px 0; padding: 6px 10px; background: #101114b3; color: #f4f4f2;
-  }
-  .player-profile-own > .player-profile-shum:hover { background: #101114; }
-  .player-profile-shum .player-row-text small { color: #c3c6cd; }
-  .player-profile-shum .player-row-end { display: none; }
-  .player-profile-own > .dossier-hero .player-hero-actions { max-width: min(440px, 60%); }
+  .player-profile-grid > :is(.player-profile-crew, .player-profile-achievements) { order: 0; }
+  .profile-shum svg { width: 24px; height: 24px; }
+  .profile-edit-shortcut svg { width: 35px; height: 35px; padding: 7px; }
   .player-dialog { inset: 0; width: min(490px, calc(100vw - 48px)); height: fit-content; margin: auto; border-radius: 20px; }
   .player-dialog-content { padding: 22px; }
   .player-dialog-handle { display: none; }
@@ -453,9 +505,19 @@ body:has(.player-dialog[open]) { overflow: hidden; }
 @media (max-width: 359px) {
   .player-page, .profile-return { padding-inline: 16px; }
   .player-profile-grid .dossier-portrait-button { width: 55px; border-radius: 18px; }
-  .player-profile-grid .dossier-person h1 { font-size: 18px; }
+  .player-profile-public .dossier-person h1 { font-size: 18px; }
+  .player-profile-own .dossier-identity { column-gap: 8px; }
   .player-hero-actions .player-button { font-size: 11px; }
 }
+.player-profile-own .player-hero-actions .profile-rewards-link {
+  position: relative;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 48px;
+  border-radius: 14px;
+}
+.player-hero-actions .profile-rewards-link svg { width: 20px; height: 20px; }
+.profile-rewards-link svg:last-child { position: absolute; right: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .bottom-nav-v2 .bottom-nav-slider:not([hidden]), .player-button { transition: none; }
   .player-button:active:not(:disabled), .player-shell-icon:active { transform: none; }

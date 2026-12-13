@@ -26,7 +26,7 @@
 .skeleton-profile-summary { padding: 14px var(--dossier-pad); }
 .skeleton-profile-summary .skeleton-panel { padding: 14px; }
 .player-hero-loading .dossier-portrait-button { cursor: default; }
-.player-hero-loading .player-hero-actions .skeleton-button { height: 44px; }
+.player-hero-loading .player-hero-actions .skeleton-button { height: 48px; border-radius: 14px; }
 .player-profile-own .skeleton-progress { min-height: 38px; }
 .skeleton-progress .skeleton-bone:first-child { height: 28px; }
 .player-profile-stats .skeleton-stack { justify-items: center; padding-block: 4px; gap: 6px; }
@@ -44,7 +44,6 @@
 }
 .account-menu .loading-skeleton .skeleton-button { height: 48px; }
 @media (min-width: 900px) {
-  .player-hero-loading .player-hero-actions .skeleton-button { height: 48px; }
   .player-profile-own .skeleton-progress { min-height: 39px; }
   .player-profile-stats .skeleton-title { height: 33px; }
 }

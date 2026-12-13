@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { GameKind, LinkedGame } from "@/lib/game-registration";
 import { Icon } from "./icons";
 
 export type GameStatus = "open" | "closed" | "registered" | "soon" | "active" | "finished" | "demo" | "preview";
@@ -15,7 +16,9 @@ const statusNames: Record<GameStatus, string> = {
   preview: "Предпросмотр",
 };
 
-export function GameCard({ title, status, image, href, date, time, location, teams, taskCount, action = "Подробнее", summary }: {
+export function GameCard({ title, status, image, href, date, time, location, teams, taskCount, action = "Подробнее", summary, gameKind, mainGame }: {
+  gameKind?: GameKind;
+  mainGame?: LinkedGame | null;
   title: string;
   status?: GameStatus;
   image: string;
@@ -28,10 +31,11 @@ export function GameCard({ title, status, image, href, date, time, location, tea
   taskCount?: number;
   action?: string;
 }) {
-  return <article className="game-card" data-status={status} aria-label={title}>
+  return <article className="game-card" data-status={status} data-kind={gameKind} aria-label={title}>
     <Image src={image} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 50vw, 590px" />
     <div className="game-card-content">
-      <div className="game-card-labels"><span className="game-type">Автоквест</span>{status && <span className="game-status">{statusNames[status]}</span>}</div>
+      <div className="game-card-labels"><span className="game-type">{gameKind === "prequel" ? "Приквел" : gameKind === "main" ? "Основная игра" : "Автоквест"}</span>{status && <span className="game-status">{statusNames[status]}</span>}</div>
+      {status === "preview" && mainGame && <p>К игре «{mainGame.title}»</p>}
       <h2>{title}</h2>
       {(date || time || location || teams || taskCount !== undefined) && <ul className="game-card-meta">
         {location && <li><Icon name="pin" />{location}</li>}

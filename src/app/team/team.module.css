@@ -1,5 +1,8 @@
 .workspace :global(.crew-hero) { height: auto; min-height: clamp(174px, 42vw, 250px); }
 .workspace .coverHeading { padding-top: 68px; }
+.crewTitle a, .seasonPrize { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; vertical-align: middle; }
+.seasonPrize { font-size: 13px; font-weight: 600; }
+.seasonPrize img, .crewTitle img { flex: none; }
 @media (min-width: 851px) {
   .workspace :global(.crew-hero) { min-height: clamp(240px, 22vw, 290px); }
   .workspace :global(.crew-side) { border-radius: var(--radius-lg); }

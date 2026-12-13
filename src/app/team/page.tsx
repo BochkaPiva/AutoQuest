@@ -10,7 +10,9 @@ import { PlayerCard } from "@/components/player-card";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { countLabel } from "@/lib/count-label";
 import { playerHandle } from "@/lib/player-identity";
-import { teamCovers, teamTitles, teamPictureUrl, type TeamCreation, type TeamProfile } from "@/lib/team-moderation";
+import { teamCovers, teamPictureUrl, type TeamCreation, type TeamProfile } from "@/lib/team-moderation";
+import { crewTitle, seasonTitle } from "@/lib/player-rewards";
+import { seasonLabel } from "@/lib/game-results";
 import { ApplyToTeamForm, InviteResponseForm, TeamNameForm, TeamRoleForm } from "./team-forms";
 import { TeamGuestInvite } from "./team-guest-invite";
 import { TeamDialog, TeamManagement } from "./team-dialog";
@@ -52,7 +54,9 @@ function CrewSheet({ team, details, profile, saved, players }: {
 }) {
   const upcoming = details?.upcoming;
   const cover = teamCovers.find(item => item.id === profile?.cover) ?? teamCovers[0];
-  const title = teamTitles.find(item => item.id === profile?.title && item.finishes <= profile.finishes);
+  const title = profile && crewTitle(profile.finishes, profile.title);
+  const season = profile?.seasonTitles?.[0];
+  const prize = season && seasonTitle(season.place);
   const crown = <Icon name="crown" className="captain-mark" />;
   const deputies = new Set(profile?.deputies);
   const canManage = team.isCaptain || profile?.canManage;
@@ -67,9 +71,15 @@ function CrewSheet({ team, details, profile, saved, players }: {
         <div className={`crew-cover-heading ${styles.coverHeading}`}>
           <div className={styles.coverCrest}>{crest}</div>
           <div className={styles.coverText}>
-            <p>{title?.label ?? "Основной экипаж"}{details?.city ? ` · ${details.city}` : ""}</p>
+            <p className={styles.crewTitle}>{title ? <Link href={`/account/arsenal?tab=titles&reward=${title.id}`}>
+              <Image src={title.image} width={32} height={32} alt="" unoptimized />{title.name}
+            </Link> : "Основной экипаж"}{details?.city ? ` · ${details.city}` : ""}</p>
             <h1>{team.name}</h1><p className="crew-cover-role">{crewRole} · {team.members.length} в составе</p>
             {profile?.motto && <p className={styles.coverMotto}>{profile.motto}</p>}
+            {prize && season && <Link className={styles.seasonPrize} href={`/account/arsenal?tab=titles&reward=${prize.id}`}>
+              <Image src={prize.image} width={32} height={32} alt="" unoptimized />
+              {prize.name} · {season.city} · {seasonLabel(season.startsOn)}
+            </Link>}
           </div>
         </div>
         <div className={styles.coverTools}>

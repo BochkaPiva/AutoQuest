@@ -4,6 +4,67 @@ import { signInFixture } from "./fixture-session";
 const captain = "crew_ui_captain@example.test";
 const password = "local-crew-editor-only";
 
+test("личная обложка · редактирование, ШУМ и Награды", async ({ page, context, baseURL }, info) => {
+  await signInFixture(context, baseURL!, captain, password);
+  await page.goto("/account");
+  const hero = page.getByRole("region", { name: "Игровая карточка" });
+  const edit = hero.getByRole("link", { name: "Изменить профиль" });
+  const arsenal = hero.getByRole("link", { name: "Награды" });
+  const shum = hero.getByRole("link", { name: /^ШУМ/ });
+  await expect(shum).toBeVisible();
+  await expect(page.locator("#telegram")).toHaveCount(1);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.emulateMedia({ colorScheme: width === 320 ? "light" : "dark", reducedMotion: "reduce" });
+    await page.evaluate(() => document.fonts.ready);
+    await shum.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+    const identity = await hero.locator(".dossier-identity").boundingBox();
+    const button = await arsenal.boundingBox();
+    expect(button!.width).toBeCloseTo(identity!.width, 0);
+    expect(button!.y).toBeGreaterThan(identity!.y + identity!.height);
+    for (const link of [edit, shum, arsenal]) {
+      await link.click({ trial: true });
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({ path: info.outputPath(`profile-${width}.png`), scale: "css" });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const link of [edit, shum, arsenal]) {
+    const href = await link.getAttribute("href");
+    await link.click();
+    await expect(page).toHaveURL(href!);
+    await expect(page.locator(".profile-edit-shortcut, .profile-shum")).toHaveCount(0);
+    await page.getByRole("link", { name: "Назад", exact: true }).click();
+    await expect(page).toHaveURL("/account");
+    await expect(arsenal).toBeVisible();
+  }
+});
+
+test("ШУМ в обложке следует за переключателем уведомлений при подключённом Telegram", async ({ page, context, baseURL }, info) => {
+  await signInFixture(context, baseURL!, "mini-player@example.test", "local-mini-player-only");
+  await page.goto("/account");
+  const shum = page.getByRole("link", { name: /^ШУМ/ });
+  await expect(shum).toHaveAttribute("href", "/account/notifications#notice-settings");
+  await shum.click();
+  const option = page.getByRole("switch", { name: "ШУМ в Telegram" });
+  await expect(option).toBeVisible();
+  if (await option.isDisabled()) {
+    await expect(page.getByText("Доставка в Telegram пока недоступна.")).toBeVisible();
+    return;
+  }
+  const initial = await option.isChecked();
+  for (const enabled of [!initial, initial]) {
+    await option.click();
+    await expect(page.getByText("Настройка сохранена.")).toBeVisible();
+    await expect(option).toBeChecked({ checked: enabled });
+    await page.getByRole("link", { name: "Назад", exact: true }).click();
+    await expect(shum).toHaveAttribute("data-active", String(enabled));
+    await expect(shum.locator("img")).toHaveAttribute("src", new RegExp(enabled ? "focused" : "waiting"));
+    await page.screenshot({ path: info.outputPath(`shum-${enabled}.png`), scale: "css" });
+    if (enabled !== initial) await shum.click();
+  }
+});
+
 async function header(page: Page, profile: boolean) {
   const bar = page.locator(".site-header");
   await expect(bar).toBeVisible();

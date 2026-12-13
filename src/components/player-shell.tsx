@@ -10,13 +10,14 @@ export const playerSections = [
 ] as const;
 
 export function isProfileV2(pathname: string) {
-  return /^\/account(?:\/(edit|settings|notifications|shum|security|password|delete))?$/.test(pathname) || pathname.startsWith("/players/");
+  return /^\/account(?:\/(edit|arsenal|settings|notifications|shum|security|password|delete))?$/.test(pathname) || pathname.startsWith("/players/");
 }
 
 function ProfileBack({ path }: { path: string }) {
   const parent = useParentPath();
   switch (path) {
     case "/account": return parent === "/rating" ? <BackLink href="/rating" /> : null;
+    case "/account/arsenal": return <BackLink href="/account" parents={["/team"]} />;
     case "/account/settings": return <BackLink href="/account" workspace />;
     case "/account/edit": return <BackLink href="/account" parents={["/account/settings"]} />;
     case "/account/notifications": return <BackLink href="/account/settings" fromWorkspace="platform" />;
