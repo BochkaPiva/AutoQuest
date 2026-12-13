@@ -16,8 +16,9 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   if (!demo && !isGameId(gameId)) notFound();
 
   const { supabase } = await requirePlayer(`/games/${gameId}`);
-  const [response, detailsResponse] = demo ? [null, null] : await Promise.all([
+  const [response, detailsResponse, roster] = demo ? [null, null, null] : await Promise.all([
     supabase.rpc("game_catalog", { game: gameId }), supabase.rpc("game_announcement_details", { game: gameId }),
+    supabase.rpc("game_roster_workspace", { game: gameId }),
   ]);
   if (response?.error) return <main className="frame inner game-page-error" id="main">
     <Link href="/games" className="back-link"><Icon name="back" />К играм</Link>
@@ -32,9 +33,14 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   const details = detailsResponse?.data as {
     duration: number; stages: number; territory?: string | null; equipment?: string | null; lateBonuses?: boolean;
   } | null;
-  const roster = game?.phase === "finished"
-    ? await supabase.rpc("game_roster_workspace", { game: gameId }) : null;
-  const canSeeResults = Boolean((roster?.data as RosterWorkspace | null)?.assignment);
+  const workspace = roster?.data as RosterWorkspace | null;
+  const action = demo ? { href: "/demo", label: "Начать демо" }
+    : game?.phase === "finished" && workspace?.assignment ? { href: `/games/${gameId}/results`, label: "Итоги игры" }
+    : game?.phase === "live" && game.hasRoom && workspace?.assignment ? { href: `/games/${gameId}/room`, label: "Игровая комната" }
+    : workspace && (game?.phase === "finished" || (game?.phase === "live" && !workspace.captainRoster?.lockedAt))
+      ? { href: "/games", label: "К афише" }
+      : { href: `/games/${gameId}/roster`, label: game?.registrationOpen && workspace?.captainRoster && !workspace.captainRoster.hasDraft
+        ? "Подать заявку" : "Стартовый состав" };
   const point = game?.meetingPoint;
   const map = point && point.lat !== null && point.lng !== null
     ? `https://yandex.ru/maps/?${new URLSearchParams({ pt: `${point.lng},${point.lat}`, z: "16" })}` : null;
@@ -80,11 +86,10 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
           <p>Соблюдайте правила дорожного движения. Открывайте задания и вводите коды на остановке или передайте телефон штурману. Используйте только доступные участникам площадки.</p>
           {details?.lateBonuses && <p>Бонусные коды с открытых этапов можно вводить до завершения игры.</p>}
         </details>
-        <WorkspaceLink className="button primary announcement-action"
-          href={demo ? "/demo" : game?.phase === "finished" && !canSeeResults ? "/games"
-            : `/games/${gameId}/${game?.phase === "finished" ? "results" : game?.hasRoom && game.phase === "live" ? "room" : "roster"}`}>
-          {demo ? "Начать демо" : game?.phase === "finished" ? (canSeeResults ? "Итоги игры" : "К афише") : game?.hasRoom && game.phase === "live" ? "Игровая комната"
-            : game?.registrationOpen ? "Подать заявку" : "Стартовый состав"}<Icon name="arrow" />
+        {game?.phase === "live" && workspace && !workspace.assignment &&
+          <p className="form-note">Комната открыта участникам утверждённого состава.</p>}
+        <WorkspaceLink className="button primary announcement-action" href={action.href}>
+          {action.label}<Icon name="arrow" />
         </WorkspaceLink>
       </div>
     </main>

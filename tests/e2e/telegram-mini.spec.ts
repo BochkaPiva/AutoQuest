@@ -60,7 +60,7 @@ test("Telegram Mini App открывает общий зачёт и восста
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("link", { name: "Открыть комнату" }).click();
+  await page.getByRole("article").filter({ hasText: "Сигнал в тоннеле" }).getByRole("link", { name: "Открыть комнату" }).click();
   await expect(page.getByRole("heading", { name: "Найди код сигнала" })).toBeVisible();
   await expect(page.getByLabel("Коды этапа")).toContainText("0/3");
   await page.screenshot({ path: info.outputPath("mini-room.png") });

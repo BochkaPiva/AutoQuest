@@ -1,39 +1,9 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { expect, test, type BrowserContext } from "@playwright/test";
-import { createServerClient } from "@supabase/ssr";
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { login, testTotp } from "./fixture-session";
 
 const composer = "/operations/admin/notifications";
-const password = "local-command-notices-only";
 const playerCard = "/operations/admin?section=players&item=e1200000-0000-4000-8000-000000000003";
-
-function testTotp() {
-  // Base32 fixture JBSWY3DPEHPK3PXP decoded to bytes.
-  const secret = Buffer.from("48656c6c6f21deadbeef", "hex");
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const digest = createHmac("sha1", secret).update(counter).digest();
-  const offset = digest[digest.length - 1] & 15;
-  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
-
-async function login(context: BrowserContext, origin: string, account: string, withTotp = false) {
-  const cookies: { name: string; value: string }[] = [];
-  const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    cookies: { getAll: () => cookies, setAll: (next) => { cookies.splice(0, cookies.length, ...next); } },
-  });
-  const login = await client.auth.signInWithPassword({ email: `notices-${account}@example.test`, password });
-  if (login.error) throw login.error;
-  if (withTotp) {
-    const factors = await client.auth.mfa.listFactors();
-    const factorId = factors.data?.totp[0]?.id;
-    if (!factorId) throw new Error("Missing local notification test factor");
-    const verification = await client.auth.mfa.challengeAndVerify({ factorId, code: testTotp() });
-    if (verification.error) throw verification.error;
-  }
-  await context.addCookies(cookies.filter(cookie => cookie.value)
-    .map(({ name, value }) => ({ name, value, url: origin, httpOnly: true })));
-}
-
 test("главный администратор открывает пустую диспетчерскую из черновика и настроек", async ({ context, page, baseURL }) => {
   await login(context, baseURL!, "owner", true);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -77,6 +47,9 @@ test("комендант отправляет свою игру, получае�
   await page.setViewportSize({ width: 390, height: 844 });
   const title = `Контроль часов ${randomUUID().slice(0, 6)}`;
   await page.goto("/operations/builder");
+  await context.setOffline(true);
+  await expect(page.getByRole("button", { name: "Создать черновик" })).toBeDisabled();
+  await context.setOffline(false);
   await page.getByRole("button", { name: "Создать черновик" }).click();
   await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
   await page.getByLabel("Название игры", { exact: true }).fill(title);
@@ -109,6 +82,28 @@ test("комендант отправляет свою игру, получае�
   await page.getByRole("button", { name: "Уведомления", exact: true }).click();
   await page.getByRole("dialog", { name: "Уведомления" }).getByRole("link", { name: new RegExp(title) }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("item") === new URL(review!, baseURL).searchParams.get("item"));
+  const inspector = page.getByRole("complementary", { name: "Маршрут" });
+  await expect(inspector.getByText("Закрытие регистрации")).toBeVisible();
+  await inspector.getByRole("link", { name: /02 · Остановка/ }).click();
+  await expect(inspector.getByText("3 из 3", { exact: true })).toBeVisible();
+  await inspector.getByRole("link", { name: /Обязательные/ }).click();
+  await expect(inspector.getByText(codes[0], { exact: true })).toBeVisible();
+  await inspector.getByRole("link", { name: "К этапу" }).click();
+  await inspector.getByRole("button", { name: "Вернуть", exact: true }).click();
+  const sendBack = page.getByRole("dialog", { name: "Вернуть маршрут" });
+  await sendBack.getByLabel("Замечание").fill("Уточните, у какого входа искать отметку.");
+  await sendBack.getByRole("button", { name: "Вернуть автору" }).click();
+  await expect(inspector.getByText("Возвращена", { exact: true })).toBeVisible();
+  await inspector.getByRole("link", { name: "Открыть редактор" }).click();
+  const note = page.getByRole("complementary", { name: "Замечание проверяющего" });
+  await expect(note).toContainText("Этап 2. Уточните");
+  await note.getByRole("button", { name: "К этапу" }).click();
+  await page.getByLabel("Условие для экипажа").fill("Ищите отметку у северного входа");
+  await page.getByRole("button", { name: "К этапам", exact: true }).first().click();
+  await page.getByRole("button", { name: "На согласование", exact: true }).click();
+  await page.getByRole("dialog", { name: "Отправить маршрут на согласование?" })
+    .getByRole("button", { name: "Отправить на согласование" }).click();
+  await page.getByRole("link", { name: "Открыть согласование" }).click();
   await page.getByRole("link", { name: "Проверить игру" }).click();
   const room = page.getByRole("region", { name: "Тестовая игровая комната" });
   await expect(room.getByText("Ожидает запуска")).toBeVisible();
@@ -116,9 +111,12 @@ test("комендант отправляет свою игру, получае�
   await answer.fill("Сигнал 8");
   await room.getByRole("button", { name: "Запустить часы" }).click();
   await expect(room.getByText("Код не подходит.")).toBeVisible();
+  await room.getByText("Подставить код заглушки").click();
+  await room.getByRole("button", { name: "Сигнал 7" }).click();
+  await expect(answer).toHaveValue("Сигнал 7");
   await answer.fill("сигнал 7");
   await room.getByRole("button", { name: "Запустить часы" }).click();
-  await expect(room.getByText("Ищите отметку у входа")).toBeVisible();
+  await expect(room.getByText("Ищите отметку у северного входа")).toBeVisible();
   await expect(room.getByText("Идёт", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const code of codes) {
@@ -132,6 +130,9 @@ test("комендант отправляет свою игру, получае�
   await page.getByRole("dialog", { name: "Одобрить и опубликовать" }).getByRole("button", { name: "Опубликовать", exact: true }).click();
   await expect(page.getByRole("button", { name: "Одобрить и опубликовать" })).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Маршрут" }).getByText("Одобрена", { exact: true })).toBeVisible();
+  const launch = await inspector.getByRole("link", { name: "Пульт игры" }).getAttribute("href");
+  expect(launch).toMatch(/^\/operations\/[\da-f-]+$/);
+  await expect(inspector.getByRole("link", { name: "Открыть анонс" })).toHaveAttribute("href", launch!.replace("/operations/", "/games/"));
 });
 
 test("шестерёнка открывает настройки через Z-Sweep без вспышки профиля", async ({ context, page, baseURL }) => {

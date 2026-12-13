@@ -1,6 +1,7 @@
 export type ResultStanding = {
   teamId: string; name: string; place: number; elapsedSeconds: number;
   skippedCodes?: number; surrenderedStages?: number; stagePenaltySeconds?: number; surrenderPenaltySeconds?: number;
+  timeAdjustment?: number;
 };
 export type ResultContribution = {
   teamId: string; team: string; startedAt: string; timeZone: string;
@@ -15,6 +16,7 @@ export type GameResults = {
   version: number;
   title: string;
   ranked: boolean;
+  reviewOpen?: boolean;
   standings: ResultStanding[];
   disqualified?: { name: string; reason: string | null }[];
 };

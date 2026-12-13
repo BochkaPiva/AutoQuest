@@ -6,19 +6,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { StageSegments } from "@/components/game-parts";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleHelp, Flag, Search, SlidersHorizontal, UsersRound } from "lucide-react";
 import { Icon } from "@/components/icons";
+import { operationDate, operationPhases as phases } from "@/lib/game-operations";
 import type { GameOperationWorkspace, OperatorTeam, TelegramDeliveryStatus } from "@/lib/game-operations";
 import { playerHandle } from "@/lib/player-identity";
 import { operateGame } from "./actions";
 import { IncidentPanel } from "./incident-panel";
-import { OperationJournal, type TeamTone } from "./operation-journal";
+import { OperationJournal } from "./operation-journal";
 import { TeamStageProgress } from "./team-stage-progress";
-
-const phases: Record<GameOperationWorkspace["phase"], string> = {
-  unavailable: "Маршрут недоступен", waiting: "Ожидает старта", active: "Игра активна",
-  paused: "На паузе", expired: "Время вышло", stopped: "Игра завершена",
-};
+import { DispatchBack, DispatchProblem } from "../dispatch-shell";
+import { DispatchDialog } from "../dispatch-dialog";
+import { reachedStage, RouteStepper } from "./route-stepper";
 const audiences = { all: "Объявление", team: "Команде", stage: "По этапу" } as const;
 type Audience = keyof typeof audiences;
 
@@ -27,104 +26,103 @@ function duration(seconds: number, hours = false) {
   const remainder = String(seconds % 60).padStart(2, "0");
   return hours
     ? [Math.floor(minutes / 60), minutes % 60, seconds % 60].map(part => String(part).padStart(2, "0")).join(":")
-    : `${minutes}:${remainder}`;
+    : `${String(minutes).padStart(2, "0")}:${remainder}`;
 }
 
-function OperationTimer({ seconds, active }: { seconds: number | null; active: boolean }) {
+function OperationTimer({ seconds, active, snapshot }: { seconds: number | null; active: boolean; snapshot?: number }) {
   const [remaining, setRemaining] = useState(seconds);
   useEffect(() => {
-    const deadline = seconds === null ? null : Date.now() + seconds * 1000;
-    const update = () => setRemaining(active && deadline !== null ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : seconds);
+    const deadline = seconds === null ? null : performance.now() + seconds * 1000;
+    const update = () => setRemaining(active && deadline !== null ? Math.max(0, Math.ceil((deadline - performance.now()) / 1000)) : seconds);
     const frame = requestAnimationFrame(update);
     const interval = active && deadline !== null ? window.setInterval(update, 1000) : undefined;
     return () => { cancelAnimationFrame(frame); window.clearInterval(interval); };
-  }, [seconds, active]);
-  return <time role="timer">{remaining === null ? "—:—:—" : duration(remaining, true)}</time>;
+  }, [seconds, active, snapshot]);
+  return <time role="timer">{remaining === null ? "—" : duration(remaining, true)}</time>;
 }
 
-function currentStep(team: OperatorTeam, workspace: GameOperationWorkspace) {
-  return workspace.stageCount > team.completed && !team.finished && workspace.phase !== "waiting"
-    && workspace.phase !== "unavailable" ? team.completed + 1 : undefined;
-}
-
-function TeamRow({ team, identity, workspace, selected }: {
-  team: OperatorTeam; identity: TeamTone; workspace: GameOperationWorkspace; selected: boolean;
-}) {
-  const current = currentStep(team, workspace);
-  const active = workspace.phase === "active" && current !== undefined;
-  const gate = team.stagePosition != null ? workspace.clockGates?.[team.stagePosition] : undefined;
-  const delayed = active && team.stageSeconds >= 20 * 60;
+function teamStatus(team: OperatorTeam, workspace: GameOperationWorkspace) {
+  const stage = reachedStage(team, workspace);
+  const gate = stage !== null && Boolean(workspace.clockGates?.[stage]);
+  const delayed = !gate && !team.disqualified && stage !== null && team.stageSeconds >= 20 * 60 &&
+    (workspace.phase === "active" || workspace.phase === "paused");
   const label = team.disqualified ? "Дисквалифицирована" : team.finished ? "Финиш"
-    : active && gate ? "Ожидает код заглушки" : delayed ? "Долго на этапе"
-    : active ? (team.pointLocked ? "Решает загадку" : "Сбор кодов") : phases[workspace.phase];
+    : stage === null ? phases[workspace.phase] : gate ? "Ожидает код заглушки"
+    : team.pointLocked ? "Решает загадку" : "Сбор кодов";
+  return { stage, gate, delayed, label };
+}
+
+function TeamRow({ team, number, workspace, selected, rememberScroll }: {
+  team: OperatorTeam; number: string; workspace: GameOperationWorkspace; selected: boolean; rememberScroll: () => void;
+}) {
+  const { stage, gate, delayed, label } = teamStatus(team, workspace);
   return <li>
-    <Link href={`?view=team&team=${team.id}`} className="ops-team" aria-current={selected ? "true" : undefined} data-delay={delayed}>
-      <span className="ops-team-number">{identity.number}</span>
-      <div className="ops-team-progress">
-        <div className="ops-team-heading">
-          <strong>{team.name}</strong>
-          <span className="ops-team-stage">{team.completed}/{workspace.stageCount}</span>
-        </div>
-        <StageSegments completed={team.completed} current={current} total={workspace.stageCount}
-          label={`Пройденные этапы команды «${team.name}»`} />
-        <span className="ops-team-status" data-status={team.disqualified || delayed ? "delayed" : active || team.finished ? "live" : "neutral"}>
-          {label}{active && !gate && !team.pointLocked && !team.disqualified && <span> · {team.stageFinds}/{team.stageRequired}</span>}
-        </span>
+    <Link href={`?view=team&team=${team.id}`} scroll={false} onNavigate={rememberScroll}
+      className="ops-team" aria-current={selected ? "true" : undefined} data-delay={delayed}>
+      <div className="ops-team-heading"><span className="ops-team-number">{number}</span>
+        <strong>{team.name}</strong><span className="ops-team-stage">{team.completed}/{workspace.stageCount}</span><ChevronRight size={15} /></div>
+      <RouteStepper team={team} workspace={workspace} />
+      <div className="dispatch-team-meta">
+        <span className="ops-team-status" data-status={delayed ? "delayed" : team.finished ? "live" : "neutral"}>{label}</span>
+        {stage !== null && !gate && !team.pointLocked && !team.disqualified && <small>{team.stageFinds}/{team.stageRequired} кодов</small>}
+        <span className="ops-stage-time">{delayed && <span aria-label="Долго на этапе">! </span>}{stage !== null && !team.disqualified ? duration(team.stageSeconds) : "—"}</span>
       </div>
-      {workspace.stageCount > 0 && workspace.stageCount <= 12 && <span className="ops-table-cells" aria-hidden="true">
-        {Array.from({ length: workspace.stageCount }, (_, index) => <span key={index}
-          data-step={index < team.completed ? "done" : index + 1 === current ? "current" : "waiting"}>
-          {index < team.completed ? <Icon name="check" /> : index + 1 === current ? current : "·"}
-        </span>)}
-      </span>}
-      <span className="ops-stage-time">{active && !team.disqualified ? duration(team.stageSeconds) : "—"}</span><Icon name="forward" />
     </Link>
   </li>;
 }
 
-function TeamDetail({ game, team, identity, workspace, canMessage, showRoute }: {
-  game: string; team: OperatorTeam; identity: TeamTone; workspace: GameOperationWorkspace; canMessage: boolean; showRoute: boolean;
+function TeamDetail({ game, team, number, workspace, canMessage, connected }: {
+  game: string; team: OperatorTeam; number: string; workspace: GameOperationWorkspace; canMessage: boolean; connected: boolean;
 }) {
-  const current = currentStep(team, workspace);
-  const gate = team.stagePosition != null ? workspace.clockGates?.[team.stagePosition] : undefined;
+  const { stage, gate, delayed, label } = teamStatus(team, workspace);
+  const threshold = team.stageThreshold ?? team.stageRequired;
+  const credited = Math.min(threshold, team.stageFinds + (team.stageSkips ?? 0) + (team.stageCredits ?? 0));
   const time = new Intl.DateTimeFormat("ru-RU", { timeZone: workspace.timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   return <section className="ops-detail" aria-labelledby="ops-team-title">
-    <Link href="?" className="ops-panel-back"><Icon name="back" />Команды</Link>
-    <div className="ops-detail-banner">
-      <div>
-        <h2 id="ops-team-title">{team.name}</h2>
-        <span className="ops-team-number">Экипаж {identity.number}</span>
-      </div>
-      <p>{team.completed} / {workspace.stageCount} этапов пройдено</p>
-      {team.disqualified && <p className="form-note error">Дисквалифицирована · {team.disqualificationReason}</p>}
-      <StageSegments completed={team.completed} current={current} total={workspace.stageCount} label="Пройденные этапы" />
+    <div className="dispatch-team-back"><DispatchBack href="?" label="Команды" />
+      {canMessage && <span>До конца · <OperationTimer seconds={workspace.remainingSeconds}
+        active={workspace.phase === "active" && connected} snapshot={workspace.snapshotAt} /></span>}
     </div>
-    {current !== undefined && <div className="ops-current-stage">
-      <Icon name="pin" />
-      <div><small>Этап {team.stagePosition ?? current}</small><strong>{team.stageTitle ?? `Этап ${current}`}</strong></div>
-      {canMessage && <span>{duration(team.stageSeconds)}</span>}
-    </div>}
-    <dl className="ops-team-facts">
-      {(current === undefined || !gate) && <div><dt><Icon name="code" />{current !== undefined ? "Коды этапа" : "Коды зачтены"}</dt>
-        <dd>{current !== undefined ? `${team.stageFinds} из ${team.stageRequired}` : team.finds}</dd></div>}
-      {current !== undefined && !team.pointLocked && Boolean(team.stageThreshold) && <div>
-        <dt><Icon name="check" />Порог сдачи</dt><dd>{Math.min(team.stageThreshold ?? 0, team.stageFinds + (team.stageSkips ?? 0) + (team.stageCredits ?? 0))} / {team.stageThreshold}</dd>
+    <div className="dispatch-detail-heading">
+      <div><p className="dispatch-eyebrow">Экипаж {number} · {team.completed} из {workspace.stageCount} этапов</p>
+        <h2 id="ops-team-title">{team.name}</h2>
+      </div>
+      <span className="dispatch-badge" data-phase={delayed ? "paused" : team.finished ? "active" : undefined}>{delayed ? "! Долго на этапе" : label}</span>
+    </div>
+    {team.disqualified && <p className="form-note error">Дисквалифицирована · {team.disqualificationReason}</p>}
+    <RouteStepper team={team} workspace={workspace} />
+    {stage !== null && <div className="dispatch-current-stage">
+      <div className="dispatch-current-heading"><div><p className="dispatch-eyebrow">Этап {String(stage).padStart(2, "0")}</p>
+        <h3>{team.stageTitle ?? `Этап ${stage}`}</h3>
+        <p data-collecting={!gate && !team.pointLocked}>{label}</p>
+      </div><div className="dispatch-stage-elapsed" data-delay={delayed}><span>На этапе</span><strong>{duration(team.stageSeconds)}</strong></div></div>
+      {gate && <p className="dispatch-gate-note">{workspace.clockGates?.[stage] === "start"
+        ? "Зачётные часы экипажа запустятся после правильного кода заглушки."
+        : "Этот этап завершается после правильного кода заглушки."}</p>}
+      {!gate && !team.pointLocked && <div className="dispatch-stage-meters">
+        <div><span>Найдено кодов</span><strong>{team.stageFinds}<span>/{team.stageRequired}</span></strong>
+          <progress aria-label="Найдено кодов" max={Math.max(1, team.stageRequired)} value={team.stageFinds} /></div>
+        <div><span>Зачёт в порог</span><strong>{credited}<span>/{threshold}</span></strong>
+          <progress aria-label="Зачёт в порог" max={Math.max(1, threshold)} value={credited} /></div>
       </div>}
-      {Boolean(team.stageSkips) && <div><dt><Icon name="code" />Сливов на этапе</dt><dd>{team.stageSkips}</dd></div>}
-      {(team.stagePenaltySeconds ?? 0) > (team.surrenderPenaltySeconds ?? 0) && <div><dt><Icon name="clock" />Штраф за сливы</dt>
-        <dd>+{duration((team.stagePenaltySeconds ?? 0) - (team.surrenderPenaltySeconds ?? 0))}</dd></div>}
-      {Boolean(team.surrenderPenaltySeconds) && <div><dt><Icon name="clock" />Штраф за сдачу по таймеру</dt>
-        <dd>+{duration(team.surrenderPenaltySeconds ?? 0)}</dd></div>}
-      {Boolean(team.surrenderedStages) && <div><dt><Icon name="flag" />Сдач по таймеру</dt><dd>{team.surrenderedStages}</dd></div>}
-      <div><dt><Icon name="close" />Неверных кодов</dt><dd>{team.errors}</dd></div>
-      <div><dt><Icon name="light" />Использовано подсказок</dt><dd>{team.hints}</dd></div>
-      {Boolean(team.timeAdjustment) && <div><dt><Icon name="clock" />Поправка времени</dt>
-        <dd>{(team.timeAdjustment ?? 0) > 0 ? "+" : "−"}{duration(Math.abs(team.timeAdjustment ?? 0))}</dd></div>}
-      <div><dt><Icon name="activity" />Последняя активность</dt>
-        <dd>{team.lastActivity ? <time dateTime={team.lastActivity}>{time.format(new Date(team.lastActivity))}</time> : "—"}</dd></div>
-    </dl>
-    {showRoute && <TeamStageProgress key={team.id} game={game} team={team.id} snapshot={workspace.snapshotAt}
-      canAct={canMessage && !workspace.resultsConfirmed} />}
+      {!gate && !team.pointLocked && <div className="dispatch-stage-facts">
+        <span>Сливы <b>{team.stageSkips ?? "—"}</b></span>
+        <span>Штраф за сливы <b>{team.stagePenaltySeconds === undefined ? "—" : `+${duration(team.stagePenaltySeconds - (team.surrenderPenaltySeconds ?? 0))}`}</b></span>
+        <span>Сдачи по таймеру <b>{team.surrenderedStages ?? "—"}</b></span>
+        <span>Поправка <b>{team.timeAdjustment ? `${team.timeAdjustment > 0 ? "+" : "−"}${duration(Math.abs(team.timeAdjustment))}` : "—"}</b></span>
+      </div>}
+    </div>}
+    <div className="dispatch-detail-actions">
+      {canMessage && !team.disqualified && <>
+        <Link className="button secondary" href={`?view=send&mode=team&recipient=${team.id}`}><Icon name="message" />Сообщение</Link>
+        <Link className="button secondary" href={`?view=send&mode=team&recipient=${team.id}&hint=1`}><Icon name="light" />Подсказка</Link>
+      </>}
+      {workspace.phase !== "waiting" && !workspace.resultsConfirmed &&
+        <Link className="button secondary dispatch-outline" aria-label="Действия с командой" href={`?view=incident&team=${team.id}`}><SlidersHorizontal size={17} />Действия</Link>}
+    </div>
+    <TeamStageProgress key={team.id} game={game} team={team.id} snapshot={workspace.snapshotAt} activeStage={stage}
+      completed={team.completed} total={workspace.stageCount} timeZone={workspace.timeZone}
+      canAct={canMessage && !workspace.resultsConfirmed} />
     <details className="ops-roster">
       <summary>Состав <span>{team.players}</span></summary>
       <ul>{team.roster.map(player => <li key={player.id}>
@@ -132,24 +130,27 @@ function TeamDetail({ game, team, identity, workspace, canMessage, showRoute }: 
         <span>{player.nickname ? playerHandle(player.nickname) : "Игрок"}</span>
         {player.guest && <small>Гость</small>}
       </li>)}</ul>
+      <dl className="ops-team-facts">
+        <div><dt>Коды зачтены</dt><dd>{team.finds}</dd></div>
+        <div><dt>Неверных кодов</dt><dd>{team.errors}</dd></div>
+        <div><dt>Использовано подсказок</dt><dd>{team.hints}</dd></div>
+        <div><dt>Последняя активность</dt><dd>{team.lastActivity
+          ? <time dateTime={team.lastActivity}>{time.format(new Date(team.lastActivity))}</time> : "—"}</dd></div>
+      </dl>
     </details>
-    {canMessage && <div className="ops-detail-actions">
-      <Link className="button primary" href={`?view=send&mode=team&recipient=${team.id}`}><Icon name="message" />Сообщение</Link>
-      <Link className="button secondary" href={`?view=send&mode=team&recipient=${team.id}&hint=1`}><Icon name="light" />Подсказка</Link>
-    </div>}
-    {workspace.phase !== "waiting" && !workspace.resultsConfirmed &&
-      <Link className="button secondary ops-incident-link" href={`?view=incident&team=${team.id}`}><Icon name="activity" />Действия с командой</Link>}
   </section>;
 }
 
-function MessageComposer({ game, workspace, initial, initialRecipient, hint, canSendTelegram, telegramDelivery, connected }: {
+function MessageComposer({ game, workspace, initial, initialRecipient, hint, canSendTelegram, telegramDelivery, deliveryFailed, connected }: {
   game: string; workspace: GameOperationWorkspace; initial: Audience; initialRecipient: string; hint: boolean;
-  canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[]; connected: boolean;
+  canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[]; deliveryFailed: boolean; connected: boolean;
 }) {
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState<Audience>(initial);
   const [recipient, setRecipient] = useState(initialRecipient);
   const [sendAsHint, setSendAsHint] = useState(hint);
+  const [sendToTelegram, setSendToTelegram] = useState(true);
+  const [picker, setPicker] = useState(false);
   const request = useRef<string | null>(null);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
     try {
@@ -165,18 +166,19 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint, can
       return { error: "Нет подтверждения отправки. Текст сохранён. Когда связь вернётся, проверьте журнал перед повтором." };
     }
   }, {});
-  const teams = workspace.teams.map(team => ({ value: team.id, label: team.name }));
+  const teams = workspace.teams.filter(team => !team.disqualified).map(team => ({ value: team.id, label: team.name }));
+  const approvedCrews = workspace.teams.filter(team => !team.disqualified).length;
   const stages = workspace.stages.map(stage => ({ value: String(stage.position), label: `${stage.position}. ${stage.title}` }));
   const options = audience === "stage" ? stages : teams;
   const canSend = workspace.phase === "active" || workspace.phase === "paused";
   const target = options.find(option => option.value === recipient);
-  const recipients = workspace.teams.filter(team => audience === "all" ||
-    (audience === "team" ? team.id === recipient : team.stagePosition === Number(recipient)))
+  const recipients = workspace.teams.filter(team => !team.disqualified && (audience === "team" ? team.id === recipient :
+    audience === "all" || (!team.finished && team.stagePosition === Number(recipient))))
     .reduce((sum, team) => sum + team.players, 0);
   const isHint = audience === "stage" || sendAsHint;
   return <section className="ops-compose" aria-labelledby="ops-compose-title">
-    <h2 id="ops-compose-title">{isHint ? "Подсказка участникам" : "Сообщение участникам"}</h2>
-    {!canSend ? <p className="ops-empty">Сообщения доступны после старта игры.</p> :
+    <div className="dispatch-compose-main"><h2 id="ops-compose-title">Новое сообщение</h2>
+    {!canSend ? <p className="ops-empty">{workspace.phase === "waiting" ? "Сообщения доступны после старта игры." : "Отправка сообщений недоступна."}</p> :
       <form className="ops-message" action={submit} aria-busy={pending} onChange={() => { request.current = null; }}>
         <input type="hidden" name="version" value={workspace.version} />
         <input type="hidden" name="audience" value={audience} />
@@ -187,53 +189,84 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint, can
             {audiences[option]}
           </button>)}
         </div>
-        {audience !== "stage" && <label className="ops-message-kind">
-          <input type="checkbox" checked={sendAsHint} disabled={pending}
-            onChange={event => setSendAsHint(event.target.checked)} />
-          Отправить как подсказку
-        </label>}
-        <label className="ops-message-field">
-          <span>Текст сообщения</span>
-          <textarea name="message" rows={5} maxLength={500} required readOnly={pending}
-            placeholder={isHint ? "Текст подсказки" : "Текст сообщения"} value={message} onChange={event => setMessage(event.target.value)} />
-          <span aria-hidden="true">{message.length} / 500</span>
-        </label>
         <div className="ops-message-audience">
           <span id="ops-recipient-label">Получатели</span>
-          {audience === "all" ? <div className="ops-select"><Icon name="team" />Все экипажи ({teams.length})</div>
-            : <SelectField name="recipient" labelledBy="ops-recipient-label" value={recipient} required
-              onValueChange={setRecipient} disabled={pending} icon={<Icon name={audience === "team" ? "team" : "pin"} />}
-              options={[{ value: "", label: audience === "team" ? "Выберите команду" : "Выберите этап" }, ...options]} />}
+          {audience === "all" ? <div className="ops-select"><Icon name="team" />Все экипажи ({approvedCrews})</div>
+            : <>
+              <input type="hidden" name="recipient" value={recipient} />
+              <button type="button" className="ops-select dispatch-recipient-button" aria-haspopup="dialog"
+                aria-describedby="ops-recipient-label" disabled={pending} onClick={() => setPicker(true)}>
+                {target?.label ?? (audience === "team" ? "Выберите экипаж" : "Выберите этап")}<ChevronDown size={16} />
+              </button>
+            </>}
+          <small>Игроков: {recipients} · оценка</small>
         </div>
-        {message.trim() && <div className="ops-message-preview">
-          <h3>Предпросмотр</h3>
-          <div><Image src="/images/shum.webp" width={36} height={36} alt="" />
-            <p><strong>{isHint ? "Подсказка организатора" : "Сообщение организатора"}</strong>{message.trim()}</p></div>
-        </div>}
+        {audience !== "stage" && <label className="ops-message-kind">
+          Отправить как подсказку
+          <input type="checkbox" role="switch" checked={sendAsHint} disabled={pending}
+            onChange={event => setSendAsHint(event.target.checked)} />
+        </label>}
+        <label className="ops-message-field">
+          <span>Текст сообщения <span aria-hidden="true">· {message.length}/500</span></span>
+          <textarea name="message" rows={4} maxLength={500} required readOnly={pending}
+            placeholder={isHint ? "Текст подсказки" : "Текст сообщения"} value={message} onChange={event => setMessage(event.target.value)} />
+        </label>
         {canSendTelegram && <label className="ops-message-kind">
-          <input type="checkbox" name="telegram" defaultChecked disabled={pending} />
-          Дублировать через ШУМа
+          <span>Дублировать через ШУМа<small>Telegram · если подключён</small></span>
+          <input type="checkbox" role="switch" name="telegram" checked={sendToTelegram} disabled={pending}
+            onChange={event => setSendToTelegram(event.target.checked)} />
         </label>}
         {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
         {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
-        <p className="ops-recipient-count">Игроков: {recipients}</p>
         <button type="submit" className="button primary" name="action" value="announce"
-          disabled={!connected || pending || !message.trim() || (audience !== "all" && !target)}>
+          disabled={!connected || pending || !message.trim() || (audience !== "all" && !target) || (audience !== "stage" && !recipients)}>
           <Icon name={isHint ? "light" : "message"} />{pending ? "Отправляем…" : "Отправить"}
         </button>
-      </form>}
-    {telegramDelivery.length > 0 && <section className="ops-telegram-delivery" aria-label="Доставка через ШУМа">
+      </form>}</div>
+    <div className="dispatch-compose-preview">
+      {canSend && <section>
+        <h2>Предпросмотр</h2>
+        <div className="dispatch-message-preview"><header><Image src="/images/shum.webp" width={40} height={40} alt="" />
+          <div><strong>ШУМ</strong><small>{isHint ? "Подсказка организатора" : "Сообщение организатора"}</small></div>
+        </header>
+          {message.trim() ? <p>{message.trim()}</p> : <p className="dispatch-message-placeholder">Здесь появится текст сообщения</p>}
+          <small>Аудитория · {audience === "all" ? "Все экипажи" : target?.label ?? "Не выбрана"} · до {recipients} чел.</small>
+        </div>
+      </section>}
+    {canSendTelegram && <section className="ops-telegram-delivery" aria-label="Доставка через ШУМа">
       <h3>Доставка через ШУМа</h3>
+      {deliveryFailed && <p className="form-note" role="status">Статусы Telegram временно недоступны. Подождите обновления.</p>}
+      {!deliveryFailed && !telegramDelivery.length && <p className="ops-empty">Отправок через Telegram пока нет.</p>}
       <ul>{telegramDelivery.map(item => <li key={item.version}>
-        <p>{item.message}</p>
-        <small>{[
-          item.sent > 0 && `Доставлено ${item.sent}`, item.pending > 0 && `В очереди ${item.pending}`,
-          item.unavailable > 0 && `ШУМ недоступен у ${item.unavailable}`, item.failed > 0 && `Не доставлено ${item.failed}`,
-          item.uncertain > 0 && `Нет подтверждения у ${item.uncertain}`,
-        ].filter(Boolean).join(" · ")}</small>
+        <p>{item.message}</p><dl>{([
+          ["Доставлено", item.sent], ["В очереди", item.pending], ["ШУМ недоступен", item.unavailable],
+          ["Не доставлено", item.failed], ["Нет подтверждения", item.uncertain],
+        ] as const).filter(([, count]) => count > 0).map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
       </li>)}</ul>
-    </section>}
+      {telegramDelivery.length > 0 && <small>Игровая комната и Telegram подтверждают доставку отдельно.</small>}
+    </section>}</div>
+    {picker && <RecipientPicker title={audience === "team" ? "Выберите экипаж" : "Выберите этап"}
+      options={options} selected={recipient} close={() => setPicker(false)}
+      select={value => { request.current = null; setRecipient(value); setPicker(false); }} />}
   </section>;
+}
+
+function RecipientPicker({ title, options, selected, close, select }: {
+  title: string; options: { value: string; label: string }[]; selected: string;
+  close: () => void; select: (value: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const matches = options.filter(option => option.label.toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru")));
+  return <DispatchDialog title={title} close={close}>
+    <label className="dispatch-search"><Search size={17} /><span className="visually-hidden">Поиск получателя</span>
+      <input type="search" placeholder="Поиск" value={query} onChange={event => setQuery(event.target.value)} />
+    </label>
+    {matches.length ? <ul className="dispatch-picker-list">{matches.map(item => <li key={item.value}>
+      <button type="button" aria-pressed={selected === item.value} onClick={() => select(item.value)}>
+        {item.label}{selected === item.value && <Check size={17} />}
+      </button>
+    </li>)}</ul> : <p className="ops-empty" role="status">Получатели не найдены.</p>}
+  </DispatchDialog>;
 }
 
 function GameControl({ game, workspace, connected }: { game: string; workspace: GameOperationWorkspace; connected: boolean }) {
@@ -249,59 +282,108 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
   }, {});
   const { phase, version, teams, stageCount, remainingSeconds, registrationOpen } = workspace;
   const inGame = phase === "active" || phase === "paused";
-  const canStart = phase === "waiting" && !registrationOpen && teams.length > 0 && stageCount > 0;
+  const canStart = phase === "waiting" && !registrationOpen && !earlyStartLimit(workspace)
+    && teams.length > 0 && (workspace.routeReady ?? stageCount > 0);
   const control = phase === "paused" ? "resume" : phase === "active" ? "pause" : "start";
   const label = control === "pause" ? "Пауза" : control === "resume" ? "Продолжить" : "Старт";
-  return <aside className="ops-sidebar" aria-label="Управление игрой">
+  const last = workspace.snapshotAt ? new Intl.DateTimeFormat("ru-RU", {
+    timeZone: workspace.timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).format(workspace.snapshotAt) : null;
+  return <aside className="ops-sidebar" aria-label="Управление игрой" data-phase={phase}>
     <header className="ops-summary">
-      <div><h1>{workspace.title}</h1><span>{workspace.city} · Этапов: {stageCount}</span></div>
+      <div><p className="dispatch-dot" data-phase={phase}>{phases[phase]}</p><h1>{workspace.title}</h1>
+        <span>{workspace.city} · {stageCount} {stageNoun(stageCount)}</span></div>
     </header>
     <form className="ops-control-form" action={submit} aria-busy={pending}>
       <input type="hidden" name="version" value={version} />
       <div className="ops-clock">
         <div>
-          <span>{phase === "waiting" ? "Длительность игры" : phase === "paused" ? "Таймер на паузе" : "До завершения игры"}</span>
-          <OperationTimer seconds={remainingSeconds} active={phase === "active"} />
+          <span>{phase === "waiting" ? "Длительность игры" : phase === "paused" ? "Таймер на паузе"
+            : phase === "unavailable" ? "Время" : phase === "stopped" ? "Время при завершении" : "До завершения"}</span>
+          <OperationTimer seconds={remainingSeconds} active={phase === "active" && connected} snapshot={workspace.snapshotAt} />
         </div>
-        {(inGame || phase === "waiting") && <button className={inGame ? "button secondary" : "button primary"} name="action" value={control}
-          aria-label={label} title={label} disabled={!connected || pending || (!inGame && !canStart)}>
-          <Icon name={control === "pause" ? "pause" : "play"} />{label}
-        </button>}
+        <div className="dispatch-clock-actions">
+          {(inGame || phase === "waiting") && <button className={control === "pause" ? "button secondary dispatch-outline" : "button primary"}
+            name="action" value={control} disabled={!connected || pending || (!inGame && !canStart)}>
+            <Icon name={control === "pause" ? "pause" : "play"} />{label}
+          </button>}
+          {inGame && <button className="dispatch-icon-button" type="button" disabled={!connected || pending}
+            aria-label="Завершить игру" title="Завершить игру" onClick={() => setConfirmFinish(true)}><Icon name="stop" /></button>}
+          {(phase === "expired" || phase === "stopped") && <Link className="button secondary dispatch-outline"
+            href={`/operations/${game}/results`}><Flag size={16} />Протокол</Link>}
+        </div>
       </div>
-      {inGame && <button className="ops-finish-toggle" type="button" disabled={pending} onClick={() => setConfirmFinish(!confirmFinish)}
-        aria-expanded={confirmFinish} aria-controls={confirmFinish ? "ops-finish" : undefined}>
-        <Icon name="stop" />Завершить игру
-      </button>}
-      {confirmFinish && inGame && <div className="ops-finish" id="ops-finish">
-        <p>Остановить игру для всех экипажей? Уже зачтённые коды сохранятся.</p>
-        <div>
+      {confirmFinish && inGame && <DispatchDialog title="Завершить игру?" centered close={() => setConfirmFinish(false)} pending={pending}>
+        <p>Остановить игру для всех экипажей ({teams.length})? Уже зачтённые коды сохранятся.</p>
+        {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
+        <div className="dispatch-dialog-actions">
           <button className="button secondary" type="button" disabled={pending} onClick={() => setConfirmFinish(false)}>Отмена</button>
-          <button className="button primary" name="action" value="finish" disabled={!connected || pending}>Завершить</button>
+          <button className="button dispatch-danger" name="action" value="finish" disabled={!connected || pending}>Завершить</button>
         </div>
-      </div>}
+      </DispatchDialog>}
     </form>
-    <p className="ops-state" data-phase={phase}>{phases[phase]} <span role="status" data-connected={connected}>{connected ? "Связь" : "Нет связи"}</span></p>
-    {phase === "waiting" && !canStart && <p className="form-note">{registrationOpen ? "Старт доступен после закрытия заявок."
-      : teams.length === 0 ? "Для старта нужен утверждённый экипаж." : "Для старта добавьте этапы маршрута."}</p>}
-    {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
-    {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
-    <dl className="ops-counts">
-      <div><dt><Icon name="team" /><span>Команд</span></dt><dd>{teams.length}</dd></div>
-      <div><dt><Icon name="profile" /><span>Игроков</span></dt><dd>{teams.reduce((total, team) => total + team.players, 0)}</dd></div>
-      <div><dt><Icon name="flag" /><span>На финише</span></dt><dd>{teams.filter(team => team.finished).length}</dd></div>
-    </dl>
+    <div className="dispatch-summary-right">
+      <div className="dispatch-connection"><span className="dispatch-dot" role="status" data-phase={connected ? "active" : "paused"}>{connected ? "Связь" : "Нет связи"}</span>
+        {last && <span>{connected ? "Обновлено" : "Данные"} {last}</span>}</div>
+      <dl className="ops-counts">
+        <div><dt><span>Команд</span></dt><dd>{teams.length}</dd></div>
+        <div><dt><span>Игроков</span></dt><dd>{teams.reduce((total, team) => total + team.players, 0)}</dd></div>
+        <div><dt><span>На финише</span></dt><dd>{teams.filter(team => team.finished).length}</dd></div>
+      </dl>
+    </div>
+    {!confirmFinish && feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
+    {feedback.notice && <p className="visually-hidden" role="status">{feedback.notice}</p>}
   </aside>;
 }
 
-type OperationSnapshot = { workspace: GameOperationWorkspace; telegramDelivery?: TelegramDeliveryStatus[] };
+function stageNoun(count: number) {
+  const form = new Intl.PluralRules("ru").select(count);
+  return form === "one" ? "этап" : form === "few" ? "этапа" : "этапов";
+}
+
+function earlyStartLimit({ startsAt, snapshotAt }: GameOperationWorkspace) {
+  if (!startsAt || !snapshotAt) return null;
+  const earliest = Date.parse(startsAt) - 3_600_000;
+  return snapshotAt < earliest ? new Date(earliest).toISOString() : null;
+}
+
+function Readiness({ workspace, connected }: { workspace: GameOperationWorkspace; connected: boolean }) {
+  const count = workspace.teams.length;
+  const routeReady = workspace.routeReady ?? workspace.stageCount > 0;
+  const checklist: [boolean, string][] = [
+    [!workspace.registrationOpen, workspace.registrationOpen ? "Регистрация ещё открыта" : "Регистрация закрыта"],
+    [count > 0, count === 0 ? "Нет утверждённых экипажей" : `Утверждённые экипажи · ${count}`],
+    [routeReady, routeReady ? `Маршрут опубликован · ${workspace.stageCount} ${stageNoun(workspace.stageCount)}` : "Маршрут ещё не готов"],
+    [connected, connected ? "Связь установлена" : "Нет связи"],
+  ];
+  const earliest = earlyStartLimit(workspace);
+  if (earliest) checklist.push([false, `Запуск доступен с ${operationDate(earliest, workspace.timeZone)}`]);
+  return <section className="dispatch-readiness">
+    <h2>Готовность к запуску</h2>
+    <div className="dispatch-readiness-card">
+      <p className="dispatch-eyebrow">Плановый старт</p>
+      <strong>{workspace.startsAt ? operationDate(workspace.startsAt, workspace.timeZone) : "—"}</strong>
+      <p>Местное время · {workspace.city}</p>
+      <ul>{checklist.map(([ok, label]) => <li key={label} data-ready={ok}>
+        {ok ? <Icon name="check" /> : <AlertTriangle size={18} />}{label}
+      </li>)}</ul>
+      <p className="dispatch-gate-note">Фактический старт запустит общие часы.
+        {workspace.stages[0] && workspace.clockGates?.[workspace.stages[0].position] === "start" &&
+          " Зачётное время экипажа ждёт правильного кода заглушки."}</p>
+    </div>
+  </section>;
+}
+
+type OperationSnapshot = { workspace: GameOperationWorkspace; telegramDelivery?: TelegramDeliveryStatus[]; deliveryFailed?: boolean };
 
 function isNewer(next: GameOperationWorkspace, current: GameOperationWorkspace) {
   return next.version > current.version || (next.version === current.version
     && (next.snapshotAt ?? 0) >= (current.snapshotAt ?? 0));
 }
 
-export function OperationConsole({ game, workspace: initialWorkspace, canSendTelegram, telegramDelivery: initialDelivery }: {
-  game: string; workspace: GameOperationWorkspace; canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[];
+export function OperationConsole({ game, workspace: initialWorkspace, canSendTelegram, telegramDelivery: initialDelivery,
+  deliveryFailed: initialDeliveryFailed }: {
+  game: string; workspace: GameOperationWorkspace; canSendTelegram: boolean; telegramDelivery: TelegramDeliveryStatus[]; deliveryFailed: boolean;
 }) {
   const query = useSearchParams();
   const [snapshot, setSnapshot] = useState<OperationSnapshot>();
@@ -310,19 +392,37 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
   const telegramDelivery = current?.telegramDelivery ?? initialDelivery;
   const { phase, teams, timeZone } = workspace;
   const [filter, setFilter] = useState("");
+  const [teamFilter, setTeamFilter] = useState("all");
   const [connected, setConnected] = useState(true);
   const [denied, setDenied] = useState(false);
+  const crewListScroll = useRef(0);
+  const previousView = useRef<string | null>(null);
   const selected = teams.find(team => team.id === query.get("team"));
   const view = query.get("view");
   const detail = view === "team" && selected;
   const incident = view === "incident" && (!query.has("team") || selected);
+  const missingTeam = !selected && (view === "team" || (view === "incident" && query.has("team")));
   const mode = query.get("mode");
   const audience = mode === "team" || mode === "stage" ? mode : "all";
   const recipient = query.get("recipient") ?? "";
-  const visible = teams.filter(team => team.name.toLocaleLowerCase("ru").includes(filter.trim().toLocaleLowerCase("ru")));
+  const crewNumbers = workspace.crewNumbers ?? Object.fromEntries(teams.map(team => team.id).sort().map((id, index) => [id, index + 1]));
+  const crewNumber = (team: OperatorTeam) => crewNumbers[team.id] === undefined ? "—" : String(crewNumbers[team.id]).padStart(2, "0");
+  const visible = teams.filter(team => team.name.toLocaleLowerCase("ru").includes(filter.trim().toLocaleLowerCase("ru")) &&
+    (teamFilter === "all" || (teamFilter === "finished" ? team.finished : teamStatus(team, workspace).delayed)))
+    .sort((a, b) => (crewNumbers[a.id] ?? Infinity) - (crewNumbers[b.id] ?? Infinity) || a.id.localeCompare(b.id));
   const focused = detail || visible[0];
-  const tones = new Map(teams.map(team => team.id).sort().map((id, index) =>
-    [id, { number: String(index + 1).padStart(2, "0"), tone: index % 12 }]));
+
+  useEffect(() => {
+    const previous = previousView.current;
+    previousView.current = view;
+    if (!window.matchMedia("(max-width: 899px)").matches || previous === view) return;
+    if (view === "team" || view === "incident" || previous === "incident" || previous === "team") {
+      const top = view === null ? crewListScroll.current : 0;
+      const content = document.querySelector<HTMLElement>(".app-content");
+      if (content && content.scrollHeight > content.clientHeight) content.scrollTop = top;
+      else window.scrollTo({ top, behavior: "instant" });
+    }
+  }, [view]);
 
   const pollDelay = useEffectEvent(() =>
     (phase === "stopped" || phase === "expired") && !telegramDelivery.some(item => item.pending > 0) ? 15_000 : 5_000,
@@ -377,48 +477,67 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
     };
   }, [game]);
 
-  if (denied) return <div className="ops-workspace">
-    <p className="empty-state" role="alert">Доступ к пульту закрыт. Войди снова или проверь назначение.</p>
-    <Link className="button secondary" href="/operations">К списку игр</Link>
-  </div>;
+  if (denied) return <><DispatchBack /><DispatchProblem denied /></>;
 
-  return <div className="ops-console" data-view={incident ? "incident" : detail ? "team" : view || "list"}>
-    <GameControl game={game} workspace={workspace} connected={connected} />
+  const canMessage = phase === "active" || phase === "paused";
+  const routeActions = canMessage && !workspace.resultsConfirmed;
+
+  return <div className="ops-console" data-view={incident ? "incident" : detail ? "team" : missingTeam ? "list" : view || "list"}>
+    <div className="dispatch-game-back"><DispatchBack href={incident ? selected ? `?view=team&team=${selected.id}` : "?" : "/operations"}
+      label={incident ? "Назад" : "Запуски"} title={workspace.title} /></div>
+    {!incident && <GameControl game={game} workspace={workspace} connected={connected} />}
+    {!connected && <p className="dispatch-offline" role="status">Последняя сводка сохранена. Действия недоступны до восстановления связи.</p>}
     <div className="ops-workspace">
-      <nav className="ops-tabs" aria-label="Разделы пульта">
+      {!incident && <nav className="ops-tabs" aria-label="Разделы пульта">
         <Link href="?" aria-current={view !== "send" && view !== "journal" ? "page" : undefined}>Команды</Link>
         <Link href="?view=send" aria-current={view === "send" ? "page" : undefined}>Связь</Link>
         <Link href="?view=journal" aria-current={view === "journal" ? "page" : undefined}>Журнал</Link>
-      </nav>
-      {view === "journal" ? <OperationJournal game={game} timeZone={timeZone} teams={teams} tones={tones} />
+        <Link className="button secondary dispatch-outline dispatch-results-link" href={`/operations/${game}/results`}><Flag size={17} />Итоги</Link>
+      </nav>}
+      {missingTeam ? <div className="dispatch-empty" role="status"><UsersRound /><h2>Экипаж недоступен</h2>
+        <p>Проверьте актуальные составы команд.</p><Link className="button secondary dispatch-outline" href="?">К списку экипажей</Link>
+      </div> : view === "journal" ? <OperationJournal game={game} timeZone={timeZone} teams={teams} connected={connected} />
         : view === "send" ? <MessageComposer key={`${audience}-${recipient}-${query.get("hint")}`} game={game}
           workspace={workspace} initial={audience} initialRecipient={recipient} hint={query.get("hint") === "1"}
-          canSendTelegram={canSendTelegram} telegramDelivery={telegramDelivery} connected={connected} />
+          canSendTelegram={canSendTelegram} telegramDelivery={telegramDelivery} connected={connected}
+          deliveryFailed={current?.deliveryFailed ?? initialDeliveryFailed} />
         : incident ? <IncidentPanel key={`${selected?.id ?? "route"}:${query.get("stage") ?? ""}`} game={game} workspace={workspace}
           team={selected} connected={connected} selectedStage={query.get("stage") ?? undefined} />
-        : <div className="ops-monitor" data-dense={workspace.stageCount < 1 || workspace.stageCount > 12}
-            style={{ "--ops-stages": Math.max(1, workspace.stageCount) } as React.CSSProperties}>
+        : <div className="ops-monitor" data-waiting={phase === "waiting"}>
           <section className="ops-monitor-list">
-            <header><h2>Экипажи</h2><label><span className="visually-hidden">Найти экипаж</span>
-              <input type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Найти экипаж" /></label></header>
-            {visible.length > 0 ? <>
-              {workspace.stageCount > 0 && workspace.stageCount <= 12 && <div className="ops-table-header" aria-hidden="true">
-                <span>Экипаж</span><span>{workspace.stages.map(stage => <span key={stage.position}>{String(stage.position).padStart(2, "0")}</span>)}</span>
-                <span>На этапе</span>
-              </div>}
+            <header><h2>Экипажи <span>{teams.length}</span></h2>
+              {routeActions ? <Link className="button secondary dispatch-outline" aria-label="Действия с маршрутом"
+                href="?view=incident"><SlidersHorizontal size={16} />Маршрут</Link> : <small>Утверждённые составы</small>}
+            </header>
+            {teams.length > 0 && <>
+              <div className="dispatch-team-filters">
+                <label className="dispatch-search"><Search size={17} /><span className="visually-hidden">Найти экипаж</span>
+                  <input type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Найти экипаж" />
+                </label>
+                <SelectField labelledBy="dispatch-team-filter-label" value={teamFilter} onValueChange={setTeamFilter}
+                  icon={<SlidersHorizontal size={16} />} options={[
+                    { value: "all", label: "Все" }, { value: "delayed", label: "Долго на этапе" }, { value: "finished", label: "Финиш" },
+                  ]} />
+                <span className="visually-hidden" id="dispatch-team-filter-label">Фильтр экипажей</span>
+              </div>
+              <div className="dispatch-legend" aria-hidden="true"><span><CircleHelp />Загадка</span><span><i />Коды</span>
+                <span><Icon name="check" />Пройдено</span><span>! Долго на этапе</span>
+              </div>
+            </>}
+            {visible.length > 0 ?
               <ul className="ops-team-list" aria-label="Команды игры">
-                {visible.map(team => <TeamRow key={team.id} team={team} identity={tones.get(team.id)!}
-                  workspace={workspace} selected={focused?.id === team.id} />)}
+                {visible.map(team => <TeamRow key={team.id} team={team} number={crewNumber(team)}
+                  workspace={workspace} selected={focused?.id === team.id} rememberScroll={() => {
+                    crewListScroll.current = document.querySelector(".app-content")?.scrollTop || window.scrollY;
+                  }} />)}
               </ul>
-            </> : <p className="ops-empty">{filter ? "Экипажи не найдены." : "Утверждённых составов пока нет."}</p>}
-            <div className="ops-monitor-actions">
-              {(phase === "active" || phase === "paused") && !workspace.resultsConfirmed &&
-                <Link className="button secondary ops-incident-link" href="?view=incident"><Icon name="activity" />Действия с маршрутом</Link>}
-              <Link className="button secondary" href={`/operations/${game}/results`}><Icon name="rating" />Итоги</Link>
-            </div>
+              : <div className="dispatch-empty"><UsersRound /><h3>{teams.length ? "Экипажи не найдены" : "Утверждённых составов пока нет"}</h3>
+                <p>{teams.length ? "Измените запрос или фильтр." : "Здесь появятся экипажи после утверждения состава."}</p>
+              </div>}
           </section>
-          {focused && <div className="ops-team-preview"><TeamDetail game={game} team={focused} identity={tones.get(focused.id)!}
-            workspace={workspace} showRoute={Boolean(detail)} canMessage={phase === "active" || phase === "paused"} /></div>}
+          {phase === "waiting" ? <div className="dispatch-inspector"><Readiness workspace={workspace} connected={connected} /></div>
+            : focused && <div className="dispatch-inspector" key={focused.id}><TeamDetail game={game} team={focused} number={crewNumber(focused)}
+              workspace={workspace} canMessage={canMessage} connected={connected} /></div>}
         </div>}
     </div>
   </div>;

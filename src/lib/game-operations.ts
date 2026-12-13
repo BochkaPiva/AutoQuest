@@ -47,7 +47,22 @@ export type OperatorTeam = {
   timeAdjustment?: number;
   pointLocked?: boolean;
 };
-export type OperatorGame = { id: string; title: string; city: string; startsAt: string; timeZone: string };
+export const operationPhases = {
+  unavailable: "Маршрут недоступен", waiting: "Ожидает старта", active: "Игра активна",
+  paused: "На паузе", expired: "Время вышло", stopped: "Игра завершена",
+} as const;
+
+export function operationDate(startsAt: string, timeZone: string) {
+  const date = new Date(startsAt);
+  const day = new Intl.DateTimeFormat("ru-RU", { timeZone, day: "numeric", month: "long" }).format(date);
+  const time = new Intl.DateTimeFormat("ru-RU", { timeZone, hour: "2-digit", minute: "2-digit" }).format(date);
+  return `${day} · ${time}`;
+}
+
+export type OperatorGame = {
+  id: string; title: string; city: string; startsAt: string; timeZone: string;
+  phase?: GameOperationWorkspace["phase"]; crewCount?: number; coverPath?: string | null;
+};
 export type TelegramDeliveryStatus = {
   version: number; message: string; sent: number; pending: number; unavailable: number; failed: number; uncertain: number;
 };
@@ -55,14 +70,17 @@ export type GameOperationWorkspace = {
   title: string;
   city: string;
   timeZone: string;
-  phase: "unavailable" | "waiting" | "active" | "paused" | "expired" | "stopped";
+  phase: keyof typeof operationPhases;
+  startsAt?: string;
+  routeReady?: boolean;
+  crewNumbers?: Record<string, number>;
   version: number;
   snapshotAt?: number;
   remainingSeconds: number | null;
   registrationOpen: boolean;
   stageCount: number;
   teams: OperatorTeam[];
-  stages: { position: number; title: string }[];
+  stages: { position: number; title: string; riddle?: boolean; threshold?: number }[];
   resultsConfirmed?: boolean;
   removedStages?: number[];
   clockGates?: Record<number, ClockGate>;
@@ -74,4 +92,7 @@ export type OperatorTeamStage = {
   required: number; found: number; bonus: number; bonusFound: number; threshold: number; originalThreshold: number | null;
   credits: number; skips: number; penalty: number; surrendered: boolean;
   codes: { value: string; class: string; bonus: boolean; foundBy: string | null; foundAt: string | null }[] | null;
+  timeline?: (Pick<GameAuditEntry, "id" | "at" | "kind" | "actor" | "code" | "message"> & {
+    mark: "first_code" | "last_code" | null;
+  })[] | null;
 };

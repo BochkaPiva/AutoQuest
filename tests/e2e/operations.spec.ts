@@ -700,14 +700,16 @@ test("диспетчер раскрывает прогресс, меняет п�
   const gameId = "e1200000-0000-4000-8000-000000000040";
   const teamId = "e1200000-0000-4000-8000-000000000041";
   const detail = `/operations/${gameId}?view=team&team=${teamId}`;
+  const success = page.getByRole("dialog", { name: "Решение записано в журнал" });
   const progress = page.getByRole("region", { name: "Прогресс по локациям" });
   const depot = progress.getByRole("button", { name: /Депо разметки/ });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/operations/${gameId}`);
   await page.getByRole("link", { name: /Разметка QA/ }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("team") === teamId);
-  await depot.click();
-  await expect(progress.getByRole("list", { name: "Коды локации" })).toContainText("TT003");
+  await expect(depot).toHaveAttribute("aria-expanded", "true");
+  await progress.getByText(/^Коды · /).click();
+  await expect(progress.getByRole("list", { name: "Коды локации" }).getByText("TT003")).toBeVisible();
   await expect(progress.getByText("Не найден")).toHaveCount(3);
 
   await progress.getByRole("link", { name: "Для экипажа" }).click();
@@ -716,28 +718,30 @@ test("диспетчер раскрывает прогресс, меняет п�
   await credit.getByLabel("Сколько кодов зачесть").fill("1");
   await credit.getByLabel(/Причина/).fill("Отметка повреждена");
   await credit.getByRole("button", { name: "Добавить зачёт в порог" }).click();
-  await expect(credit.getByText("Решение записано в журнал.")).toBeVisible();
-  await credit.getByRole("button", { name: "Готово" }).click();
+  await expect(success.getByRole("status")).toHaveText("Операция подтверждена сервером.");
+  await success.getByRole("button", { name: "Готово" }).click();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(detail);
-  await depot.click();
-  await expect(progress.getByText("Служебный зачёт")).toBeVisible();
+  await expect(depot).toHaveAttribute("aria-expanded", "true");
+  await expect(progress.getByRole("term").filter({ hasText: "Служебный зачёт" })).toBeVisible();
+  await expect(progress.locator(".dispatch-stage-history").getByText("Служебный зачёт", { exact: true })).toBeVisible();
   await progress.getByRole("link", { name: "Для всего маршрута" }).click();
   await page.getByRole("button", { name: "Снизить порог" }).click();
   const threshold = page.getByRole("dialog", { name: "Снизить порог" });
   await threshold.getByLabel("Новый порог", { exact: true }).fill("2");
   await threshold.getByLabel(/Причина/).fill("Часть участка недоступна");
   await threshold.getByRole("button", { name: "Снизить порог" }).click();
-  await expect(threshold.getByText("Решение записано в журнал.")).toBeVisible();
+  await expect(success).toBeVisible();
 
   await page.goto(`/operations/${gameId}?view=incident&stage=2`);
   await page.getByRole("button", { name: "Снять этап" }).click();
   const remove = page.getByRole("dialog", { name: "Снять этап" });
-  await expect(remove.getByText(/Все экипажи · Дальняя точка/)).toBeVisible();
+  await expect(remove.getByText(/Весь маршрут · Экипажей/)).toBeVisible();
+  await expect(remove.getByText(/Дальняя точка/)).toBeVisible();
   await remove.getByLabel(/Причина/).fill("Точка закрыта");
   await remove.getByRole("button", { name: "Снять этап" }).click();
-  await expect(remove.getByText("Решение записано в журнал.")).toBeVisible();
+  await expect(success).toBeVisible();
 
   const playerContext = await browser.newContext({ baseURL });
   try {

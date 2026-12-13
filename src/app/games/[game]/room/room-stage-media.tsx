@@ -28,10 +28,11 @@ export function RoomStageMedia({ game, position, slot, required = false }: {
     return () => fetchController.abort();
   }, [endpoint, attempt]);
 
-  if (error) return <div className="game-media-status" role="status">
-    <p>Не удалось проверить вложение.</p>
+  if (error || (required && asset === null)) return <div className="game-media-status" role="status">
+    <p>{required ? "Не удалось загрузить вложение." : "Не удалось проверить вложение."}</p>
     <button className="button secondary" type="button" onClick={() => {
       setError(false);
+      setAsset(undefined);
       setAttempt(value => value + 1);
     }}>Повторить</button>
   </div>;

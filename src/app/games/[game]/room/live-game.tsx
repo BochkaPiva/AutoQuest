@@ -9,6 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type Ref }
 import { CodeInput, CrewClock, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
 import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
+import { timeOnRoute } from "@/lib/game-results";
 import { playerHandle } from "@/lib/player-identity";
 import { type LiveRoom, type LiveStage, type RoomSubmissionReply, type StageAction, type StageActionReply, type StageActionResult, type StagePoint } from "@/lib/live-game-room";
 import { maxRiddleAnswerLength, validRiddleAnswer } from "@/lib/game-riddle";
@@ -309,7 +310,7 @@ function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, op
         </div>}
         <StageResponseForm key={kind} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
           submit={sendResponse} pending={pending} expired={expired} offline={offline} clockGate={stage.clockGate} />
-        {stage.riddle && !stage.clockGate && lateBonuses && <details className="room-bonus-entry">
+        {stage.riddle && lateBonuses && <details className="room-bonus-entry">
           <summary>Сдать бонус с предыдущего этапа</summary>
           <StageResponseForm kind="code" bonusOnly draftKey={draftKey} pending={pending} expired={expired} offline={offline}
             submit={value => submit(value, stage.position, "code")} />
@@ -369,28 +370,36 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
     if (submitting.current || accessRevoked.current || queuedCountRef.current === 0 || Date.now() < nextRetry.current) return;
     submitting.current = true;
     try { await sendSavedCodes(); }
-    finally { submitting.current = false; }
+    finally {
+      submitting.current = false;
+      setPending(false);
+    }
   });
 
   useEffect(() => {
     const controller = new AbortController();
     let active = false;
+    let lastSync = 0;
     const tick = () => {
-      if (latest.current.phase === "waiting" || latest.current.phase === "active") {
+      const phase = latest.current.runPhase ?? latest.current.phase;
+      if (phase === "waiting" || phase === "active") {
         setNow(Date.now() + (offset.current ?? 0));
       }
     };
     offset.current = initial.serverNow - Date.now();
 
-    async function sync() {
+    async function sync(force = false) {
       const runPhase = latest.current.runPhase ?? latest.current.phase;
       if (active || accessRevoked.current || document.hidden) return;
-      if (queuedCountRef.current === 0 && (runPhase === "finished" || runPhase === "expired" || runPhase === "stopped")) return;
+      // Disqualification and reinstatement can still change after the clock stops.
+      if (!force && queuedCountRef.current === 0 && ["finished", "expired", "stopped"].includes(runPhase)
+        && Date.now() - lastSync < 15_000) return;
       active = true;
       const start = Date.now();
+      lastSync = start;
       try {
         const request = await fetch(endpoint, { cache: "no-store",
-          headers: miniApp ? { "x-madzone-player": player } : undefined,
+          headers: { "x-madzone-player": player },
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5500)]) });
         if (request.status === 401 || request.status === 403) {
           accessRevoked.current = true;
@@ -418,10 +427,11 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
 
     const offline = () => { if (!accessRevoked.current) setConnection("offline"); };
     const timer = window.setInterval(tick, 1000);
-    const poll = window.setInterval(sync, 2500);
+    const poll = window.setInterval(() => void sync(), 2500);
+    const reconnect = () => void sync(true);
     window.addEventListener("offline", offline);
-    window.addEventListener("online", sync);
-    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", reconnect);
     if (!navigator.onLine) offline();
     void sync();
     return () => {
@@ -429,10 +439,10 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       window.clearInterval(timer);
       window.clearInterval(poll);
       window.removeEventListener("offline", offline);
-      window.removeEventListener("online", sync);
-      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", reconnect);
     };
-  }, [endpoint, initial.serverNow, miniApp, player]);
+  }, [endpoint, initial.serverNow, player]);
 
   async function actOnStage(stage: number, action: StageAction) {
     if (submitting.current || accessRevoked.current || !navigator.onLine) return false;
@@ -521,9 +531,17 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
 
   async function sendSavedCodes(target?: QueuedRoomCode): Promise<Verdict | null> {
     const entries = await readQueuedRoomCodes(game, player).catch(() => null);
-    if (!entries) return null;
+    if (!entries) {
+      if (target) {
+        showQueueCount(Math.max(1, queuedCountRef.current ?? 0));
+        setNotice({ text: "Код сохранён. Повторим проверку автоматически.", kind: "queued" });
+      }
+      return null;
+    }
     showQueueCount(entries.length);
-    if (Date.now() < nextRetry.current || latest.current.phase === "paused" || latest.current.phase === "waiting") return null;
+    const phase = latest.current.runPhase ?? latest.current.phase;
+    if (Date.now() < nextRetry.current || phase === "paused" || phase === "waiting") return null;
+    if (entries.length > 0) setPending(true);
     let targetResult: Verdict | null = null;
     let received = false;
     for (const entry of entries) {
@@ -587,7 +605,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
     }
   }
 
-  const paused = room.phase === "paused";
+  const paused = (room.runPhase ?? room.phase) === "paused";
   const seconds = paused || !room.deadline ? room.remainingSeconds : secondsUntil(room.deadline, now);
   const crewClock = room.crewClock;
   const crewElapsed = crewClock && crewClock.elapsedSeconds + (crewClock.state === "running"
@@ -639,7 +657,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       </header>
       <div className="room-notices">
       {connection !== "denied" && !["waiting", "disqualified"].includes(room.phase) &&
-        <RoomHistory game={game} phase={room.phase} stage={room.stage?.position} locked={Boolean(room.stage?.riddle)} />}
+        <RoomHistory game={game} player={player} phase={room.phase} stage={room.stage?.position} locked={Boolean(room.stage?.riddle)} />}
       {connection !== "denied" && room.phase !== "disqualified" && (pushPublicKey || pushEnabled ||
         (room.telegramNotice && (telegramDeliveryReady || room.telegramNotice.enabled))) && <details className="room-notification-settings">
         <summary>Уведомления этой игры</summary>
@@ -655,7 +673,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
         {telegramError && <p className="form-note error" role="status">{telegramError}</p>}
         </>}
       </details>}
-      {connection !== "denied" && announcement && (
+      {connection !== "denied" && room.phase !== "disqualified" && announcement && (
         <aside className="game-panel room-announcement" aria-label={noticeTitle} aria-live="polite">
           <strong><Icon name={announcement.kind === "message" ? "message" : "light"} />{noticeTitle}</strong>
           <p>{announcement.message}</p>
@@ -685,7 +703,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
           rel={miniApp ? "noopener noreferrer" : undefined}>Итоги игры</Link>
       </div> : room.phase === "waiting" ? (
         <div className="game-panel"><h1>Ожидание старта</h1>
-          <p>{beforeStart > 0 ? `По расписанию через ${beforeStart} сек` : "Организатор скоро запустит игру."}</p>
+          <p>{beforeStart > 0 ? `До планового старта ${timeOnRoute(beforeStart)}` : "Организатор скоро запустит игру."}</p>
         </div>
       ) : done ? (
         <div className="game-panel room-end">
@@ -701,6 +719,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
           </ul>}
           {bonusEntryStage && <details className="room-bonus-entry">
             <summary>Досдать бонус до конца игры</summary>
+            <p className="form-note">{paused ? "Игра на паузе." : seconds > 0 ? `До конца игры ${timeOnRoute(seconds)}` : "Время приёма бонусов вышло."}</p>
             <StageResponseForm kind="code" bonusOnly draftKey={`madzone-code:${game}:${player}:${bonusEntryStage}`}
               pending={pending} expired={room.runPhase !== "active" || seconds === 0} offline={connection === "offline"}
               submit={value => submit(value, bonusEntryStage, "code")} />
@@ -732,14 +751,15 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
             pending={pending} expired={paused || seconds === 0} offline={connection === "offline"} />
         </>
       )}
+      {connection !== "denied" && room.phase !== "disqualified" && <>
       <p className={`form-note room-feedback ${notice?.kind ?? ""}`} id="room-feedback" role="status">
         {notice?.text ?? (connection === "online" && room.lastFind?.nickname
           ? `${playerHandle(room.lastFind.nickname)} · ${room.lastFind.isBonus ? "найден бонус" : "код зачтён"}` : "")}
       </p>
-      {connection !== "denied" && queuedCount > 0 && <p className="room-offline-note" role="status">
+      {queuedCount > 0 && <p className="room-offline-note" role="status">
         В очереди: {queuedCount}. Зачёт подтвердит сервер.
       </p>}
-      {connection !== "denied" && receipts.length > 0 && <details className="room-offline-note" open>
+      {receipts.length > 0 && <details className="room-offline-note" open>
         <summary>Результаты офлайн-проверки ({receipts.length})</summary>
         <ul aria-live="polite">{receipts.slice(-40).map(({ stage, code, result }) => <li key={`${stage}:${code}`}>
           Этап {stage} · <strong>{code}</strong> · {feedback[result as Verdict]}
@@ -749,6 +769,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
         <MascotMessage>Сигнал вернулся. Отправка прошла.</MascotMessage>
         <button type="button" className="text-button" onClick={() => setShumSignal(false)}>Скрыть</button>
       </div>}
+      </>}
     </section>
     </MiniRoomContext.Provider>
   );

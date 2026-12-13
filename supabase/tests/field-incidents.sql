@@ -288,6 +288,163 @@ end;
 $$;
 rollback to savepoint route_content_checks;
 
+savepoint ranked_protocol;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north uuid := 'd1150000-0000-4000-8000-000000000011';
+  south uuid := 'd1150000-0000-4000-8000-000000000012';
+  player uuid := 'd1150000-0000-4000-8000-000000000002';
+  guest uuid := 'd1150000-0000-4000-8000-000000000003';
+  operator uuid := 'd1150000-0000-4000-8000-000000000001';
+  request_id uuid := gen_random_uuid();
+  correction uuid := gen_random_uuid();
+  actual_start timestamptz;
+  season date;
+  board jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  update madzone.games set ranked = true, starts_at = clock_timestamp() + interval '61 minutes' where id = run_id;
+  insert into madzone.team_members(user_id, team_id) values (player, north);
+  assert public.operate_game(run_id,'start',0) = 'too_early';
+  update madzone.games set starts_at = clock_timestamp() + interval '1 hour' where id = run_id;
+  insert into madzone.game_codes(game_id, stage_position, code, is_bonus)
+    select run_id, 3, 'ADD0' || n, n = 7 from generate_series(1,7) n;
+  insert into madzone.game_stage_completion
+    (game_id, stage_position, threshold, skip_limit, skip_penalty_seconds, surrender_seconds)
+    values (run_id, 3, 6, 1, 60, 125);
+  assert public.operate_game(run_id,'start',0) = 'ok';
+  assert public.operate_game(run_id,'start',0) = 'stale';
+  assert public.confirm_game_results(run_id,1) = 'not_finished';
+  update madzone.game_run_control set started_at = clock_timestamp() - interval '12 minutes'
+    where game_id = run_id returning started_at into actual_start;
+  season := madzone.game_season_start((actual_start at time zone 'Asia/Omsk')::date);
+  assert madzone.game_season_start(('2026-02-28 18:01Z'::timestamptz at time zone 'Asia/Omsk')::date) = date '2026-03-01';
+
+  perform set_config('request.jwt.claim.sub', player::text, true);
+  assert public.submit_game_room_riddle(run_id,1,'зелёный')->>'result' = 'point_opened';
+  assert public.submit_game_room_code(run_id,1,'IN001')->>'result' = 'accepted';
+  assert public.submit_game_room_code(run_id,3,'ADD07')->>'result' = 'bonus';
+  assert public.game_stage_respond(run_id,3,'skip_code',request_id)->>'result' = 'ok';
+  assert public.game_stage_respond(run_id,3,'skip_code',request_id)->>'result' = 'ok';
+  assert public.game_stage_respond(run_id,3,'skip_code',gen_random_uuid())->>'result' = 'skip_limit';
+  assert public.game_stage_respond(run_id,3,'surrender',gen_random_uuid())->>'result' = 'timer_required';
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),1,'skip',null,1,'Загадка снята') = 'ok';
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),2,'credit',north,3,'Фото кода','IN002',player) = 'ok';
+  assert public.apply_game_stage_relief(run_id,gen_random_uuid(),3,'progress_credit',3,1,'Утеряна метка',north) = 'ok';
+  assert public.apply_game_stage_relief(run_id,gen_random_uuid(),4,'threshold',3,5,'Закрыт вход') = 'ok';
+  update madzone.room_progress set stage_started_at = actual_start + interval '1 minute'
+    where game_id = run_id and team_id = north;
+  perform set_config('request.jwt.claim.sub', player::text, true);
+  -- The bonus gives XP only. One real code, one skip and one credit count towards the threshold.
+  assert public.game_room(run_id)->'stage'->'completion' @>
+    '{"threshold":5,"found":1,"skipped":1,"credited":1,"surrenderPenaltySeconds":50}';
+  request_id := gen_random_uuid();
+  assert public.game_stage_respond(run_id,3,'surrender',request_id)->>'result' = 'ok';
+  assert public.game_stage_respond(run_id,3,'surrender',request_id)->>'result' = 'ok';
+  assert public.submit_game_room_code(run_id,5,'IN003')->>'result' = 'accepted';
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),5,'skip',south,3,'Индивидуальный пропуск') = 'ok';
+  perform set_config('request.jwt.claim.sub', guest::text, true);
+  assert public.submit_game_room_code(run_id,5,'IN003')->>'result' = 'accepted';
+  -- Pin only the effective finish instants, keeping penalties, submissions and moderation real.
+  update madzone.room_progress set stage_started_at = actual_start +
+    case team_id when north then interval '600.1 seconds' else interval '650.9 seconds' end
+    where game_id = run_id;
+  assert public.confirm_game_results(run_id,6) = 'forbidden';
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  assert public.resolve_game_incident(run_id,correction,6,'time',north,null,'Задержка',null,null,-60) = 'ok';
+  assert public.operate_game(run_id,'pause',7) = 'ok';
+  assert public.operate_game(run_id,'finish',8) = 'ok';
+  board := public.game_results_workspace(run_id);
+  assert board->'standings' @> '[{"timeAdjustment":-60,"elapsedSeconds":650,"place":1,"stagePenaltySeconds":110,
+    "skippedCodes":1,"surrenderPenaltySeconds":50,"surrenderedStages":1},{"timeAdjustment":0,"elapsedSeconds":650,"place":1}]';
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),9,'disqualify',north,null,'Решение судьи') = 'ok';
+  assert public.resolve_game_incident(run_id,correction,6,'time',north,null,'Задержка',null,null,-60) = 'ok';
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),10,'time',north,null,'Новая поправка',null,null,0) = 'disqualified';
+  perform set_config('request.jwt.claim.sub', guest::text, true);
+  assert public.game_results_workspace(run_id)->'standings' = '[]';
+  assert public.game_result_contribution(run_id) is null;
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  assert public.confirm_game_results(run_id,10) = 'ok';
+  assert public.confirm_game_results(run_id,10) = 'already_confirmed';
+  assert (select xp from madzone.player_lifetime_progress(player)) = 0;
+  assert (select xp from madzone.player_lifetime_progress(guest)) = 60;
+  perform set_config('request.jwt.claim.sub', player::text, true);
+  assert public.season_team_ranking('omsk',season)->'own' = 'null'::jsonb;
+  assert public.game_result_contribution(run_id) @> '{"members":[{"codes":0,"bonuses":0}],"riddles":[]}';
+  assert public.game_results_workspace(run_id)->'disqualified'->0->>'reason' = 'Решение судьи';
+  perform set_config('request.jwt.claim.sub', guest::text, true);
+  assert public.game_results_workspace(run_id)->'disqualified'->0->'reason' = 'null'::jsonb;
+  assert public.reopen_game_results(run_id,10,gen_random_uuid(),'Пересмотр') = 'forbidden';
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  request_id := gen_random_uuid();
+  assert public.reopen_game_results(run_id,10,request_id,'Пересмотр') = 'ok';
+  assert public.reopen_game_results(run_id,10,request_id,'Пересмотр') = 'ok';
+  assert (select xp from madzone.player_lifetime_progress(guest)) = 0;
+  assert public.game_results_workspace(run_id)->>'reviewOpen' = 'true';
+  assert public.resolve_game_incident(run_id,gen_random_uuid(),11,'reinstate',north,null,'Решение отменено') = 'ok';
+  assert public.confirm_game_results(run_id,12) = 'ok';
+  assert (select count(*) from madzone.game_result_teams where game_id = run_id
+    and elapsed_seconds = 650 and place = 1 and points = 10) = 2;
+  assert (select snapshot->'protocol'->'disqualified'->0->>'reason' from madzone.game_result_revisions
+    where game_id = run_id) = 'Решение судьи';
+  assert (select xp from madzone.player_lifetime_progress(player)) = 80;
+  assert (select xp from madzone.player_lifetime_progress(guest)) = 60;
+  delete from madzone.game_operators where game_id = run_id and user_id = operator;
+  assert public.game_results_workspace(run_id) is null;
+  assert public.game_result_contribution(run_id) is null;
+  assert public.reopen_game_results(run_id,12,gen_random_uuid(),'Отозванное назначение') = 'forbidden';
+  perform set_config('request.jwt.claim.sub', player::text, true);
+  board := public.game_result_contribution(run_id);
+  assert board @> '{"members":[{"codes":2,"bonuses":1}],"riddles":[],
+    "decisions":[{"kind":"incident_threshold"},{"kind":"incident_progress_credit"},{"kind":"incident_credit"}]}';
+  assert public.season_player_ranking('omsk',season)->'own' @> '{"points":3,"codes":3,"riddles":0}';
+  assert public.season_player_ranking('novosibirsk',season)->'own' = 'null'::jsonb;
+  assert public.season_team_ranking('omsk',season)->'own' @> '{"points":10}';
+  assert public.season_team_ranking('novosibirsk',season)->'own' = 'null'::jsonb;
+  perform set_config('request.jwt.claim.sub', guest::text, true);
+  assert public.season_player_ranking('omsk',season)->'own' @> '{"points":1,"codes":1,"riddles":0}';
+  assert public.season_team_ranking('omsk',season)->'own' = 'null'::jsonb;
+end;
+$$;
+rollback to savepoint ranked_protocol;
+
+savepoint expired_without_finishers;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  player uuid := 'd1150000-0000-4000-8000-000000000002';
+  operator uuid := 'd1150000-0000-4000-8000-000000000001';
+  season date;
+begin
+  -- A delayed manual start retains the full duration, even across a season boundary.
+  update madzone.games set ranked = true, starts_at = statement_timestamp() - interval '100 days',
+    registration_closes_at = statement_timestamp() - interval '101 days' where id = run_id;
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  assert public.operate_game(run_id,'start',0) = 'ok';
+  assert (select deadline - started_at from madzone.game_clock(run_id, clock_timestamp())) = interval '30 minutes';
+  perform set_config('request.jwt.claim.sub', player::text, true);
+  assert public.submit_game_room_riddle(run_id,1,'зелёный')->>'result' = 'point_opened';
+  assert public.submit_game_room_code(run_id,1,'IN001')->>'result' = 'accepted';
+  update madzone.game_run_control set started_at = statement_timestamp() - interval '31 minutes' where game_id = run_id
+    returning madzone.game_season_start((started_at at time zone 'Asia/Omsk')::date) into season;
+  assert public.submit_game_room_code(run_id,3,'IN002')->>'result' = 'ended';
+  assert public.game_results_workspace(run_id) @> '{"state":"pending","canConfirm":false,"standings":[]}';
+  perform set_config('request.jwt.claim.sub', operator::text, true);
+  assert public.game_results_workspace(run_id) @> '{"state":"pending","canConfirm":true,"standings":[]}';
+  assert public.confirm_game_results(run_id,1) = 'ok';
+  assert (select season_start from madzone.game_result_snapshots where game_id = run_id) = season;
+  assert not exists (select 1 from madzone.game_result_teams where game_id = run_id);
+  assert (select xp from madzone.player_lifetime_progress(player)) = 40;
+  perform set_config('request.jwt.claim.sub', player::text, true);
+  assert public.game_result_contribution(run_id) @> '{"members":[{"codes":1}],"riddles":[{"stage":1}]}';
+  assert public.season_player_ranking('omsk',season)->'own' @> '{"points":4,"codes":1,"riddles":1}';
+end;
+$$;
+rollback to savepoint expired_without_finishers;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd1150000-0000-4000-8000-000000000001', true);
 select public.operate_game('d1150000-0000-4000-8000-000000000020', 'start', 0);
