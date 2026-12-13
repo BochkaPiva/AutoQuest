@@ -1,4 +1,5 @@
 "use client";
+import { ChannelPreview } from "@/components/second-channel";
 
 import { AlertTriangle, ArrowRight, Check, Lightbulb, MapPin, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -192,6 +193,7 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
     {stage.clockGate ? <p>{stage.task}</p> : !unlocked ? (stage.riddle && <p>{stage.riddle}</p>) : <>
       {hasPoint && <details className="builder-field-hint"><summary><MapPin size={16} aria-hidden="true" />Локация</summary><div>{point}</div></details>}
       {(stage.task || !primaryMedia) && <p>{stage.task || "Задание ещё пустое."}</p>}
+      {stage.channel && !complete && <ChannelPreview key={stage.id} script={stage.channel} />}
       <p className="builder-preview-count">{progress} / {required.length} обязательных</p>
       {bonuses.length > 0 && <p className="builder-preview-count">
         {bonuses.filter(code => found.includes(cleanBuilderCode(code.value))).length} / {bonuses.length} бонусных

@@ -221,6 +221,9 @@ export type Database = {
 "game_roster_workspace":
 { Args: { "game": string }; Returns: Json
                            },
+"game_second_channel":
+{ Args: { "answer": string,"game": string,"operation": string,"stage": number,"version": number }; Returns: Json
+                           },
 "game_sequenced_hint_media":
 { Args: { "game": string,"hint": string,"medium": string,"stage": number }; Returns: Json
                            },

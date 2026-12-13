@@ -1,4 +1,5 @@
 import { isGameId, type GameKind, type LinkedGame } from "./game-registration";
+import { channelFields, type ChannelScript } from "./second-channel";
 import type { GameMedia, GameMediaSlot } from "./game-media";
 import { maxRiddleVariants, riddleMatches, validRiddleAnswer } from "./game-riddle";
 
@@ -39,6 +40,7 @@ export const defaultStageCompletion: StageCompletion = {
 export type ClockGate = "start" | "pause";
 export const clockGateLabels = { start: "Запуск часов экипажа", pause: "Пауза часов экипажа" } as const;
 export type BuilderStage = {
+  channel?: ChannelScript;
   id: string;
   title: string;
   task: string;
@@ -199,6 +201,10 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
   let hasSignal = false;
   for (const [index, stage] of payload.stages.entries()) {
     const number = index + 1;
+    const channel = stage.channel;
+    if (channel && (stage.clockGate || (Object.keys(channelFields) as (keyof ChannelScript)[]).some(key =>
+      !channel[key]?.trim() || channel[key].length > (key === "answer" ? 80 : 1200))))
+      add("stage-task", `Этап ${number}. Заполни все поля второго канала или отключи его.`, stage.id);
     if (!stage.title.trim()) add("stage-title", `Этап ${number}. Укажи название.`, stage.id);
     if (stage.clockGate) {
       if (stage.codes.some(code => code.isShumSignal))

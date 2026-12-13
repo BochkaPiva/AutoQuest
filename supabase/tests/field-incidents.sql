@@ -52,6 +52,46 @@ insert into madzone.game_operators values ('d1150000-0000-4000-8000-000000000020
 insert into madzone.telegram_connections (player_id, chat_id, label)
 values ('d1150000-0000-4000-8000-000000000002', 150001, 'Север · приёмка');
 
+savepoint second_channel;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north uuid := 'd1150000-0000-4000-8000-000000000011';
+  player text := 'd1150000-0000-4000-8000-000000000002';
+  guest text := 'd1150000-0000-4000-8000-000000000003';
+  operator text := 'd1150000-0000-4000-8000-000000000001';
+  live jsonb;
+begin
+  insert into madzone.second_channels values(run_id,1,
+    '{"intro":"listen","first":"alpha-doc","second":"beta-doc","answer":"Radio","ending":"epilogue"}');
+  perform set_config('request.jwt.claim.sub',operator,true);
+  assert public.operate_game(run_id,'start',0)='ok';
+  update madzone.game_run_control set started_at=statement_timestamp()-interval '1 minute' where game_id=run_id;
+  perform set_config('request.jwt.claim.sub',player,true);
+  assert not (public.game_room(run_id) ? 'channel');
+  delete from madzone.game_stage_points where game_id=run_id and stage_position=1;
+  assert public.game_room(run_id)#>>'{channel,solo}'='true', public.game_room(run_id)::text;
+  update madzone.game_starters set team_id=north where game_id=run_id and player_id=guest::uuid;
+  live := public.game_second_channel(run_id,1,'first',0,'');
+  assert live#>>'{room,channel,first}'='alpha-doc' and live::text !~ 'beta-doc|epilogue|Radio', live::text;
+  assert public.game_second_channel(run_id,1,'answer',1,'Radio')->>'result'='changed';
+  perform set_config('request.jwt.claim.sub',guest,true);
+  assert public.game_second_channel(run_id,1,'first',0,'')->>'result'='changed';
+  live := public.game_second_channel(run_id,1,'second',1,'');
+  assert live#>>'{room,channel,second}'='beta-doc' and live::text !~ 'alpha-doc|epilogue|Radio', live::text;
+  assert public.game_second_channel(run_id,1,'leave',2,'')->>'result'='ok';
+  assert public.game_second_channel(run_id,1,'second',3,'')->>'result'='ok';
+  assert public.game_second_channel(run_id,1,'answer',4,'other')->>'result'='wrong';
+  update madzone.channel_teams set attempted_at=now()-interval '4 seconds' where game_id=run_id;
+  assert public.game_second_channel(run_id,1,'answer',5,' rADio ')->>'result'='ok';
+  perform set_config('request.jwt.claim.sub',player,true);
+  assert public.game_room(run_id)#>>'{channel,ending}'='epilogue';
+  assert public.game_second_channel(run_id,1,'answer',5,'radio')->>'result'='changed';
+  assert not exists(select 1 from madzone.room_finds where game_id=run_id);
+  assert public.game_second_channel(run_id,3,'first',0,'')->>'result'='closed';
+end $$;
+rollback to second_channel;
+
 savepoint crew_clock_gates;
 do $$
 declare
