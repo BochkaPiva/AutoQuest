@@ -1,6 +1,8 @@
 "use client";
 
 import { useDialogMotion } from "@/components/use-dialog-motion";
+import { SecondChannel } from "@/components/second-channel";
+import type { ChannelOperation } from "@/lib/second-channel";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -492,6 +494,25 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
     }
   }
 
+  async function sendChannel(operation: ChannelOperation, answer: string) {
+    if (!room.stage || !room.channel) return "closed";
+    const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "channel", expectedPlayer: player, stage: room.stage.position,
+        version: room.channel.version, operation, answer }), signal: AbortSignal.timeout(6500) });
+    if (response.status === 401 || response.status === 403) {
+      accessRevoked.current = true;
+      setConnection("denied");
+      return "closed";
+    }
+    if (!response.ok) return "offline";
+    const { result, room: updated } = await response.json() as { result: string; room?: LiveRoom };
+    if (!accessRevoked.current && updated && currentOrNewer(updated, latest.current)) {
+      latest.current = updated;
+      setRoom(updated);
+    }
+    return result;
+  }
+
   async function sendAnswer(value: string, stage: number, kind: SubmissionKind, saved = false, replay = false): Promise<Verdict | null> {
     const isRiddle = kind === "riddle";
     try {
@@ -752,6 +773,8 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
             serverNow={room.serverNow} penalty={room.stagePenaltySeconds ?? 0} lateBonuses={Boolean(room.bonusEntryStage)}
             draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit} openHint={openHint} actOnStage={actOnStage}
             pending={pending} expired={paused || seconds === 0} offline={connection === "offline"} />
+          {room.channel && <SecondChannel key={`channel-${room.stage.position}`} state={room.channel} send={sendChannel}
+            disabled={paused || seconds === 0 || connection !== "online"} />}
         </>
       )}
       {connection !== "denied" && room.phase !== "disqualified" && <>

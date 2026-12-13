@@ -41,6 +41,7 @@ export type LiveStage = {
 };
 
 export type LiveRoom = {
+  channel?: import("./second-channel").ChannelState;
   title: string;
   teamName: string;
   waiting?: {

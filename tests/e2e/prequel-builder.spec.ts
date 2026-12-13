@@ -65,6 +65,18 @@ test("приквел сохраняет свою связь после поте�
     await button(page, "Добавить этап").click();
     await page.getByRole("dialog").getByRole("button", { name: /Короткая остановка/ }).click();
     await page.getByLabel("Условие для экипажа").fill("Три отметки у входа");
+    if (asPrequel) {
+      await page.getByRole("checkbox", { name: "Второй канал ШУМа" }).check();
+      await page.getByText("Второй канал", { exact: true }).click();
+      await page.getByLabel("Ответ ШУМу").fill("Север");
+      await button(page, "Передать").click();
+      await expect(page.getByText(/Сигнал не совпал/)).toBeVisible();
+      await page.getByLabel("Ответ ШУМу").fill("маяк");
+      await button(page, "Передать").click();
+      await expect(page.locator("details[open] p").filter({ hasText: "Эфир заглушил" })).toBeVisible();
+      await page.screenshot({ path: info.outputPath("channel-preview.png"), animations: "disabled" });
+      await button(page, "Повторить пробу").click();
+    }
     await button(page, "Точка и загадка").click();
     await page.getByLabel("Название или адрес точки").fill("Вокзал");
     if (asPrequel) {

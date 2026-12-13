@@ -1,0 +1,25 @@
+.panel {
+  min-width: 0; width: 100%; margin-block: 12px; border-radius: 18px;
+  color: var(--color-text-primary); background: var(--color-surface-elevated);
+  overflow-wrap: anywhere;
+}
+.panel summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none }
+.panel summary::-webkit-details-marker { display: none }
+.panel summary img { object-fit: contain; flex-shrink: 0 }
+.panel summary > span { flex: 1 }
+.panel[open] summary svg { transform: rotate(180deg) }
+.panel small { display: block; color: var(--color-text-secondary); font-size: .82rem; line-height: 1.4 }
+.body { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); gap: 12px; padding: 0 16px 16px }
+.body p { white-space: pre-wrap; font-size: .96rem; line-height: 1.5 }
+.paper { border-radius: 12px; padding: 14px; background: var(--color-surface); font-variant-numeric: tabular-nums }
+.paper small { margin-bottom: 6px; font-weight: 650 }
+.body .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 }
+.body button, .body input {
+  flex: 1 1 105px; min-width: 0; padding: 10px; min-height: 44px; border-radius: 12px;
+  border: 0; color: inherit; background: var(--color-control); font: inherit;
+}
+.body input { background: var(--color-surface); font-size: 16px }
+.body button { cursor: pointer; font-size: .9rem; font-weight: 650 }
+.body .primary { color: var(--color-text-on-accent); background: var(--color-accent) }
+.body button:disabled { opacity: .55; cursor: default }
+.body button:active:not(:disabled) { filter: brightness(.9) }
