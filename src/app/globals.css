@@ -8,6 +8,7 @@
 @import "./player-v2.css";
 @import "./workspace-motion.css";
 @import "./dialog-motion.css";
+@import "./dispatch.css";
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

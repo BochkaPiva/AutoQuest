@@ -12,21 +12,24 @@ from (values
   ('e1200000-0000-4000-8000-000000000001','notices-owner@example.test'),
   ('e1200000-0000-4000-8000-000000000002','notices-commander@example.test'),
   ('e1200000-0000-4000-8000-000000000003','notices-player@example.test'),
+  ('e1200000-0000-4000-8000-000000000006','notices-reviewer@example.test'),
   ('e1200000-0000-4000-8000-000000000004','notices-other@example.test')
 ) item(id,email) on conflict (id) do nothing;
 
 insert into madzone.entry_acceptances(player_id,kind,version)
 select u.id,d.kind,d.version from auth.users u cross join madzone.entry_documents d
-where u.email in ('notices-owner@example.test','notices-commander@example.test','notices-player@example.test','notices-other@example.test')
+where u.email in ('notices-owner@example.test','notices-commander@example.test','notices-player@example.test','notices-other@example.test','notices-reviewer@example.test')
   and d.is_current and d.kind in ('rules','consent') on conflict do nothing;
 
 insert into public.profiles(id,nickname,home_city) values
   ('e1200000-0000-4000-8000-000000000001','notices_owner','notice-test'),
   ('e1200000-0000-4000-8000-000000000002','notices_commander','notice-test'),
   ('e1200000-0000-4000-8000-000000000003','notices_player','notice-test'),
+  ('e1200000-0000-4000-8000-000000000006','notices_reviewer','omsk'),
   ('e1200000-0000-4000-8000-000000000004','notices_other','notice-other') on conflict (id) do nothing;
 
 insert into auth.mfa_factors(id,user_id,factor_type,status,friendly_name,secret,created_at,updated_at) values
+  ('e1200000-0000-4000-8000-000000000016','e1200000-0000-4000-8000-000000000006','totp','verified','Тестовый TOTP','JBSWY3DPEHPK3PXP',now(),now()),
   ('e1200000-0000-4000-8000-000000000011','e1200000-0000-4000-8000-000000000001','totp','verified','Тестовый TOTP','JBSWY3DPEHPK3PXP',now(),now()),
   ('e1200000-0000-4000-8000-000000000012','e1200000-0000-4000-8000-000000000002','totp','verified','Тестовый TOTP','JBSWY3DPEHPK3PXP',now(),now())
 on conflict (id) do update set friendly_name = excluded.friendly_name;
@@ -34,6 +37,7 @@ on conflict (id) do update set friendly_name = excluded.friendly_name;
 insert into madzone.platform_admins(player_id,factor_id) values
   ('e1200000-0000-4000-8000-000000000001','e1200000-0000-4000-8000-000000000011') on conflict (player_id) do nothing;
 insert into madzone.city_admins(city_slug,player_id,factor_id) values
+  ('omsk','e1200000-0000-4000-8000-000000000006','e1200000-0000-4000-8000-000000000016'),
   ('notice-test','e1200000-0000-4000-8000-000000000002','e1200000-0000-4000-8000-000000000012') on conflict (city_slug) do nothing;
 
 -- Active field fixture for the dispatcher and a separate player account.
@@ -61,6 +65,7 @@ on conflict do nothing;
 delete from madzone.room_finds where game_id = 'e1200000-0000-4000-8000-000000000040';
 delete from madzone.room_progress where game_id = 'e1200000-0000-4000-8000-000000000040';
 delete from madzone.game_stage_completion where game_id = 'e1200000-0000-4000-8000-000000000040';
+delete from madzone.game_stage_relief where game_id = 'e1200000-0000-4000-8000-000000000040';
 delete from madzone.game_removed_stages where game_id = 'e1200000-0000-4000-8000-000000000040';
 delete from madzone.game_run_control where game_id = 'e1200000-0000-4000-8000-000000000040';
 delete from madzone.game_audit_events where game_id = 'e1200000-0000-4000-8000-000000000040';

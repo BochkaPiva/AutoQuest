@@ -62,13 +62,13 @@ export default async function RosterPage({ params, searchParams }: {
               deadline={game.registrationClosesAt}
               deadlineLabel={`${gameDate(game, game.registrationClosesAt)}, ${gameTime(game, game.registrationClosesAt)}`} />
           : !workspace.assignment && !workspace.guestInvites.length && (
-            <p className="empty-state">{workspace.registrationOpen ? "Заявку подаёт капитан. Гостевое приглашение появится здесь." : "Приём заявок завершён."}</p>
+            <p className="empty-state">{workspace.registrationOpen ? "Заявку подаёт капитан или заместитель. Гостевое приглашение появится здесь." : "Приём заявок завершён."}</p>
           )}
           {workspace.assignment && !roster?.lockedAt && <p className="roster-assignment"><Icon name="check" />
             <span>Вы в составе «{workspace.assignment.teamName}»{workspace.assignment.isGuest ? " · Гость" : ""}</span></p>}
           {workspace.assignment && (
-            <WorkspaceLink href={`/games/${gameId}${game.hasRoom ? "/room" : ""}`} className="button primary roster-login">
-              {game.hasRoom ? "Игровая комната" : "К игре"} <Icon name="arrow" /></WorkspaceLink>
+            <WorkspaceLink href={`/games/${gameId}${game.phase === "finished" ? "/results" : game.hasRoom ? "/room" : ""}`} className="button primary roster-login">
+              {game.phase === "finished" ? "Итоги игры" : game.hasRoom ? "Игровая комната" : "К игре"} <Icon name="arrow" /></WorkspaceLink>
           )}
           {workspace.guestInvites.map((invite) => (
             <article key={invite.teamId} className="crew-invite">

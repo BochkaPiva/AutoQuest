@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { Check } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { confirmResults } from "./actions";
-import { useDialogMotion } from "@/components/use-dialog-motion";
+import { DispatchDialog, useDispatchOnline } from "../../dispatch-dialog";
 
 export function ConfirmResults({ game, version }: { game: string; version: number }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useDialogMotion(dialog);
+  const [open, setOpen] = useState(false);
+  const online = useDispatchOnline();
   const router = useRouter();
   const [pending, transition] = useTransition();
   const [error, setError] = useState("");
@@ -18,30 +19,26 @@ export function ConfirmResults({ game, version }: { game: string; version: numbe
       try {
         const reply = await confirmResults(game, version);
         if (reply.error) setError(reply.error);
-        else router.refresh();
+        else { setOpen(false); router.refresh(); }
       } catch (reason) {
         unstable_rethrow(reason);
-        setError("Связь пропала. Повтори попытку.");
+        setError("Нет подтверждения. Проверьте протокол после восстановления связи.");
       }
     });
   }
 
   return <>
-    <div className="results-actions">
-      <button type="button" className="button primary" disabled={pending} onClick={() => dialog.current?.showModal()}>
-        {pending ? "Утверждаем…" : "Утвердить итоги"}
-      </button>
-    </div>
-    {error && <p className="results-error" role="alert">{error}</p>}
-    <dialog ref={dialog} className="results-confirm" aria-labelledby="results-confirm-title">
-      <form method="dialog">
-        <h2 id="results-confirm-title">Утвердить итоги?</h2>
-        <p>Порядок финиша будет сохранён в протоколе игры.</p>
-        <div className="results-actions">
-          <button className="button secondary" value="cancel">Отмена</button>
-          <button className="button primary" value="confirm" onClick={confirm}>Подтвердить</button>
-        </div>
-      </form>
-    </dialog>
+    <button type="button" className="button primary" disabled={pending} onClick={() => { setError(""); setOpen(true); }}>
+      <Check size={17} />Утвердить итоги
+    </button>
+    {open && <DispatchDialog title="Утвердить итоги?" centered close={() => setOpen(false)} pending={pending}>
+      <p>После утверждения оперативные изменения блокируются. Результаты поступят в зачёт.</p>
+      {!online && <p className="dispatch-warning" role="status">Нет связи. Подтвердите после восстановления.</p>}
+      {error && <p className="form-note error" role="alert">{error}</p>}
+      <div className="dispatch-dialog-actions">
+        <button className="button secondary" type="button" disabled={pending} onClick={() => setOpen(false)}>Отмена</button>
+        <button className="button primary" type="button" disabled={pending || !online} onClick={confirm}>{pending ? "Утверждаем…" : "Подтвердить"}</button>
+      </div>
+    </DispatchDialog>}
   </>;
 }

@@ -5,6 +5,7 @@
 .results-title h1 { font-size: clamp(2.1rem, 5vw, 4.3rem); line-height: 1.04; letter-spacing: -.045em; }
 .results-title p { margin-top: 7px; color: var(--subtle); font-size: clamp(1rem, 1.8vw, 1.22rem); overflow-wrap: anywhere; }
 .results-notice { margin-bottom: 15px; color: var(--subtle); }
+.results-refresh { display:grid; justify-items:start; gap:12px; margin-bottom:20px; }
 .results-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-variant-numeric: tabular-nums; }
 .results-table :is(th,td) { text-align: left; padding: 12px; }
 .results-table thead th { color: var(--subtle); font-size: .82rem; font-weight: 580; }
@@ -64,4 +65,9 @@
   .results-contribution { padding:0; background:transparent; }
   .results-to-games { font-size:12px; }
 }
-.results-stage-detail { display:block; font-size:.75rem; font-weight:400; color:var(--subtle); }
+.results-stage-detail { display:block; max-width:18ch; margin-top:4px; white-space:normal; font-size:.75rem; font-weight:400; color:var(--subtle); }
+td > .results-stage-detail { margin-left:auto; }
+@media (max-width:480px) {
+  .results-table :is(th,td) { padding-inline:6px; }
+  .results-stage-detail { max-width:14ch; }
+}

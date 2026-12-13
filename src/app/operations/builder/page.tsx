@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { SelectField } from "@/components/select-field";
-import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { secondFactorUrl } from "@/lib/auth-destination";
 import { builderCityTitle, builderHasQuota, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { createBuilderDraft } from "./actions";
+import { CreateDraftButton } from "./create-draft-button";
 import "./builder.css";
 
 export const metadata = { title: "Конструктор игр" };
@@ -58,7 +59,7 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
             {cities.some(city => city.requiresMfa) && <Link className="builder-secondary"
               href={secondFactorUrl("/operations/builder")}>Подтвердить второй фактор</Link>}
             {!canCreate.length && cities.some(city => !city.requiresMfa) && <p className="builder-muted">Свободных допусков нет. Лимит может изменить комендант или администратор.</p>}
-            <button type="submit" className="builder-primary" disabled={!canCreate.length}><Plus aria-hidden="true" />Создать черновик</button>
+            <CreateDraftButton disabled={!canCreate.length} />
           </form>
         </div>}
   </main>;

@@ -461,6 +461,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const canSend = nowOnline && !["conflict", "locked", "forbidden", "sign_in", "invalid", "invalid_media"].includes(draft.status);
   const canResolve = draft.status === "conflict" || draft.status === "locked";
   const reviewNote = resolved ? resolved.reviewNote : scenario.reviewNote;
+  const reviewPosition = Number(reviewNote?.match(/^Этап (\d{1,2})\. /)?.[1]);
+  const reviewStage = routeStatus === "changes_requested" ? initial.stages[reviewPosition - 1] : undefined;
+  const reviewTarget = reviewStage && payload.stages.find(item => item.id === reviewStage.id);
   const openPreview = () => { if (panel !== "preview") navigate("preview", selected, tab, panel); };
   const closePreview = () => navigate(previewFrom);
   const guard = (event: { preventDefault(): void }) => { if (!handleLeave()) event.preventDefault(); };
@@ -499,7 +502,6 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         <div><h1 tabIndex={-1}>{title}</h1><p className="builder-muted">{city.name} · <span className="builder-desktop-count">{count}</span>
           <span className="builder-mobile-state">{builderStatus[routeStatus]}</span></p></div>
         <span className="builder-state" data-published={routeStatus === "published"}>{builderStatus[routeStatus]}</span>
-        {(routeStatus === "changes_requested" || routeStatus === "rejected") && reviewNote && <p className="builder-muted">{reviewNote}</p>}
       </header>
       <nav className="builder-tabs" aria-label="Разделы черновика">
         <button type="button" aria-pressed={panel === "announcement"} onClick={() => navigate("announcement")}>Анонс</button>
@@ -508,6 +510,12 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       </nav>
     </div>
 
+    {(routeStatus === "changes_requested" || routeStatus === "rejected") && reviewNote && panel !== "preview"
+      && (panel !== "stage" || stage?.id === reviewTarget?.id) && <aside className="builder-review-note" aria-label="Замечание проверяющего">
+      <div><strong>{routeStatus === "rejected" ? "Причина отказа" : "Замечание проверяющего"}</strong><p>{reviewNote}</p></div>
+      {reviewTarget && panel !== "stage" && <button type="button" className="builder-secondary"
+        onClick={() => openStage(reviewTarget.id)}>К этапу<ArrowRight size={16} aria-hidden="true" /></button>}
+    </aside>}
     {quotaBlocked && ["draft", "changes_requested"].includes(routeStatus) &&
       <p className="builder-feedback" role="status">Свободных допусков нет. Маршрут можно открыть, а отправить после обновления лимита.</p>}
     {(error || draft.recovery || canResolve || dirty && !canSend && nowOnline || dirty && !draft.localSaved) && <div className="builder-notices">

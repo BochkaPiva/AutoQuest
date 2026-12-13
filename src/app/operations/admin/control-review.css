@@ -1,0 +1,51 @@
+.control-inspector:has(.review-tabs) .control-section-head h3 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.control-inspector .builder-run {
+  --builder-gutter: 0px;
+}
+.control-inspector .builder-run input {
+  min-height: 46px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 11px;
+  background: var(--control-field);
+  color: var(--ink);
+  border: 1px solid var(--control-field-line);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 16px;
+}
+.control-inspector .builder-run .builder-icon {
+  padding: 0;
+}
+.control-inspector .builder-run button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+@media (max-width: 899px) {
+  .control-tabs.review-tabs {
+    gap: 0 12px;
+    justify-content: space-between;
+  }
+  .control-tabs.review-tabs > a {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  .control-inspector:has(.review-tabs) .control-stage-nav .control-button {
+    padding-inline: 8px;
+  }
+  .control-inspector:has(.review-decisions) {
+    padding-bottom: 56px;
+  }
+  .control-dock.review-decisions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .control-dock.review-decisions > .control-button.is-primary {
+    grid-column: 1 / -1;
+  }
+}

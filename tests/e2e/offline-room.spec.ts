@@ -1,16 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type BrowserContext } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 
-test("комната сохраняет коды без сети и подтверждает их после восстановления связи", async ({ page, context, baseURL }) => {
-  const game = "d1150000-0000-4000-8000-000000000203";
+const game = "d1150000-0000-4000-8000-000000000203";
+
+async function signIn(context: BrowserContext, url: string, email: string, password: string) {
   const cookies: { name: string; value: string }[] = [];
   const auth = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: { getAll: () => cookies, setAll: (next) => { cookies.splice(0, cookies.length, ...next); } },
   });
-  const login = await auth.auth.signInWithPassword({ email: "offline-room@example.test", password: "local-offline-room-only" });
+  const login = await auth.auth.signInWithPassword({ email, password });
   if (login.error) throw login.error;
   // The test server runs on HTTP loopback. WebKit requires HTTPS for the production Secure cookie.
-  await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url: baseURL!, httpOnly: true })));
+  await context.addCookies(cookies.map(({ name, value }) => ({ name, value, url, httpOnly: true })));
+  return login.data.user.id;
+}
+
+test("комната сохраняет коды без сети и подтверждает их после восстановления связи", async ({ page, context, baseURL }) => {
+  const player = await signIn(context, baseURL!, "offline-room@example.test", "local-offline-room-only");
 
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ ...viewport, height: 520 });
@@ -31,9 +37,14 @@ test("комната сохраняет коды без сети и подтве
   await demo.focus();
   await expect(demo).toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
 
-  await page.goto(`/games/${game}/room`);
+  await page.goto(`/games/${game}`);
+  const poll = page.waitForRequest(request => request.url().endsWith(`/api/games/${game}/room`));
+  await page.getByRole("link", { name: "Игровая комната" }).click();
   await expect(page.getByRole("heading", { name: "Проверка сигнала" })).toBeVisible();
+  expect((await poll).headers()["x-madzone-player"]).toBe(player);
+  const historyRequest = page.waitForRequest(request => request.url().endsWith(`/api/games/${game}/room?history=1`));
   await page.getByText("Открытые задания", { exact: true }).click();
+  expect((await historyRequest).headers()["x-madzone-player"]).toBe(player);
   const history = page.locator(".room-played-history");
   await history.getByText("1. Проверка сигнала", { exact: true }).click();
   await expect(history.getByText("Найдите контрольные коды.", { exact: true })).toBeVisible();
@@ -67,4 +78,29 @@ test("комната сохраняет коды без сети и подтве
   await page.getByRole("button", { name: "Проверить код" }).click();
   await expect(page.getByText("Этот код уже зачтён.")).toBeVisible();
   await expect(page.getByLabel("Коды этапа")).toContainText("2/3");
+  await page.getByLabel("Код", { exact: true }).fill("OF003");
+  await page.getByRole("button", { name: "Проверить код" }).click();
+  await expect(page.getByRole("heading", { name: "Маршрут пройден" })).toBeVisible();
+  await expect(page.getByLabel("Вклад игроков")).toContainText("Коды 3");
+  await page.getByRole("link", { name: "Итоги игры" }).click();
+  await expect(page.getByText("Игра ещё продолжается.")).toBeVisible();
+  // This fixture is also the operator, so it sees the provisional standings.
+  await expect(page.getByRole("table", { name: "Места экипажей" })).toContainText("Связь · приёмка");
+  await page.getByRole("link", { name: "В игровую комнату" }).click();
+  await expect(page.getByRole("heading", { name: "Маршрут пройден" })).toBeVisible();
+  await context.clearCookies();
+  await expect(page.getByRole("heading", { name: "Доступ к комнате закрыт" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByLabel("Вклад игроков")).toHaveCount(0);
+  await expect(page.getByText(/OF001/)).toHaveCount(0);
+});
+
+test("зрителю активной игры анонс не предлагает закрытую комнату", async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL!, "rating@example.test", "local-rating-only");
+  await page.goto(`/games/${game}`);
+  await expect(page.getByText("Комната открыта участникам утверждённого состава.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Игровая комната" })).toHaveCount(0);
+  expect((await page.request.get(`/api/games/${game}/room`)).status()).toBe(403);
+  expect((await page.request.get(`/api/games/${game}/room?history=1`)).status()).toBe(403);
+  await page.getByRole("link", { name: "К афише" }).click();
+  await expect(page).toHaveURL(/\/games$/);
 });

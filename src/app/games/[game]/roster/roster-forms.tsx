@@ -2,7 +2,8 @@
 
 import { useDialogMotion } from "@/components/use-dialog-motion";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { PlayerMark } from "@/components/player-mark";
 import { SelectField } from "@/components/select-field";
@@ -39,6 +40,8 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
   initialView: "members" | "guests";
 }) {
   const [view, setView] = useState(initialView);
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [pickedLead, setPickedLead] = useState("");
   const [selected, setSelected] = useState(() => roster.members.filter((member) => member.selected).map((member) => member.id));
   const [guests, setGuests] = useState(() => roster.guests.map(({ id }) => id));
@@ -187,7 +190,11 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, ha
         {hasStageCompletion && <StageLeadPicker members={[...roster.members.filter(member => selected.includes(member.id)), ...accepted]}
           picked={pickedLead} onPick={setPickedLead} disabled={pending} />}
         <Feedback state={state} />
-        {unresolvedGuests > 0 && <p className="form-note">Перед подтверждением дождитесь ответов гостей или уберите их из состава.</p>}
+        {unresolvedGuests > 0 && <>
+          <p className="form-note">Перед подтверждением дождитесь ответов гостей или уберите их из состава.</p>
+          <button type="button" className="button secondary" disabled={pending || refreshing}
+            onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Проверяем…" : "Проверить ответы гостей"}</button>
+        </>}
         <button className="button secondary" type="submit" name="intent" value="save" disabled={pending}>Сохранить черновик</button>
         <button className="button primary" type="submit" name="intent" value="lock"
           disabled={pending || confirmedCount < min || unresolvedGuests > 0}>Подтвердить состав</button>

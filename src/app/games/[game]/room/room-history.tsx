@@ -41,7 +41,7 @@ function HistoryStageRow({ game, entry }: { game: string; entry: HistoryStage })
   </details>;
 }
 
-export function RoomHistory({ game, stage, phase, locked }: { game: string; stage?: number; phase: string; locked: boolean }) {
+export function RoomHistory({ game, player, stage, phase, locked }: { game: string; player: string; stage?: number; phase: string; locked: boolean }) {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [history, setHistory] = useState<GameHistory | null>(null);
@@ -51,7 +51,7 @@ export function RoomHistory({ game, stage, phase, locked }: { game: string; stag
   useEffect(() => {
     if (!open) return;
     const request = new AbortController();
-    fetch(endpoint, { cache: "no-store",
+    fetch(endpoint, { cache: "no-store", headers: { "x-madzone-player": player },
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(6500)]) }).then(async response => {
       if (!response.ok) {
         if (!request.signal.aborted && (response.status === 401 || response.status === 403)) setHistory(null);
@@ -64,7 +64,7 @@ export function RoomHistory({ game, stage, phase, locked }: { game: string; stag
       }
     }).catch(() => { if (!request.signal.aborted) setFailed(true); });
     return () => request.abort();
-  }, [open, endpoint, stage, phase, locked, attempt]);
+  }, [open, endpoint, player, stage, phase, locked, attempt]);
 
   const opening = history?.stages.find(entry => entry.media.intro);
   return <details className="room-notification-settings room-played-history" onToggle={event => setOpen(event.currentTarget.open)}>

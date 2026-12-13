@@ -237,7 +237,6 @@ body:has(.work-shell) > .bottom-nav, .app-content:has(.work-shell) > .site-heade
 }
 .work-shell .ops-team:hover,.work-shell .ops-team[aria-current] { background:color-mix(in srgb,var(--accent) 8%,var(--page)); }
 .work-shell .ops-team-number { display:block; min-width:0; min-height:0; color:var(--subtle); background:none; font:inherit; font-size:12px; }
-.ops-table-cells,.ops-table-header { display:none; }
 .ops-stage-time { color:var(--subtle); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .ops-monitor-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
 .work-shell .ops-detail-banner { padding:0 0 14px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; }
@@ -277,7 +276,6 @@ body:has(.work-shell) > .bottom-nav, .app-content:has(.work-shell) > .site-heade
 .ops-message-preview img { height:36px; object-fit:contain; }
 .ops-recipient-count { color:var(--subtle); }
 .ops-journal-search input { width:min(100%,720px); }
-.ops-journal-columns { display:grid; grid-template-columns:minmax(0,1.27fr) minmax(0,1fr); gap:22px; }
 .work-shell .ops-event { border-bottom:1px solid var(--line); margin:0; }
 .work-shell .ops-event-card { text-align:left; font:inherit; border:0; border-radius:0; background:transparent; min-height:56px; width:100%; }
 .work-shell .ops-event-card:hover,.ops-event-card[aria-pressed="true"] { background:var(--surface); }
@@ -305,15 +303,6 @@ dialog.ops-incident-review::backdrop { background:rgb(0 0 0 / .67); }
   .work-shell .ops-clock .button { position:absolute; top:24px; right:158px; }
   .work-shell .ops-finish-toggle { position:absolute; top:24px; right:var(--work-edge); }
   .work-shell .ops-team-preview .ops-panel-back { display:none; }
-  .ops-monitor:not([data-dense="true"]) .ops-team,.ops-table-header { display:grid; grid-template-columns:minmax(120px,1fr) minmax(190px,1.5fr) 58px; }
-  .ops-table-header { gap:8px; padding:9px 10px; color:var(--subtle); font-size:11px; }
-  .ops-table-cells,.ops-table-header > span:nth-child(2) { display:grid; grid-template-columns:repeat(var(--ops-stages),minmax(0,1fr)); gap:3px; justify-items:center; }
-  .ops-table-cells > span { width:22px; height:22px; display:grid; place-items:center; border-radius:4px; background:var(--panel); }
-  .ops-table-cells > span[data-step="done"] { background:color-mix(in srgb,var(--accent) 15%,var(--page)); color:var(--accent); }
-  .ops-table-cells > span[data-step="current"] { background:var(--action); color:var(--action-text); }
-  .ops-team[data-delay="true"] .ops-table-cells > span[data-step="current"] { background:var(--color-warning); color:var(--page); }
-  .ops-table-cells svg { width:13px; height:13px; }
-  .ops-monitor:not([data-dense="true"]) :is(.ops-team > .ops-team-number,.ops-team > svg,.ops-team .progress-segments,.ops-team-stage) { display:none; }
   .work-shell .ops-message { grid-template-columns:minmax(330px,1.3fr) minmax(280px,1fr); column-gap:30px; }
   .ops-message > * { grid-column:1; }
   .ops-message > .ops-message-preview { grid-column:2; grid-row:1 / span 6; align-self:start; }
@@ -336,14 +325,12 @@ dialog.ops-incident-review::backdrop { background:rgb(0 0 0 / .67); }
   .work-shell .ops-finish-toggle { width:44px; overflow:hidden; font-size:0; justify-content:center; flex:none; }
   .ops-state,.work-shell .ops-counts { grid-column:1/-1; grid-row:auto; justify-self:stretch; }
   .work-shell .ops-counts { padding:8px 0; }
-  .ops-monitor,.ops-journal-columns { display:block; min-height:0; }
+  .ops-monitor { display:block; min-height:0; }
   .ops-team-preview { padding-top:14px; border:0; background:none; }
   .ops-console:not([data-view="team"]) .ops-team-preview,
   .ops-console[data-view="team"] :is(.ops-monitor-list,.ops-sidebar,.ops-tabs) { display:none; }
   .ops-monitor-list { padding-top:16px; }
   .ops-monitor-list input { width:144px; }
-  .ops-event-preview[data-explicit="false"] { display:none; }
-  .ops-event-preview { margin-top:12px; }
   .work-shell .ops-detail-actions { position:sticky; bottom:0; background:var(--page); padding-block:8px max(8px,env(safe-area-inset-bottom)); }
   .ops-control-form .ops-finish { top:180px; }
   dialog.ops-incident-review { width:100%; margin:auto 0 0; border-radius:20px 20px 0 0;

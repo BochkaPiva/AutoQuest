@@ -33,5 +33,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ game
   ]);
   if (snapshot.error?.code === "42501" || (!snapshot.error && !snapshot.data)) return reply({ error: "forbidden" }, 403);
   if (snapshot.error) return reply({ error: "unavailable" }, 503);
-  return reply({ workspace: snapshot.data, telegramDelivery: delivery?.error ? undefined : delivery?.data ?? [] });
+  return reply({ workspace: snapshot.data, telegramDelivery: delivery?.error ? undefined : delivery?.data ?? [],
+    deliveryFailed: Boolean(delivery?.error) });
 }

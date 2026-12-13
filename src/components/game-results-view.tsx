@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { WorkspaceLink } from "./workspace-transition";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { timeOnRoute, type GameResults, type ResultContribution } from "@/lib/game-results";
 import { playerHandle } from "@/lib/player-identity";
 import { PlayerMark } from "./player-mark";
@@ -12,19 +13,22 @@ import "./game-results-view.css";
 const decisionLabels: Record<string, string> = {
   incident_credit: "Ручной зачёт", incident_skip: "Этап снят", incident_time: "Время скорректировано",
   incident_disqualify: "Дисквалификация", incident_reinstate: "Команда возвращена",
+  incident_progress_credit: "Служебный зачёт", incident_threshold: "Снижение порога", incident_unlock: "Точка открыта",
 };
 
 export function GameResultsView({ results, back, children, contribution, contributionError }: {
   results: GameResults; back: string; children?: React.ReactNode; contribution?: ResultContribution | null; contributionError?: boolean;
 }) {
   const [view, setView] = useState<"ranking" | "contribution">("ranking");
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const own = results.standings.find(result => result.teamId === contribution?.teamId);
   const title = view === "contribution" ? "Личный вклад" : results.title;
   const date = contribution && new Intl.DateTimeFormat("ru", {
     day: "numeric", month: "long", timeZone: contribution.timeZone,
   }).format(new Date(contribution.startedAt));
   return <main className="frame results-frame" id="main" data-view={view}>
-    <WorkspaceLink href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />Итоги игры</WorkspaceLink>
+    <WorkspaceLink href={back} className="back-link results-back"><ArrowLeft aria-hidden="true" />В игровую комнату</WorkspaceLink>
     <header className="results-title">
       <div><h1>{title}</h1><p>{view === "contribution" ? contribution?.team : date ? `Итоги · ${date}` : "Итоги игры"}</p></div>
       {results.state === "confirmed" && <Link className="button secondary results-to-games" href="/games"><ArrowRight />К афише</Link>}
@@ -37,6 +41,12 @@ export function GameResultsView({ results, back, children, contribution, contrib
         : <p className="results-notice results-confirmed" role="status">{results.standings.length === 0 ? "Финишировавших экипажей нет."
           : "Результаты утверждены"}</p>}
     {contributionError && <p className="form-note error" role="status">Не удалось загрузить личный вклад.</p>}
+    {(results.state !== "confirmed" || contributionError) && <div className="results-refresh">
+      {results.state !== "confirmed" && !results.canOperate &&
+        <p className="form-note">Места и личный вклад появятся после утверждения итогов.</p>}
+      <button className="button secondary" type="button" disabled={refreshing}
+        onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Обновляем…" : "Обновить итоги"}</button>
+    </div>}
     {contribution && <nav className="results-tabs" aria-label="Итоги">
       <button type="button" aria-pressed={view === "ranking"} onClick={() => setView("ranking")}>Рейтинг</button>
       <button type="button" aria-pressed={view === "contribution"} onClick={() => setView("contribution")}>Личный вклад</button>
@@ -46,7 +56,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
     <h2>Таблица результатов</h2><table className="results-table">
       <caption className="visually-hidden">Места экипажей</caption>
       <thead><tr><th scope="col">Место</th><th scope="col">Команда</th><th scope="col">Время</th></tr></thead>
-      <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds, skippedCodes, stagePenaltySeconds, surrenderedStages, surrenderPenaltySeconds = 0 }) => {
+      <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds, skippedCodes, stagePenaltySeconds, surrenderedStages, surrenderPenaltySeconds = 0, timeAdjustment = 0 }) => {
         const skipPenaltySeconds = (stagePenaltySeconds ?? 0) - surrenderPenaltySeconds;
         return <tr key={teamId} data-own={teamId === contribution?.teamId}>
           <td>{String(place).padStart(2, "0")}</td><th scope="row">{name}
@@ -54,6 +64,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
           </th><td>{timeOnRoute(elapsedSeconds)}
             {skipPenaltySeconds > 0 && <small className="results-stage-detail">+{timeOnRoute(skipPenaltySeconds)} за сливы ({skippedCodes})</small>}
             {surrenderPenaltySeconds > 0 && <small className="results-stage-detail">+{timeOnRoute(surrenderPenaltySeconds)} за сдачу по таймеру</small>}
+            {timeAdjustment !== 0 && <small className="results-stage-detail">Поправка {timeAdjustment > 0 ? "+" : "−"}{timeOnRoute(Math.abs(timeAdjustment))}</small>}
           </td>
         </tr>;
       })}</tbody>
