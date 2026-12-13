@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ArrowRight, AtSign, Check, ChevronDown, ChevronLeft, LoaderCircle, MapPin, User } from "lucide-react";
+import { ArrowRight, AtSign, Check, ChevronDown, ArrowLeft, LoaderCircle, MapPin, User } from "lucide-react";
 import { EntryBack } from "@/components/entry-shell";
 import { normalizeHandle, type PlayerCity, type PlayerProfile } from "@/lib/player-identity";
 import type { EntryDocument } from "@/lib/supabase/entry-documents";
@@ -187,8 +187,8 @@ export function ProfileSetup({ next, welcome, profile, draftKey, documents }: {
   return <>
     <div className="entry-top">
       {step === 1 ? <EntryBack href={welcome} label="На главную" />
-        : <button className="entry-back" type="button" aria-label="На предыдущий шаг"
-          disabled={pending} onClick={goBack}><ChevronLeft aria-hidden="true" /><span>Назад</span></button>}
+        : <button className="mz-back" type="button" aria-label="На предыдущий шаг"
+          disabled={pending} onClick={goBack}><ArrowLeft aria-hidden="true" /><span>Назад</span></button>}
       {step === 1 && <form className="entry-switch" action={signOut} onSubmit={(event) => {
         if (!window.confirm("Сменить аккаунт? Черновик регистрации в этой вкладке будет удалён.")) {
           event.preventDefault();
@@ -217,7 +217,7 @@ export function ProfileSetup({ next, welcome, profile, draftKey, documents }: {
             <label htmlFor="setup-nickname" className="visually-hidden">Никнейм</label>
             <div className="entry-control">
               <AtSign aria-hidden="true" />
-              <input id="setup-nickname" className="entry-input" autoComplete="username" autoCapitalize="none"
+              <input id="setup-nickname" disabled={!ready} className="entry-input" autoComplete="username" autoCapitalize="none"
                 spellCheck={false} placeholder="NightShift" maxLength={25} value={draft.nickname}
                 onChange={(event) => setDraft({ ...draft, nickname: event.target.value })}
                 aria-describedby="nickname-rules" aria-invalid={Boolean(text && (!handle || status === "taken"))} />

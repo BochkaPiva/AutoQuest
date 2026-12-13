@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ChevronRight, MapPin, Pencil, Trophy, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronRight, MapPin, Pencil, Trophy, UsersRound } from "lucide-react";
+import { BackLink } from "@/components/back-link";
 import { PlayerAvatar } from "@/components/player-card";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
 import { historyDate, historyOutcomes, profileBanner, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
@@ -10,7 +11,7 @@ import { CopyHandle, OpenProfileSheet } from "./profile-overlays";
 
 export function ProfileTop({ back, title, action }: { back?: string; title?: string; action?: React.ReactNode }) {
   return <header className="dossier-top">
-    {back ? <Link className="profile-icon" href={back} aria-label="Назад"><ArrowLeft /></Link>
+    {back ? <BackLink href={back} />
       : <Link className="dossier-brand" href="/games" aria-label="MADZONE, афиша игр">
         <Image src="/brand/lockup.webp" alt="" width={198} height={25} />
       </Link>}

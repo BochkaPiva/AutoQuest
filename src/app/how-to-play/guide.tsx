@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import {
-  ArrowLeft, ArrowRight, ChevronRight, Flag, Focus, MapPin, Puzzle, ShieldCheck, UsersRound,
+  ArrowRight, ChevronRight, Flag, Focus, MapPin, Puzzle, ShieldCheck, UsersRound,
 } from "lucide-react";
 import styles from "./guide.module.css";
 
@@ -116,7 +117,7 @@ function ChapterContent({ slug }: { slug: Chapter["slug"] }) {
 
 export function Guide({ chapter }: { chapter?: Chapter }) {
   if (!chapter) return <main className={`frame inner ${styles.guide}`} id="main">
-    <Link href="/games" className="back-link"><ArrowLeft aria-hidden="true" />К афише</Link>
+    <BackLink href="/games" />
     <header className={styles.hero}>
       <div>
         <h1>Как играть</h1>
@@ -133,7 +134,7 @@ export function Guide({ chapter }: { chapter?: Chapter }) {
 
   const next = chapters[chapters.indexOf(chapter) + 1];
   return <main className={`frame inner ${styles.guide}`} id="main">
-    <Link href={guidePath} className="back-link"><ArrowLeft aria-hidden="true" />К оглавлению</Link>
+    <BackLink href={guidePath} />
     <div className={styles.chapterLayout}>
       <article className={styles.chapter}>
         <header><chapter.Icon aria-hidden="true" /><h1>{chapter.title}</h1></header>

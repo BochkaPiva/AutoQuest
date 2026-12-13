@@ -4,7 +4,7 @@ import { useDialogMotion } from "@/components/use-dialog-motion";
 
 import Image from "next/image";
 import Link from "next/link";
-import { WorkspaceLink } from "@/components/workspace-transition";
+import { BackLink } from "@/components/back-link";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type Ref } from "react";
 import { CodeInput, CrewClock, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
@@ -649,7 +649,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
     <section className="game-screen live-room" aria-label={`Игровая комната · ${room.teamName}`}>
       <header className="game-header">
         {miniApp ? <Link href="/mini-app/games" className="icon-button" aria-label="К афише"><Icon name="back" /></Link>
-          : <WorkspaceLink href={`/games/${game}`} className="icon-button" aria-label="К анонсу игры"><Icon name="back" /></WorkspaceLink>}
+          : <BackLink workspace href={`/games/${game}`} parents={[`/games/${game}/roster`, "/account", "/team", "/account/notifications", "/games"]} />}
         <p><strong data-workspace-heading>{room.title}</strong><small>Игровая комната</small></p>
         <span className="room-connection" data-status={connection}>
           {connection === "online" ? "Онлайн" : connection === "offline" ? "Нет связи" : "Доступ закрыт"}

@@ -18,6 +18,9 @@ export type PasswordState = { error?: string; notice?: string };
 export async function passwordEntry(next: string, method: "login" | "signup", _: PasswordState, form: FormData): Promise<PasswordState> {
   const nickname = normalizeHandle(form.get("nickname"));
   const password = form.get("password");
+  if (method === "signup" && typeof password === "string" && Buffer.byteLength(password, "utf8") > 72) {
+    return { error: "Пароль слишком длинный. Сократи его до 72 байт (примерно 36 букв кириллицы)." };
+  }
   if (!nickname || typeof password !== "string" || !password || Buffer.byteLength(password, "utf8") > 72) {
     return { error: "Проверь никнейм и пароль." };
   }

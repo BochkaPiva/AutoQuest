@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { SelectField } from "@/components/select-field";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { WorkspaceLink } from "@/components/workspace-transition";
+import { WorkspaceExit } from "@/components/workspace-exit";
 import { secondFactorUrl } from "@/lib/auth-destination";
 import { builderCityTitle, builderHasQuota, builderStatus, draftBuilderPath, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -22,9 +22,7 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
   return <main className="frame builder builder-index" id="main">
     <div className="workspace-library-top">
       <Brand linked={false} />
-      <div className="workspace-library-tools">
-        <WorkspaceLink className="button primary workspace-exit" href="/games" resume><ArrowLeft aria-hidden="true" />На платформу</WorkspaceLink>
-      </div>
+      <WorkspaceExit />
     </div>
     <h1>Конструктор игр</h1>
     {error ? <p className="builder-feedback" role="alert">Не удалось загрузить конструктор. <Link href="/operations/builder">Обновить</Link></p>

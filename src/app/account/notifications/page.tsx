@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { ArrowLeft } from "lucide-react";
 import { NoticeLink } from "@/components/notice-link";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { playerNotifications } from "@/lib/player-notifications";
@@ -20,9 +19,6 @@ export default async function NotificationsPage() {
   const [{ invites, notices, error }, preferences] = await Promise.all([playerNotifications(supabase),
     supabase.rpc("player_notice_preferences", { device: isGameId(device) ? device : undefined })]);
   return <main className="player-page notice-page" id="main">
-    <Link href="/account/settings" className="player-text-action notice-page-back" aria-label="Назад в настройки">
-      <ArrowLeft aria-hidden="true" />Настройки
-    </Link>
     <h1>Уведомления</h1>
     {preferences.data && !preferences.error ? <NoticeSettings initial={preferences.data as NoticePreferences} player={userId}
       publicKey={gamePushPublicKey()} telegramAvailable={commandNoticeChannels().telegram} />

@@ -11,7 +11,8 @@ import { normalizeHandle, playerHandle } from "@/lib/player-identity";
 import { PlayerMark } from "@/components/player-mark";
 import { findPlayerByHandle } from "@/app/player-lookup";
 import { addManagedCity, changeCityAccess } from "./actions";
-import { auditLabel } from "./control-data";
+import { countLabel } from "@/lib/count-label";
+import { auditLabel, journalDate, when } from "./control-data";
 import { RoleFields, roleTerm } from "./role-fields";
 import { ControlDialog } from "./control-interactions";
 import { AdminFactor } from "./admin-factor";
@@ -134,14 +135,15 @@ export function CityAccess({ city, owner, view, history, request }: {
       <h3>Журнал назначений</h3>
       {history === null ? <p className="form-note">Журнал недоступен.</p> : !history.length ? <p className="form-note">Записей пока нет.</p> :
         <ul>{history.map(event => <li key={event.id}><strong>{cityActions[event.action as CityAction] ?? auditLabel(event.action)}</strong>
-          <small>{[event.actor && `@${event.actor}`, event.player && `@${event.player}`, event.at.slice(0, 10)].filter(Boolean).join(" · ")}</small></li>)}</ul>}
+          <small>{[event.actor && `@${event.actor}`, event.player && `@${event.player}`].filter(Boolean).join(" → ")}</small>
+          <small><time dateTime={event.at}>{journalDate(event.at)} · {when(event.at, "Asia/Omsk", "time")} (Омск)</time></small></li>)}</ul>}
     </section>}
     <div className="city-access-counters">
-      <span>{city.teams.length} команд</span>
-      <span>{city.authors.length} картографов</span>
-      <span>{city.games.length} игр</span>
+      <span>{countLabel(city.teams.length, "команда", "команды", "команд")}</span>
+      <span>{countLabel(city.authors.length, "картограф", "картографа", "картографов")}</span>
+      <span>{countLabel(city.games.length, "игра", "игры", "игр")}</span>
     </div>
-    {view !== "history" && <form ref={form} className="city-access-form city-assignment-form" action={submit} aria-busy={pending}
+    {view === "assign" && <form ref={form} className="city-access-form city-assignment-form" action={submit} aria-busy={pending}
       onReset={event => event.preventDefault()}>
       <h3>Назначить игрока</h3>
       <input type="hidden" name="city" value={city.slug} />

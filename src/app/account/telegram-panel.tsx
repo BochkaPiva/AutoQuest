@@ -88,13 +88,13 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
     {!connected ? <>
       <section className="player-panel player-shum-panel">
         <Image src="/images/shum.webp" alt="" width={112} height={112} />
-        <h2>Будем на связи?</h2>
+        <h2>{waiting ? "Ждём подключения" : "Уведомления в Telegram"}</h2>
         <p>Приглашения в экипаж и напоминания об играх — в Telegram.</p>
         {actions}
       </section>
-      <aside className="player-panel"><strong>Как это работает</strong>
-        <p>Откроется бот MADZONE. После подтверждения вернись в приложение. Статус обновится после проверки связи.</p>
-      </aside>
+      {available && initial && <aside className="player-panel"><h2>Как подключить ШУМа</h2>
+        <p>Открой бота MADZONE и нажми Start. После подтверждения вернись сюда, чтобы проверить подключение.</p>
+      </aside>}
     </> : <>
       <section className="player-stack">
         <a className="player-shum-row" href={telegramBotUrl} target="_blank" rel="noopener noreferrer">

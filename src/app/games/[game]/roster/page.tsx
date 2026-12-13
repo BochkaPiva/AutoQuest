@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
@@ -35,8 +35,7 @@ export default async function RosterPage({ params, searchParams }: {
   return (
     <main className="roster-frame frame lineup-screen" id="main">
       <header className="roster-top">
-        <Link href={game ? `/games/${gameId}` : "/games"} className="back-link"><Icon name="back" />
-          <span><strong>Заявка на игру</strong><small>{game?.title ?? "Игры"}</small></span></Link>
+        <BackLink href={game ? `/games/${gameId}` : "/games"} parents={["/team", "/account/notifications"]} />
       </header>
       <div className="roster-intro">
         <h1>{roster?.lockedAt && game ? game.title : "Стартовый состав"}</h1>

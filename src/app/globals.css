@@ -176,26 +176,34 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   min-height: 48px;
   padding: 10px 16px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
-  font-weight: 635;
-  font-size: .92rem;
+  font-weight: 650;
+  font-size: .9rem;
   line-height: 1.25;
   text-align: center;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
 .button svg { width: 17px; height: 17px; }
-.button.primary { color: var(--action-text); background: var(--action); box-shadow: inset 0 -2px rgb(22 29 0 / .18); }
+.button.primary { color: var(--action-text); background: var(--action); }
 .button.secondary { color: var(--ink); background: var(--control); }
-.button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+@media (hover: hover) {
+  .button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+  .button.secondary:hover:not(:disabled) { background: var(--control-hover); }
+}
 .button.primary:active:not(:disabled) { background: var(--color-accent-pressed); }
-.button.secondary:hover:not(:disabled) { background: var(--control-hover); }
-.button:active:not(:disabled) { transform: translateY(1px); }
+.button.secondary:active:not(:disabled) { background: var(--color-control-pressed); }
+:is(.button, .entry-action, .player-button):focus-visible { outline-offset: 3px; }
 .button:disabled { opacity: .55; cursor: default; }
+:where(.live-room, .demo-run, .lineup-screen, .crew-frame, .announcement) .button:disabled {
+  opacity: 1;
+  background: var(--color-surface-elevated);
+  color: var(--subtle);
+}
 
 .how { padding: clamp(40px, 5.8vw, 76px) 0 42px; scroll-margin-top: 24px; }
 .how h2 { font-size: clamp(1.7rem, 3vw, 2.45rem); font-weight: 790; line-height: 1.13; letter-spacing: -.055em; }
@@ -237,6 +245,30 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
 }
 .back-link:hover { color: var(--accent); }
 .back-link svg { width: 16px; height: 16px; }
+
+:is(a, button).mz-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-height: 44px;
+  width: fit-content;
+  flex: none;
+  padding: 0 8px 0 0;
+  border: 0;
+  color: var(--v2-muted, var(--subtle));
+  background: transparent;
+  font: 550 14px/1.3 "Inter Variable", sans-serif;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+}
+:is(a, button).mz-back svg { width: 17px; height: 17px; stroke-width: 1.8; }
+:is(a, button).mz-back:is(:hover, :focus-visible) { color: var(--v2-text, var(--ink)); }
+:is(a, button).mz-back:active { color: var(--v2-accent-text, var(--accent)); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button).mz-back svg { transition: transform 150ms ease-out; }
+  :is(a, button).mz-back:hover svg { transform: translateX(-3px); }
+}
 .work-card {
   width: min(100%, 590px);
   margin-inline: auto;
@@ -356,7 +388,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   :is(.work-shell,.live-room,.results-frame,.lineup-screen,.crew-workspace,.announcement) :is(.button,.icon-button) {
     transition:background-color var(--duration-fast),border-color var(--duration-fast),color var(--duration-fast),transform var(--duration-fast) var(--ease-standard);
   }
-  :is(.work-shell,.live-room,.results-frame,.lineup-screen,.crew-workspace,.announcement) :is(.button,.icon-button):active:not(:disabled) { transform:scale(.985); }
+  .work-shell :is(.button,.icon-button):active:not(:disabled) { transform:scale(.985); }
   :is(.ops-incident-review,.room-map-dialog,.roster-guest-dialog,.city-dialog,.security-dialog)[open] { animation:surface-appear var(--duration-normal) var(--ease-standard) both; }
   .live-room .mascot-message { animation:surface-appear var(--duration-normal) var(--ease-standard) both; }
   @keyframes surface-appear { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }

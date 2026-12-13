@@ -86,7 +86,7 @@ test("комната сохраняет коды без сети и подтве
   await expect(page.getByText("Игра ещё продолжается.")).toBeVisible();
   // This fixture is also the operator, so it sees the provisional standings.
   await expect(page.getByRole("table", { name: "Места экипажей" })).toContainText("Связь · приёмка");
-  await page.getByRole("link", { name: "В игровую комнату" }).click();
+  await page.getByRole("link", { name: "Назад", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Маршрут пройден" })).toBeVisible();
   await context.clearCookies();
   await expect(page.getByRole("heading", { name: "Доступ к комнате закрыт" })).toBeVisible({ timeout: 10_000 });

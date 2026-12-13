@@ -94,7 +94,7 @@ export function TeamStageProgress({ game, team, snapshot, canAct, activeStage, c
           </details>}
           {canAct && !stage.gate && stage.status !== "removed" && <div className="ops-detail-actions">
             {stage.status === "active" && <Link className="button secondary" href={`?view=incident&team=${team}&stage=${stage.position}`}>Для экипажа</Link>}
-            <Link className="button secondary" href={`?view=incident&stage=${stage.position}`}>Для всего маршрута</Link>
+            <Link className="button secondary" href={`?view=incident&stage=${stage.position}&fromTeam=${team}`}>Для всего маршрута</Link>
           </div>}
         </div>}
       </li>;

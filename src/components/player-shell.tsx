@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
+import { BackLink, useParentPath } from "./back-link";
 import { NotificationPanel } from "./notification-panel";
 import { WorkspaceLink } from "./workspace-transition";
 
@@ -15,7 +16,7 @@ export const playerSections = [
 ] as const;
 
 export function isProfileV2(pathname: string) {
-  return /^\/account(?:\/(edit|settings|notifications|shum|security|delete))?$/.test(pathname) || pathname.startsWith("/players/");
+  return /^\/account(?:\/(edit|settings|notifications|shum|security|password|delete))?$/.test(pathname) || pathname.startsWith("/players/");
 }
 
 export function PlayerBrand() {
@@ -24,17 +25,25 @@ export function PlayerBrand() {
   </Link>;
 }
 
+function ProfileBack({ path }: { path: string }) {
+  const parent = useParentPath();
+  switch (path) {
+    case "/account": return parent === "/rating" ? <BackLink href="/rating" /> : <PlayerBrand />;
+    case "/account/settings": return <BackLink href="/account" workspace />;
+    case "/account/edit": return <BackLink href="/account" parents={["/account/settings"]} />;
+    case "/account/notifications": return <BackLink href="/account/settings" fromWorkspace="platform" />;
+    case "/account/security": return <BackLink href="/account/settings" />;
+    case "/account/password":
+    case "/account/delete": return <BackLink href="/account/security" />;
+    case "/account/shum": return <BackLink href="/account" parents={["/account/notifications", "/team"]} fromWorkspace="room" />;
+    default: return <BackLink href="/team" parents={["/rating", "/account"]} />;
+  }
+}
+
 export function PlayerHeader() {
   const pathname = usePathname();
   return <header className="player-shell-header" aria-label="Профиль и настройки">
-    {pathname === "/account" ? <PlayerBrand /> :
-      pathname === "/account/settings" ? <WorkspaceLink className="player-shell-back" href="/account">
-        <ChevronLeft aria-hidden="true" />Профиль</WorkspaceLink> :
-      pathname === "/account/security" ? <Link className="player-shell-back" href="/account/settings">
-        <ChevronLeft aria-hidden="true" />Настройки</Link> :
-      pathname === "/account/delete" ? <Link className="player-shell-back" href="/account/security">
-        <ChevronLeft aria-hidden="true" />Безопасность</Link> :
-      <Link className="player-shell-back" href="/account"><ChevronLeft aria-hidden="true" />Профиль</Link>}
+    <ProfileBack path={pathname} />
     <div className="player-shell-actions">
       <NotificationPanel className="player-shell-icon" />
       {pathname === "/account" && <WorkspaceLink className="player-shell-icon" aria-label="Настройки"

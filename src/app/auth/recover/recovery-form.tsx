@@ -13,6 +13,7 @@ export function RecoveryForm() {
   return <form className="entry-email-form" action={submit}>
     <div className="entry-step-content">
       <h1>Восстанови доступ</h1>
+      {!state.error && <p className="entry-lead">Проверим ссылку из сообщения ШУМа. Затем ты сможешь задать новый пароль.</p>}
       {state.error && <p className="entry-error" role="alert">{state.error}</p>}
       {state.error && <Link className="entry-text" href="/sign-in?method=recover">Запросить новую ссылку</Link>}
     </div>

@@ -61,6 +61,7 @@ declare
   flow_lead uuid := 'ee990000-0000-4000-8000-000000000005';
   flow_team uuid := 'ee990000-0000-4000-8000-000000000055';
   skip_request uuid := gen_random_uuid();
+  card_request uuid := gen_random_uuid();
   close_request uuid := gen_random_uuid();
   surrender_request uuid := gen_random_uuid();
   output jsonb;
@@ -185,6 +186,19 @@ begin
 
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.team_profile()->>'motto' = 'Тестовый девиз';
+  assert public.team_profile() @> '{"cover":"night","title":null,"finishes":0}';
+  assert public.manage_team(card_request,crew,'edit_card',motto => '{"cover":"route","motto":"Тестовый девиз"}') = 'ok';
+  assert public.manage_team(card_request,crew,'edit_card',motto => '{"cover":"factory"}') = 'ok';
+  assert public.team_profile() @> '{"cover":"route","motto":"Тестовый девиз"}';
+  begin
+    perform public.manage_team(gen_random_uuid(),crew,'edit_card',motto => '{"cover":"https://example.test/cover"}');
+    raise exception 'arbitrary team cover accepted';
+  exception when raise_exception then assert sqlerrm = 'invalid_cover'; end;
+  begin
+    perform public.manage_team(gen_random_uuid(),crew,'edit_card',motto => '{"cover":"factory","title":"signal"}');
+    raise exception 'unearned team title accepted';
+  exception when raise_exception then assert sqlerrm = 'invalid_title'; end;
+  assert public.team_profile() @> '{"cover":"route","title":null,"motto":"Тестовый девиз"}';
   perform set_config('request.jwt.claims',deputy_claims,true);
   assert public.team_join_workspace('Тестовый')->'teams'->0->>'id' = crew::text;
   assert public.apply_to_team(crew) = 'ok';
@@ -194,8 +208,16 @@ begin
   join_request := (public.team_join_workspace()->'incoming'->0->>'id')::uuid;
   assert public.answer_team_join(join_request,true) = 'ok';
   assert public.answer_team_join(join_request,true) = 'ok';
+  perform set_config('request.jwt.claims',deputy_claims,true);
+  begin
+    perform public.manage_team(gen_random_uuid(),crew,'edit_card',motto => '{"cover":"factory"}');
+    raise exception 'ordinary member edited team card';
+  exception when raise_exception then assert sqlerrm = 'not_captain'; end;
+  perform set_config('request.jwt.claims',player_claims,true);
   assert public.manage_team(gen_random_uuid(),crew,'promote',deputy) = 'ok';
   perform set_config('request.jwt.claims',deputy_claims,true);
+  assert public.manage_team(gen_random_uuid(),crew,'edit_card',motto => '{"cover":"factory","motto":"Тестовый девиз"}') = 'ok';
+  assert public.team_profile()->>'cover' = 'factory';
   assert madzone.captain_game_team() = crew;
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.manage_team(gen_random_uuid(),crew,'transfer',deputy) = 'ok';

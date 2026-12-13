@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Icon } from "@/components/icons";
 import { CodeInput, GameProgress, GameTimer, MascotMessage, TaskCard } from "@/components/game-parts";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
@@ -119,7 +120,7 @@ export function DemoGame() {
 
   return <section className="game-screen" aria-label="Демо-маршрут MADZONE">
     <header className="game-header">
-      <Link href="/games" className="icon-button" aria-label="К играм"><Icon name="back" /></Link>
+      <BackLink href="/games" parents={["/games/demo", "/how-to-play"]} />
       <p>Игра: {demoGameTitle}</p>
       <details className="game-menu">
         <summary className="icon-button" aria-label="Настройки демо"><Icon name="menu" /></summary>

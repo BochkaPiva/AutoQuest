@@ -403,6 +403,12 @@ begin
   assert public.season_player_ranking('omsk',season)->'own' @> '{"points":3,"codes":3,"riddles":0}';
   assert public.season_player_ranking('novosibirsk',season)->'own' = 'null'::jsonb;
   assert public.season_team_ranking('omsk',season)->'own' @> '{"points":10}';
+  update madzone.teams set captain_id = player where id = north;
+  assert public.team_profile()->>'finishes' = '1';
+  assert public.manage_team(gen_random_uuid(), north, 'edit_card', motto => '{"cover":"night","title":"signal"}') = 'ok';
+  assert public.team_profile()->>'title' = 'signal';
+  assert public.manage_team(gen_random_uuid(), north, 'edit_card', motto => '{"cover":"night","title":null}') = 'ok';
+  assert public.team_profile()->'title' = 'null'::jsonb;
   assert public.season_team_ranking('novosibirsk',season)->'own' = 'null'::jsonb;
   perform set_config('request.jwt.claim.sub', guest::text, true);
   assert public.season_player_ranking('omsk',season)->'own' @> '{"points":1,"codes":1,"riddles":0}';

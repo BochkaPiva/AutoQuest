@@ -14,7 +14,7 @@ export type AnnouncementStep = (typeof announcementSteps)[number]["value"];
 
 export const stageSteps = [
   { value: "task", label: "Задание", title: "Что делать на этапе", tip: "Игроки увидят это задание после открытия точки." },
-  { value: "point", label: "Точка и загадка", title: "Куда ехать", tip: "Без загадки точка открыта сразу. С загадкой можно принять несколько вариантов ответа." },
+  { value: "point", label: "Точка и загадка", compact: "Точка", title: "Куда ехать", tip: "Без загадки точка открыта сразу. С загадкой можно принять несколько вариантов ответа." },
   { value: "codes", label: "Коды", title: "Какие коды искать", tip: "Можно добавить коды вручную или сгенерировать сразу несколько по классам." },
   { value: "completion", label: "Сдача", title: "Как закончить этап", tip: "Порог определяет, сколько основных кодов нужно набрать. Для сложной точки можно включить сливы или сдачу по таймеру." },
   { value: "hint", label: "Подсказка", title: "Когда помочь экипажу", tip: "Подсказка может открыться во время загадки или уже на поиске кодов." },
@@ -32,7 +32,7 @@ const guides: Record<AnnouncementStep | StageTab | "route" | "run" | "finish", {
 
 export function FlowSteps<T extends string>({ label, steps, active, onChange }: {
   label: string;
-  steps: readonly { value: T; label: string }[];
+  steps: readonly { value: T; label: string; compact?: string }[];
   active: T;
   onChange: (value: T) => void;
 }) {
@@ -59,8 +59,10 @@ export function FlowSteps<T extends string>({ label, steps, active, onChange }: 
   }, [active, steps]);
   return <nav ref={nav} className="builder-flow-steps" aria-label={label}>
     <span className="builder-flow-capsule" aria-hidden="true" />
-    {steps.map(({ value, label }) => <button key={value} type="button" aria-current={active === value ? "step" : undefined}
-      onClick={() => onChange(value)}>{label}</button>)}
+    {steps.map(({ value, label, compact }) => <button key={value} type="button" aria-current={active === value ? "step" : undefined}
+      aria-label={compact ? label : undefined} onClick={() => onChange(value)}>
+      {compact ? <><span className="builder-flow-full">{label}</span><span className="builder-flow-compact">{compact}</span></> : label}
+    </button>)}
   </nav>;
 }
 

@@ -5,7 +5,8 @@ import { Fragment, type ReactNode } from "react";
 import { PlayerMark } from "@/components/player-mark";
 import { avatarUrl } from "@/lib/player-card";
 import { teamPictureUrl } from "@/lib/team-moderation";
-import { controlUrl, type ControlSection } from "./control-shell";
+import { controlPages, controlUrl, type ControlSection } from "./control-shell";
+import { countLabel } from "@/lib/count-label";
 import { eventTitle, handle, journalDate, journalZone, statusLabels, together, when, type Catalog, type ControlCity, type ControlRow, type Overview } from "./control-data";
 
 export function StatusLabel({ state, label }: { state?: string | null; label?: string }) {
@@ -95,7 +96,7 @@ export function OverviewPanel({ overview, city, reviewCount, launches, cityFilte
         <div className="command-cards">
           {(city ? [city] : overview.cities.slice(0, 4)).map(entry => <Link className="command-card-row" key={entry.slug}
             href={controlUrl("cities", { city: entry.slug })}><Building2 /><span><strong>{entry.name}</strong>
-              <small>{entry.admin ? handle(entry.admin) : "Комендант не назначен"}</small></span><small>{entry.players} игроков</small><ChevronRight /></Link>)}
+              <small>{entry.admin ? handle(entry.admin) : "Комендант не назначен"}</small></span><small>{countLabel(entry.players, "игрок", "игрока", "игроков")}</small><ChevronRight /></Link>)}
           {!overview.cities.length && <div className="command-card-row"><Building2 /><span>Города ещё не добавлены</span></div>}
         </div>
       </section>
@@ -126,7 +127,20 @@ function catalogCells(row: ControlRow, section: CatalogSection): ReactNode[] {
 export function CatalogList({ section, data, selected, fields, page, size }: {
   section: CatalogSection; data: Catalog; selected?: string; fields: Record<string, string | undefined>; page: number; size: number;
 }) {
-  if (!data.rows.length) return <EmptyState>{Object.values(fields).some(Boolean) ? "По этим фильтрам записей нет." : "Записей пока нет."}</EmptyState>;
+  if (!data.rows.length) {
+    const filtered = Object.entries(fields).some(([key, value]) => key !== "tab" && value);
+    const Icon = controlPages[section].icon;
+    const empty = {
+      games: "Игр пока нет", history: "В журнале пока нет записей", teams: "Экипажей пока нет", players: "Игроков пока нет",
+      requests: fields.tab ? "Рассмотренных заявок пока нет" : "Нет заявок на рассмотрении",
+      game_review: fields.tab ? "Рассмотренных маршрутов пока нет" : "Нет маршрутов на проверке",
+    };
+    return <div className="control-empty-cities"><Icon aria-hidden="true" />
+      <strong>{page > 1 ? "На этой странице нет записей" : filtered ? "По этим фильтрам записей нет." : empty[section]}</strong>
+      {(page > 1 || filtered) && <a className="control-button" href={controlUrl(section, page > 1 ? fields : { tab: fields.tab })}>
+        {page > 1 ? "На первую страницу" : "Сбросить фильтры"}</a>}
+    </div>;
+  }
   const pages = Math.ceil(data.total / size);
   return <><table className="control-table control-catalog-table" data-section={section} role="table">
     <thead><tr>{columns[section].map(label => <th scope="col" key={label}>{label}</th>)}<th scope="col"><span className="sr-only">Открыть</span></th></tr></thead>
@@ -148,7 +162,7 @@ export function CatalogList({ section, data, selected, fields, page, size }: {
               : section !== "games" && <EntityMark row={row} section={section} />}
             <span><strong>{main}</strong>{(section === "players" || section === "games" || section === "game_review") && <small className="control-desktop">{meta}</small>}
               <small className="control-mobile">{mobileMeta}</small>
-              {section === "games" && <small className="control-mobile">{gameType(row)} · {row.entries ?? 0} заявок</small>}
+              {section === "games" && <small className="control-mobile">{gameType(row)} · {countLabel(row.entries ?? 0, "заявка", "заявки", "заявок")}</small>}
             </span></>}
         </Link></th>
         {catalogCells(row, section).map((cell, index) => <td role="cell" key={index} data-cell={index}>{cell}</td>)}

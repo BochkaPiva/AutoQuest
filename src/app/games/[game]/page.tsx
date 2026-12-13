@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
@@ -21,7 +21,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
     supabase.rpc("game_roster_workspace", { game: gameId }),
   ]);
   if (response?.error) return <main className="frame inner game-page-error" id="main">
-    <Link href="/games" className="back-link"><Icon name="back" />К играм</Link>
+    <BackLink href="/games" />
     <h1>Анонс игры</h1>
     <form className="games-load-error" action={`/games/${gameId}`}>
       <p className="form-note error" role="alert">Не удалось загрузить анонс.</p>
@@ -53,7 +53,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
         <Image src="/images/announcement-night.webp" alt="" fill
           sizes="(max-width: 850px) 100vw, (max-width: 1280px) 60vw, 740px" preload />
         <div className="announcement-top">
-          <Link className="announcement-back icon-button" aria-label="К играм" href="/games"><Icon name="back" /></Link>
+          <BackLink className="announcement-back" href="/games" parents={["/team", "/account/notifications", "/operations/builder", "/operations/admin"]} />
         </div>
         <div className="announcement-title announcement-mobile-title">
           <span>{kind}</span>

@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { AlertTriangle, ChevronLeft, LockKeyhole, LogOut } from "lucide-react";
+import { BackLink } from "@/components/back-link";
+import { AlertTriangle, LockKeyhole } from "lucide-react";
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
+import { WorkspaceExit } from "@/components/workspace-exit";
 import { WorkspaceLink } from "@/components/workspace-transition";
 
 export function DispatchShell({ builder, children }: { builder?: boolean; children: ReactNode }) {
@@ -13,16 +15,14 @@ export function DispatchShell({ builder, children }: { builder?: boolean; childr
         <Link href="/operations" aria-current="true">Запуски</Link>
         {builder && <WorkspaceLink href="/operations/builder">Конструктор</WorkspaceLink>}
       </nav>
-      <WorkspaceLink href="/games" resume className="button primary dispatch-exit" aria-label="На платформу">
-        <LogOut size={16} /><span>На </span>платформу
-      </WorkspaceLink>
+      <WorkspaceExit />
     </header>
     <div className="dispatch-body">{children}</div>
   </main>;
 }
 
 export function DispatchBack({ href = "/operations", label = "Запуски", title }: { href?: string; label?: string; title?: string }) {
-  return <Link href={href} scroll={!href.startsWith("?")} className="dispatch-back"><ChevronLeft size={16} />{label}{title && <span>/ {title}</span>}</Link>;
+  return <BackLink href={href} scroll={!href.startsWith("?")} className="dispatch-back" label={label} title={title} />;
 }
 
 export function DispatchProblem({ denied = false, retry = "?", catalog = false, protocol = false }: {

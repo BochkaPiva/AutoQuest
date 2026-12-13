@@ -7,6 +7,7 @@ import {
   createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition,
   type ComponentProps, type ReactNode,
 } from "react";
+import { scrollContainer } from "./navigation-scroll";
 import { workspaceFor } from "@/lib/workspace-path";
 import { coverSweep, revealSweep, shiftProgress, shiftTiming } from "./z-sweep";
 import { WorkspaceLoadingSignal } from "./workspace-loading";
@@ -37,11 +38,6 @@ export function AuthWorkspaceArrival({ href }: { href: string }) {
     return () => cancelAnimationFrame(frame);
   }, [navigate]);
   return <Link ref={anchor} className="button secondary" href={href}>Открыть MADZONE</Link>;
-}
-
-function scrollContainer() {
-  const content = document.querySelector<HTMLElement>(".app-content");
-  return content && getComputedStyle(content).overflowY === "auto" ? content : window;
 }
 
 function focusWorkspace() {
@@ -170,7 +166,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
       setNotice({ text: "Нет связи. Повтори переход после подключения.", error: true });
       return true;
     }
-    if (start === "platform" && end !== "room" && end !== "settings") {
+    if ((start === "platform" || start === "settings") && end !== "platform" && end !== "room" && end !== "settings") {
       const scroll = scrollContainer();
       retreat.current = { href: location.pathname + location.search + location.hash,
         top: scroll instanceof HTMLElement ? scroll.scrollTop : scroll.scrollY };

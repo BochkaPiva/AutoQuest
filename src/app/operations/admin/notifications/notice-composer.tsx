@@ -63,9 +63,9 @@ export function NoticeComposer({ workspace, channels }: {
         const response = await previewNotice(values);
         if (response.result === "ready" && response.id && response.counts) {
           setReview({ id: response.id, counts: response.counts });
-          requestAnimationFrame(() => previewHeading.current?.focus());
         } else setResult(response.result);
       } catch { setResult("unavailable"); }
+      requestAnimationFrame(() => previewHeading.current?.focus());
     });
   }
 
@@ -105,7 +105,7 @@ export function NoticeComposer({ workspace, channels }: {
               ...availableGames.map(game => ({ value: game.id, label: game.title }))]} disabled={pending || Boolean(sent)} />}
           {!editorial && !availableGames.length && <p className="control-muted">В этом городе пока нет игры для выбранной аудитории.</p>}
           <label htmlFor="notice-title">Заголовок</label>
-          <input id="notice-title" className="field" placeholder="Например, открыта запись на ночной маршрут"
+          <input id="notice-title" className="field" placeholder="Открыта запись на игру"
             value={values.title} onChange={event => update({ title: event.target.value })} minLength={3} maxLength={80} required />
           <label htmlFor="notice-body">Текст</label>
           <textarea id="notice-body" className="field" rows={6} placeholder="Что произошло и что нужно сделать игроку"
@@ -145,6 +145,7 @@ export function NoticeComposer({ workspace, channels }: {
           {countsView(review.counts)}
           <MissingSubscriptions counts={review.counts} push={values.push} telegram={values.telegram} />
           {review.counts.deferred > 0 && <p className="control-muted">Уведомлений после тихих часов: {review.counts.deferred}.</p>}
+          <button type="button" className="control-button" disabled={pending} onClick={() => formHeading.current?.focus()}>Изменить сообщение</button>
           <button type="button" className="control-button is-primary" disabled={pending} onClick={confirm}>
             <Send aria-hidden="true" />{pending ? "Отправляем…" : "Отправить сообщение"}
           </button>

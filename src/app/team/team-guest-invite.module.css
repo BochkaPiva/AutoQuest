@@ -1,0 +1,32 @@
+.help { color: var(--v2-muted); }
+.games { list-style: none; margin: 8px 0 0; padding: 0; }
+.games li + li { border-top: 1px solid var(--v2-line); }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+button.row {
+  min-height: 56px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+button.row:hover, button.row:active { background: var(--control); }
+button.row:focus-visible { outline-offset: -2px; }
+.row svg { width: 17px; height: 17px; color: var(--v2-muted); }
+.row svg:last-child { margin-left: auto; }
+.row small { display: block; color: var(--v2-muted); margin-top: 2px; }
+.row :global(.player-mark) { flex-shrink: 0; }
+.nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.nav button { cursor: pointer; }
+.confirmation { overflow-wrap: anywhere; }
+.confirmation strong { color: var(--v2-accent-text); }

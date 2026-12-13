@@ -1,8 +1,5 @@
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { BackLink } from "@/components/back-link";
 
 export function EntryBack({ href, label }: { href: string; label: string }) {
-  return <Link className="entry-back" href={href} aria-label={label}>
-    <ChevronLeft aria-hidden="true" /><span>{label}</span>
-  </Link>;
+  return <BackLink href={href} label={label} />;
 }
