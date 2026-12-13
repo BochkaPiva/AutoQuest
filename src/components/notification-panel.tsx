@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, ChevronRight, Inbox, Settings, X } from "lucide-react";
+import Image from "next/image";
+import { Bell, ChevronRight, Settings, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { PlayerNotice } from "@/lib/command-notifications";
-import type { CrewInviteNotification } from "@/lib/player-notifications";
+import type { CrewInviteNotification, NotificationSnapshot } from "@/lib/player-notifications";
+import { ClearNotifications } from "./clear-notifications";
+import { NoticeMeta } from "./notice-meta";
 import { NoticeLink } from "./notice-link";
 import { useDialogMotion } from "./use-dialog-motion";
 
@@ -22,6 +25,7 @@ export function NotificationPanel({ className }: { className: string }) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [invites, setInvites] = useState<CrewInviteNotification[]>([]);
   const [notices, setNotices] = useState<PlayerNotice[]>([]);
+  const [snapshot, setSnapshot] = useState<NotificationSnapshot>();
 
   function load() {
     request.current?.abort();
@@ -32,10 +36,11 @@ export function NotificationPanel({ className }: { className: string }) {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5200)]) })
       .then(async response => {
         if (!response.ok) throw new Error("notifications");
-        const data = await response.json() as { invites: CrewInviteNotification[]; notices: PlayerNotice[] };
+        const data = await response.json() as { invites: CrewInviteNotification[]; notices: PlayerNotice[]; snapshot: NotificationSnapshot };
         if (controller.signal.aborted) return;
         setInvites(data.invites);
         setNotices(data.notices ?? []);
+        setSnapshot(data.snapshot);
         setState("ready");
       }).catch(() => { if (!controller.signal.aborted) setState("error"); });
   }
@@ -122,21 +127,29 @@ export function NotificationPanel({ className }: { className: string }) {
           {state === "loading" && <p role="status">Загружаем уведомления…</p>}
           {state === "error" && <div role="status"><p>Не удалось загрузить уведомления.</p>
             <button type="button" className="button secondary" onClick={load}>Повторить</button></div>}
-          {state === "ready" && (invites.length || notices.length ? <>
+          {state === "ready" && (invites.length || notices.length ?
             <ul>{invites.map(invite => <li key={invite.id}>
-              <Link href="/team#crew-invites" onNavigate={followLink}><span><small>Приглашение</small><strong>{invite.teamName} приглашает тебя</strong></span>
+              <Link href="/team#crew-invites" onNavigate={followLink}><span><NoticeMeta /><strong>{invite.teamName} приглашает тебя</strong></span>
                 <ChevronRight aria-hidden="true" />
               </Link>
-            </li>)}{notices.map(notice => <li key={notice.id}>
-              <NoticeLink notice={notice.id} href={notice.scope === "game_review" ? notice.path : `/account/notifications#notice-${notice.id}`} onNavigate={followLink}>
-                <span><small>{notice.scope === "game_review" ? notice.title : notice.read ? "Командование" : "Новое сообщение"}</small>
-                  <strong>{notice.scope === "game_review" ? notice.body : notice.title}</strong></span>
+            </li>)}{notices.map(notice => <li key={notice.receiptId ?? notice.id}>
+              <NoticeLink notice={notice.receiptId ?? notice.id} href={notice.scope === "game_review" ? notice.path : `/account/notifications#notice-${notice.id}`} onNavigate={followLink}>
+                <span><NoticeMeta notice={notice} /><strong>{notice.title}</strong>
+                  {notice.scope === "game_review" && <span className="notification-summary">{notice.body}</span>}</span>
                 <ChevronRight aria-hidden="true" />
               </NoticeLink>
             </li>)}</ul>
-            <Link className="section-guide" href="/account/notifications" onNavigate={followLink}>Все уведомления</Link>
-          </> : <p className="notification-empty" role="status"><Inbox aria-hidden="true" />Новых уведомлений нет</p>)}
+          : <p className="notification-empty" role="status"><Image alt="" width={64} height={62} src="/images/shum/waiting.png" />Новых уведомлений нет</p>)}
         </div>
+        {state === "ready" && <footer className="notification-footer">
+          <Link href="/account/notifications" onNavigate={followLink}>Все уведомления<ChevronRight aria-hidden="true" /></Link>
+          {snapshot && (invites.length > 0 || notices.length > 0) && <ClearNotifications snapshot={snapshot}
+            onClear={() => {
+              if (!panel.current?.open) return;
+              heading.current?.focus({ preventScroll: true });
+              load();
+            }} />}
+        </footer>}
       </div>
     </dialog>
   </>;

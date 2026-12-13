@@ -62,6 +62,8 @@ jobs:
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/player-progression.sql
       - name: Verify notification recipients and administrative factor freshness
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/command-notifications.sql
+      - name: Verify game review notifications and resubmission
+        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/game-review-notifications.sql
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

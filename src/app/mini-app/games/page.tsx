@@ -1,12 +1,13 @@
+import { gameCover } from "@/lib/game-covers";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronDown, MapPin, Radio } from "lucide-react";
+import { ArrowRight, ChevronDown, MapPin } from "lucide-react";
 import { gameDate, gameTime, type Announcement } from "@/lib/game-registration";
 import { loadMiniCatalog, readMiniSession } from "@/lib/telegram-mini-server";
 
 function Fixture({ game }: { game: Announcement }) {
   return <li className="mini-fixture">
-    <span className="mini-fixture-icon">{game.phase === "live" ? <Radio aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}</span>
+    <Image className="mini-fixture-cover" src={gameCover(game).src} alt="" width={64} height={48} />
     <div><h3>{game.title}</h3>
       <p>{game.city.name} · {gameDate(game)}, {gameTime(game)}</p>
     </div>
@@ -16,7 +17,7 @@ function Fixture({ game }: { game: Announcement }) {
 
 function JoinedGame({ game, first }: { game: Announcement; first: boolean }) {
   return <article className="mini-live">
-    <Image src="/images/announcement-night.webp" alt="" fill sizes="(max-width: 720px) 100vw, 680px"
+    <Image src={gameCover(game).src} alt="" fill sizes="(max-width: 720px) 100vw, 680px"
       loading={first ? "eager" : undefined} fetchPriority={first ? "high" : undefined} />
     <div className="mini-live-copy">
       <p className="mini-live-status"><i aria-hidden="true" />Игра идёт</p>

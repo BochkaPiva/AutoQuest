@@ -64,22 +64,7 @@
 .builder textarea { resize: vertical; }
 .builder-media { min-width: 0; }
 .builder-check { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; font-size: .88rem; cursor: pointer; }
-.builder input[type="checkbox"] {
-  appearance: none; display: inline-grid; place-content: center; flex: none;
-  width: 21px; height: 21px; margin: 0; border: 1px solid var(--subtle);
-  border-radius: 6px; background: var(--control); color: var(--action-text); cursor: inherit;
-}
-.builder input[type="checkbox"]::before {
-  content: ""; width: 10px; height: 6px; border: solid currentColor; border-width: 0 0 2px 2px;
-  rotate: -45deg; translate: 0 -1px; visibility: hidden;
-}
-.builder input[type="checkbox"]:checked { background: var(--action); border-color: var(--action); }
-.builder input[type="checkbox"]:checked::before { visibility: visible; }
-.builder input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (forced-colors: active) {
-  .builder input[type="checkbox"] { appearance: auto; }
-  .builder input[type="checkbox"]::before { display: none; }
-}
+.builder input[type="checkbox"] { margin: 0; }
 .builder-grid-two { display: grid; gap: 12px; align-items: end; }
 .builder-section-row, .builder-actions, .builder-recovery { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
 .builder-section-row { justify-content: space-between; }
@@ -262,17 +247,40 @@ body:has(.builder-app) > .bottom-nav, .app-content:has(.builder-app) > .site-hea
 .builder-app .builder-grid-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .builder-app .builder-grid-two :is(input[type="number"],select) { font-variant-numeric: tabular-nums; }
 .builder-card-review { display: grid; gap: 19px; }
-.builder-card { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.builder-card-cover { position: relative; min-height: 124px; height: clamp(135px, 28vw, 240px); background: #17191c; }
-.builder-card-cover img { object-fit: cover; object-position: center 57%; }
-.builder-card-copy { display: grid; gap: 10px; padding: clamp(16px, 4vw, 26px); }
-.builder-card-copy > p:first-child { color: var(--subtle); font-size: 13px; font-weight: 620; }
-.builder-app .builder-card-copy h3 { font-size: clamp(24px, 5vw, 38px); }
-.builder-card-copy ul { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0; margin: 0; list-style: none; }
-.builder-card-copy li { display: flex; align-items: center; gap: 7px; color: var(--subtle); }
-.builder-card-copy svg { width: 15px; height: 15px; }
+.builder-card-review .game-catalog-results { grid-template-columns: minmax(0, 1fr); max-width: 590px; }
+.builder-game-covers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.builder-game-covers button {
+  position: relative;
+  min-height: 58px;
+  aspect-ratio: 1.8;
+  width: 100%;
+  border-radius: 12px;
+  border: 0;
+  padding: 0;
+  background: var(--surface);
+  color: var(--action-text);
+  cursor: pointer;
+}
+.builder-game-covers img { object-fit: cover; border-radius: inherit; }
+.builder-game-covers button[aria-pressed=true] { outline: 2px solid var(--accent); }
+.builder-game-covers button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.builder-game-covers button svg {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  stroke-width: 3;
+  border-radius: 50%;
+  background: var(--action);
+}
 .builder-card-summary { color: var(--subtle); white-space: pre-wrap; overflow-wrap: anywhere; }
-.builder-card-facts { margin: 0; }
+.builder-card-facts { margin: 0; scroll-margin-top: 20px; }
 .builder-card-facts > div {
   display: grid; grid-template-columns: minmax(106px, .7fr) minmax(0, 1fr); gap: 12px; padding: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -334,12 +342,19 @@ button.builder-file-open { cursor: pointer; }
 .builder-file + .builder-muted { margin-top: 7px; }
 .builder-run-screen .game-timer { padding: 0; text-align: left; background: transparent; }
 .builder-run-screen .game-timer div { font-size: clamp(32px, 8vw, 46px); margin: 4px 0 0; }
-.builder-preview-progress { display: grid; gap: 6px; font-size: 12px; color: var(--subtle); }
-.builder-preview-progress .progress-segments { height: 7px; gap: 4px; }
-.builder-preview-progress .progress-segments > span[data-state="current"] {
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 45%, var(--page));
+.builder-preview-progress { display: grid; gap: 10px; font-size: 13px; color: var(--subtle); }
+.builder-run-completion {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
+.builder-run-completion > .builder-section-row { font-size: 14px; color: var(--subtle); }
+.builder-run-completion strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.builder-run-completion > .builder-secondary { justify-content: space-between; }
+.builder-run-completion > .builder-secondary span { color: var(--color-warning); font-size: 13px; }
+.builder-run-completion > .builder-primary { margin-top: 4px; }
 .builder-preview-stage form { margin-top: 4px; }
 .builder-preview-feedback:empty { display: none; }
 .builder-hint-control {
@@ -582,11 +597,11 @@ button.builder-file-open { cursor: pointer; }
 .builder-run-finish .builder-shum { position: absolute; inset: -14px 0 auto auto; }
 .builder-run-finish h3 { padding-inline-end: 90px; }
 .builder-run-finish > p { padding-inline-end: 78px; }
-.builder-run-point { position: relative; padding-top: 9px; }
-.builder-run-point::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent);
-  clip-path: polygon(0 100%, 2% 0, 100% 0, 98% 100%);
-}
+.builder-run-point { padding-top: 6px; }
+.builder-run-screen .builder-run-point h3 { font-size: clamp(20px, 3vw, 25px); letter-spacing: -.025em; }
+.builder-run-point .builder-preview-point svg { color: var(--accent); }
+.builder-run-point .builder-preview-maps a { flex: 1; }
+.builder-run-point > .builder-primary { width: 100%; margin-top: 4px; justify-content: space-between; }
 .builder-run-task .room-code-classes:empty { display: none; }
 @media (max-width: 520px) {
   .builder-app .builder-schedule-grid { grid-template-columns: minmax(0, 1fr); }
@@ -603,7 +618,6 @@ button.builder-file-open { cursor: pointer; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .builder-flow-capsule { transition: transform 280ms var(--ease-standard), width 280ms var(--ease-standard); }
-  .builder-run-point::before { animation: builder-point-open 300ms var(--ease-standard) both; }
   .builder-flow-heading > div, .builder-flow-body:not([hidden]) { animation: builder-step-in 220ms var(--ease-standard) both; }
   .builder-shum img { animation: builder-shum-land 430ms var(--ease-standard) both; }
   .builder-shum[open] img { animation: builder-shum-reply 360ms var(--ease-standard) both; }
@@ -616,5 +630,4 @@ button.builder-file-open { cursor: pointer; }
   }
   @keyframes builder-shum-reply { 45% { transform: translateY(-4px) rotate(-5deg); } }
   @keyframes builder-shum-peek { from { opacity: 0; transform: translate(10px, 12px) rotate(9deg); } }
-  @keyframes builder-point-open { from { clip-path: polygon(0 100%, 2% 0, 10% 0, 8% 100%); } }
 }

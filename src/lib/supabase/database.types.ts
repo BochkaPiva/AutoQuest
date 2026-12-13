@@ -80,6 +80,9 @@ export type Database = {
               "chat": string,"game": string,"job": string,"kind": string,"lease": string,"message": string
             }[]
                            },
+"clear_player_notifications":
+{ Args: { "invites": (string)[],"receipts": (string)[] }; Returns: undefined
+                           },
 "command_catalog":
 { Args: { "city"?: string,"item"?: string,"kind"?: string,"page_offset"?: number,"page_size"?: number,"search"?: string,"section": string,"since"?: string,"state"?: string,"until_date"?: string }; Returns: Json
                            },
@@ -286,6 +289,9 @@ export type Database = {
                            },
 "player_notice_preferences":
 { Args: { "device"?: string }; Returns: Json
+                           },
+"player_notification_inbox":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "player_stats":
 { Args: Record<PropertyKey, never>; Returns: Json

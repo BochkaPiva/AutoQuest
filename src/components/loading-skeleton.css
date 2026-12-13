@@ -17,14 +17,36 @@
 .skeleton-list > .skeleton-row { min-height: 57px; padding: 8px; border-bottom: 1px solid var(--line); }
 .skeleton-list .skeleton-row > :last-child { flex: 1; }
 .skeleton-avatar { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
-.skeleton-game { min-height: clamp(360px, 42vw, 504px); padding: clamp(18px, 3vw, 40px); display: grid; gap: 18px; align-content: end; }
+.skeleton-game { padding: clamp(18px, 2.4vw, 32px); display: grid; gap: 18px; align-content: end; }
+.game-catalog-results .skeleton-game::before { content: none; }
 .skeleton-game .skeleton-title { height: 32px; }
 .skeleton-profile-photo { display: grid; align-content: end; padding: 16px var(--dossier-pad); }
 .skeleton-profile-photo .skeleton-stack { width: min(60%, 220px); }
 .skeleton-profile-photo .skeleton-avatar { width: clamp(80px, 26vw, 128px); height: auto; aspect-ratio: 1; border-radius: 18px; }
 .skeleton-profile-summary { padding: 14px var(--dossier-pad); }
 .skeleton-profile-summary .skeleton-panel { padding: 14px; }
-.skeleton-team-hero { position: relative; padding: 18px; }
-.skeleton-team-hero .skeleton-title { position: absolute; bottom: 40px; left: 18px; }
+.player-hero-loading .dossier-portrait-button { cursor: default; }
+.player-hero-loading .player-hero-actions .skeleton-button { height: 44px; }
+.player-profile-own .skeleton-progress { min-height: 38px; }
+.skeleton-progress .skeleton-bone:first-child { height: 28px; }
+.player-profile-stats .skeleton-stack { justify-items: center; padding-block: 4px; gap: 6px; }
+.player-profile-stats .skeleton-title { height: 24px; }
+.skeleton-section .skeleton-button { height: 64px; }
+.account-menu .loading-skeleton { --shimmer-base: var(--v2-raised); }
+.account-menu .loading-skeleton .player-row { padding-right: 39px; }
+.account-menu .loading-skeleton .player-row-icon svg { visibility: hidden; }
+.account-menu .loading-skeleton .player-row-text { gap: 8px; }
+.account-menu .loading-skeleton .player-row-text:has(strong) { gap: 2px; }
+.account-menu .loading-skeleton :is(strong, small) {
+  color: transparent;
+  background: linear-gradient(var(--v2-raised) 0 0) 0 center / 100% 65% no-repeat;
+  width: fit-content;
+}
+.account-menu .loading-skeleton .skeleton-button { height: 48px; }
+@media (min-width: 900px) {
+  .player-hero-loading .player-hero-actions .skeleton-button { height: 48px; }
+  .player-profile-own .skeleton-progress { min-height: 39px; }
+  .player-profile-stats .skeleton-title { height: 33px; }
+}
 @keyframes skeleton-sweep { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .skeleton-bone::after { animation: none; } }

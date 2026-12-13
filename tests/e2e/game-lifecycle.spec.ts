@@ -10,11 +10,13 @@ test("от пустого маршрута через независимую п�
   test.setTimeout(180_000);
   const review = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
   const crew = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const teammate = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const second = await teammate.newPage();
   const reviewer = await review.newPage();
   const player = await crew.newPage();
   const title = `Проверка маршрута ${randomUUID().slice(0, 6)}`;
   const errors: string[] = [];
-  for (const tab of [page, reviewer, player]) tab.on("pageerror", error => errors.push(error.message));
+  for (const tab of [page, reviewer, player, second]) tab.on("pageerror", error => errors.push(error.message));
   try {
     await signInFixture(context, baseURL!, "offline-room@example.test", "local-offline-room-only");
     await login(review, baseURL!, "reviewer", true);
@@ -24,6 +26,13 @@ test("от пустого маршрута через независимую п�
     await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
     const draft = page.url().split("/").pop();
     await page.getByLabel("Название игры", { exact: true }).fill(title);
+    const covers = page.getByRole("group", { name: "Обложка игры" });
+    await expect(covers.getByRole("button", { pressed: true })).toHaveCount(1);
+    await covers.getByRole("button", { name: "Промзона" }).click();
+    await button(page, "Вернуть автовыбор").click();
+    await covers.getByRole("button", { name: "Набережная" }).click();
+    await expect(covers.getByRole("button", { name: "Набережная" })).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: info.outputPath("covers.png"), animations: "disabled" });
     await button(page, "Старт").click();
     // Omsk fixture, UTC+6. Leave between 60 and 120 seconds for real registration.
     const start = new Date(Date.now() + (6 * 60 + 2) * 60_000).toISOString().slice(0, 16);
@@ -77,13 +86,38 @@ test("от пустого маршрута через независимую п�
     const announce = page.getByRole("link", { name: "Открыть анонс" });
     await expect(announce).toBeVisible();
     const path = (await announce.getAttribute("href"))!;
-    await player.goto(path);
+    await player.goto("/games?city=omsk");
+    const published = player.getByRole("article", { name: title, exact: true });
+    await expect(published.locator("img")).toHaveAttribute("src", /night-city[.]webp/);
+    await published.getByRole("link", { name: "Подробнее" }).click();
+    await expect(player).toHaveURL(path);
+    await expect(player.locator(".announcement-hero img")).toHaveAttribute("src", /night-city[.]webp/);
     await player.getByRole("link", { name: "Подать заявку" }).click();
     for (const member of ["crew_ui_captain", "crew_ui_deputy"]) {
       await player.getByRole("checkbox", { name: new RegExp(member) }).check();
     }
+    await expect(player.getByText("Кто сдаёт локации")).toHaveCount(0);
+    await expect(player.locator("label.roster-player").last()).toHaveCSS("outline-style", "none");
+    await player.screenshot({ path: info.outputPath("lineup.png"), fullPage: true });
+    await player.setViewportSize({ width: 1440, height: 900 });
+    await player.screenshot({ path: info.outputPath("lineup-wide.png") });
+    await player.setViewportSize({ width: 390, height: 844 });
     await button(player, "Подтвердить состав").click();
     await expect(player.getByText("Состав подтверждён")).toBeVisible();
+    await signInFixture(teammate, baseURL!, "crew_ui_deputy@example.test", "local-crew-editor-only");
+    await second.goto(path + "/room");
+    await expect(second.getByRole("timer")).toContainText("сек");
+    await expect(second.locator(".start-team li")).toHaveCount(2);
+    await expect(second.locator(".start-scene img")).toHaveAttribute("src", /night-city[.]webp/);
+    const download = second.waitForEvent("download");
+    await button(second, "В календарь").click();
+    expect((await download).suggestedFilename()).toBe("madzone.ics");
+    for (const width of [320, 390, 1440]) {
+      await second.setViewportSize({ width, height: 844 });
+      expect(await second.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await second.screenshot({ path: info.outputPath("wait-" + width + ".png"), fullPage: true });
+    }
+    await second.setViewportSize({ width: 390, height: 844 });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("link", { name: "Пульт игры" }).click();
     await expect(page.getByText("Регистрация ещё открыта")).toBeVisible();
@@ -120,9 +154,17 @@ test("от пустого маршрута через независимую п�
       await button(player, "Проверить код").click();
       await expect(player.getByLabel("Коды этапа")).toContainText(`${index + 1}/3`);
     }
+    const checkCode = (await button(player, "Проверить код").boundingBox())!;
+    const submitStage = (await button(player, "Сдать локацию").boundingBox())!;
+    expect(submitStage.y - checkCode.y - checkCode.height).toBeGreaterThan(32);
     await player.screenshot({ path: info.outputPath("room.png"), fullPage: true });
-    await button(player, "Сдать локацию").click();
-    await button(player, "Подтвердить").click();
+    await expect(button(player, "Сдать локацию")).toBeEnabled();
+    await expect(second.locator(".start-room")).toHaveCount(0);
+    await button(second, "К поиску кодов").click();
+    await expect(button(second, "Сдать локацию")).toBeEnabled({ timeout: 12_000 });
+    await button(second, "Сдать локацию").click();
+    await button(second, "Подтвердить").click();
+    await expect(second.getByText("Маршрут пройден").first()).toBeVisible();
     await expect(page.locator(".ops-monitor-list").getByText("Финиш", { exact: true })).toBeVisible({ timeout: 12_000 });
     await button(page, "Завершить игру").click();
     await button(page, "Завершить").click();
@@ -160,6 +202,15 @@ test("от пустого маршрута через независимую п�
     await expect(player.getByText("Контрольное решение по времени")).toBeVisible();
     await player.screenshot({ path: info.outputPath("player-results.png"), fullPage: true });
     await page.screenshot({ path: info.outputPath("operator-results.png") });
+    await page.goto("/account");
+    await button(page, "Уведомления").click();
+    const panel = page.getByRole("dialog", { name: "Уведомления" });
+    const approved = panel.getByRole("link").filter({ hasText: title });
+    await expect(approved).toContainText("Игра опубликована");
+    await expect(approved).toHaveAttribute("href", path);
+    await page.screenshot({ path: info.outputPath("approval-notice.png") });
+    await approved.click();
+    await expect(page).toHaveURL(path);
     expect(errors).toEqual([]);
   } catch (error) {
     for (const [name, tab] of [["author", page], ["review", reviewer], ["player", player]] as const) {
@@ -167,6 +218,7 @@ test("от пустого маршрута через независимую п�
     }
     throw error;
   } finally {
+    await teammate.close();
     await review.close();
     await crew.close();
   }

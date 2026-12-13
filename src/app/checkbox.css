@@ -1,0 +1,32 @@
+/* Native input semantics and keyboard controls, including self-contained forms. */
+@media (forced-colors: none) {
+  input[type="checkbox"]:not([role="switch"]) {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    min-height: 0;
+    padding: 0;
+    flex: none;
+    cursor: pointer;
+    border-radius: 6px;
+    border: 1.5px solid color-mix(in srgb, var(--subtle) 65%, transparent);
+    background-color: var(--control);
+    color: var(--action-text);
+    transition: background-color .16s ease, border-color .16s ease;
+  }
+  input[type="checkbox"]:not([role="switch"])::before {
+    content: "";
+    width: 10px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-1px) rotate(-45deg) scale(0);
+    transition: transform .16s ease-out;
+  }
+  input[type="checkbox"]:not([role="switch"]):checked { background-color: var(--action); border-color: var(--action); }
+  input[type="checkbox"]:not([role="switch"]):checked::before { transform: translateY(-1px) rotate(-45deg) scale(1); }
+  input[type="checkbox"]:not([role="switch"]):disabled { opacity: .55; cursor: default; }
+  input[type="checkbox"]:not([role="switch"]):focus-visible { outline-offset: 3px; }
+}

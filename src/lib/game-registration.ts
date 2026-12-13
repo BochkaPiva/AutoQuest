@@ -1,4 +1,5 @@
 export type Announcement = {
+  coverPath?: string | null;
   id: string;
   title: string;
   summary: string;
@@ -18,12 +19,10 @@ export type GuestStatus = "pending" | "accepted" | "declined";
 
 export type RosterWorkspace = {
   registrationOpen: boolean;
-  hasStageCompletion?: boolean;
   captainRoster: {
     teamName: string;
     hasDraft: boolean;
     lockedAt: string | null;
-    stageLeadId?: string | null;
     members: { id: string; nickname: string | null; selected: boolean; isCaptain: boolean }[];
     guests: { id: string; nickname: string | null; status: GuestStatus }[];
     lineup: { id: string; nickname: string | null; isGuest: boolean }[];

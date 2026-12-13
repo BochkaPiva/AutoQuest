@@ -73,7 +73,7 @@ export default async function SignIn({ searchParams }: {
               </p>}
             </div>
           </div>}
-        <EntryDocuments />
+        <EntryDocuments from={showEmail ? "email" : passwordMethod ?? "sign-in"} />
     </EntryLayout>
   );
 }

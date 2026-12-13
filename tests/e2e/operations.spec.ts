@@ -81,7 +81,7 @@ test("панель уведомлений остаётся поверх теку
     const panel = page.getByRole("dialog", { name: "Уведомления" });
     await expect(panel).toBeVisible();
     await expect(page).toHaveURL(/\/account$/);
-    await expect(panel.getByRole("status")).toHaveText("Новых уведомлений нет");
+    await expect(panel.locator(".notification-empty, .notification-items > ul")).toBeVisible();
     const settings = panel.getByRole("link", { name: "Настройки уведомлений" });
     const close = panel.getByRole("button", { name: "Закрыть уведомления" });
     await page.keyboard.press("Tab");
@@ -125,7 +125,7 @@ test("медленный переход раскрывает фон без пр�
   await expect(loading).toHaveCount(0);
 });
 
-test("конструктор сохраняет очередь правок и разрешает конфликт без перезагрузки", async ({ page, context }) => {
+test("конструктор сохраняет очередь правок и разрешает конфликт без перезагрузки", async ({ page, context }, info) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/games");
   const builder = page.getByRole("link", { name: "Организовать игру" });
@@ -226,6 +226,9 @@ test("конструктор сохраняет очередь правок и �
   await page.getByRole("button", { name: "Карточка", exact: true }).click();
   await expect(page.getByRole("region", { name: "Подготовка к игре" })).toContainText("Центр Омска");
   await expect(page.getByRole("region", { name: "Предпросмотр афиши" })).toContainText("300 мин");
+  const card = page.locator(".builder-card-review .game-card");
+  await expect(card.locator("img")).toHaveAttribute("src", /night-/);
+  await card.screenshot({ path: info.outputPath("builder-card.png"), animations: "disabled" });
   await page.goBack();
   await expect(page.getByLabel("Принимать бонусы с пройденных этапов до конца игры")).toBeChecked();
 
@@ -300,6 +303,8 @@ test("конструктор сохраняет очередь правок и �
   await preview.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(preview.getByRole("link", { name: "2ГИС" })).toHaveAttribute("href", "https://2gis.ru/omsk");
   await expect(preview.getByRole("link", { name: "Яндекс Карты" })).toHaveCount(0);
+  await expect(preview.locator(".route-steps [data-step=current]")).toHaveText("1");
+  await page.locator(".builder-run-screen").screenshot({ path: info.outputPath("point.png"), animations: "disabled" });
   await preview.getByRole("button", { name: "К поиску кодов" }).click();
   await expect(preview.getByRole("button", { name: /Подсказка 1/ })).toHaveCount(0);
   await preview.getByRole("button", { name: /Подсказка 2/ }).click();
@@ -307,7 +312,21 @@ test("конструктор сохраняет очередь правок и �
   await expect(preview.getByRole("button", { name: "Сдать локацию" })).toBeDisabled();
   await preview.getByRole("textbox", { name: "Код" }).fill("TEST1");
   await preview.getByRole("button", { name: "Проверить код" }).click();
-  await preview.getByRole("button", { name: "Слить один код" }).click();
+  const skip = preview.getByRole("button", { name: "Слить один код" });
+  const check = preview.getByRole("button", { name: "Проверить код" });
+  const complete = preview.getByRole("button", { name: "Сдать локацию" });
+  const checkBox = (await check.boundingBox())!;
+  const skipBox = (await skip.boundingBox())!;
+  expect(skipBox.y - checkBox.y - checkBox.height).toBeGreaterThan(32);
+  expect((await complete.boundingBox())!.y).toBeGreaterThan(skipBox.y + skipBox.height);
+  await skip.click();
+  const confirmSkip = preview.getByRole("dialog", { name: "Слить один код" });
+  await expect(confirmSkip).toContainText("Штраф +3 мин");
+  await confirmSkip.getByRole("button", { name: "Отмена" }).click();
+  await expect(complete).toBeDisabled();
+  await expect(preview.getByText(/Сливов использовано/)).toHaveCount(0);
+  await skip.click();
+  await confirmSkip.getByRole("button", { name: "Подтвердить" }).click();
   await expect(preview.getByText("Сливов использовано: 1. Штраф +3 мин.")).toBeVisible();
   await preview.getByRole("button", { name: "Сдать локацию" }).click();
   await expect(preview.getByText("Этап пройден")).toBeVisible();
@@ -330,10 +349,12 @@ test("конструктор сохраняет очередь правок и �
   await page.getByRole("button", { name: "Начать прогон с начала" }).click();
   await preview.getByRole("textbox", { name: "Ответ" }).fill("Вокзал");
   await preview.getByRole("button", { name: "Проверить ответ" }).click();
+  await page.locator(".builder-run-screen").screenshot({ path: info.outputPath("route.png"), animations: "disabled" });
   await preview.getByRole("button", { name: "К поиску кодов" }).click();
   await preview.getByRole("textbox", { name: "Код" }).fill("TEST1");
   await preview.getByRole("button", { name: "Проверить код" }).click();
-  await preview.getByRole("button", { name: "Слить один код" }).click();
+  await skip.click();
+  await confirmSkip.getByRole("button", { name: "Подтвердить" }).click();
   await preview.getByRole("button", { name: "Сдать локацию" }).click();
   await preview.getByRole("button", { name: "Следующий этап" }).click();
   await expect(preview.getByRole("heading", { name: "Площадка у радиовышки · копия" })).toBeVisible();

@@ -1,4 +1,4 @@
-:is(body:has(.player-shell-header), .bottom-nav-v2, .player-dialog) {
+:is(body:has(.site-header[data-profile]), .bottom-nav-v2, .player-dialog) {
   --v2-canvas: light-dark(#f4f5f7, #101114);
   --v2-surface: light-dark(#fff, #1a1c20);
   --v2-raised: light-dark(#e9ebef, #25282e);
@@ -13,31 +13,14 @@
   --v2-ease: cubic-bezier(.22, .8, .25, 1);
 }
 
-body:has(.player-shell-header) {
+body:has(.site-header[data-profile]) {
   background: var(--v2-canvas);
   color: var(--v2-text);
   font: 400 14px/1.5 var(--v2-font);
 }
 
-.player-shell-header {
-  position: sticky;
-  top: 0;
-  z-index: 8;
-  height: 64px;
-  padding-inline: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: color-mix(in srgb, var(--v2-canvas) 96%, transparent);
-}
-
-.player-shell-brand { display: flex; align-items: center; min-height: 44px; }
-.player-shell-brand img { width: 132px; height: auto; }
-:root[data-theme="light"] .player-shell-brand img { filter: brightness(.12); }
-@media (prefers-color-scheme: light) {
-  :root[data-theme="system"] .player-shell-brand img { filter: brightness(.12); }
-}
-.player-shell-actions { display: flex; margin-inline-start: auto; }
+.profile-return { display: flex; padding-inline: 20px; align-items: center; min-height: 44px; }
+.profile-return:empty { display: none; }
 .player-shell-icon {
   display: inline-grid;
   place-items: center;
@@ -253,7 +236,7 @@ button.player-text-action { cursor: pointer; }
 .player-profile-grid .profile-copy .profile-icon svg { width: 15px; height: 15px; }
 .player-hero-actions { display: flex; gap: 8px; margin-top: 13px; }
 .player-hero-actions > * { flex: 1; min-width: 0; }
-.player-hero-actions .player-button { width: 100%; padding-inline: 7px; font-size: 12px; }
+.player-hero-actions .player-button { width: 100%; padding: 6px 7px; font-size: 12px; }
 .player-hero-actions { color-scheme: dark; }
 .player-hero-actions .player-button:disabled { color: #c1c3c9; }
 .player-hero-actions .form-note { margin-top: 4px; color: #ffb1ad; }
@@ -356,7 +339,7 @@ button.player-text-action { cursor: pointer; }
   .player-settings-session { width: fit-content; min-width: 206px; }
 }
 .sign-out-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.player-page.account-detail, .player-shell-header:has(+ .account-detail) { max-width: 560px; margin-inline: auto; }
+.player-page.account-detail, .profile-return:has(+ .account-detail) { max-width: 560px; margin-inline: auto; }
 .player-delete-panel a { text-decoration: underline; text-underline-offset: 3px; color: var(--v2-text); }
 .player-delete-panel .account-limit { margin: 0; padding: 12px; border-radius: 10px; color: var(--v2-warning); background: color-mix(in srgb, var(--v2-warning) 10%, transparent); }
 .player-delete-panel .account-confirm-hint { color: var(--v2-muted); font-weight: 400; }
@@ -413,20 +396,19 @@ body:has(.player-dialog[open]) { overflow: hidden; }
 .player-button-secondary:active:not(:disabled) { background: var(--color-control-pressed); }
 .player-button-danger:active:not(:disabled) { background: light-dark(#f4c2bf, #673234); }
 @media (width > 700px) {
-  .player-shell-header:has(.player-shell-brand), .player-shell-actions { display: none; }
-  .player-shell-header {
+  .profile-return {
     position: static;
     width: calc(100% - 48px);
     margin-inline: auto;
     height: auto;
     padding: 10px 0 0;
   }
-  .player-shell-header:has(+ .notice-page) { max-width: 776px; }
-  .player-shell-header:has(.mz-back) + .player-page { padding-top: 0; }
+  .profile-return:has(+ .notice-page) { max-width: 776px; }
+  .profile-return:has(.mz-back) ~ .player-page { padding-top: 0; }
   .player-page { width: calc(100% - 48px); margin-inline: auto; padding: 20px 0 36px; }
 }
 @media (width > 950px) {
-  .player-page, .player-shell-header { width: min(1190px, calc(100% - 88px)); }
+  .player-page, .profile-return { width: min(1190px, calc(100% - 88px)); }
 }
 @media (min-width: 900px) {
   .player-page > h1 { font-size: 36px; line-height: 43px; margin: 4px 0 24px; }
@@ -469,7 +451,7 @@ body:has(.player-dialog[open]) { overflow: hidden; }
   .player-dialog-heading { margin-bottom: 10px; }
 }
 @media (max-width: 359px) {
-  .player-page, .player-shell-header { padding-inline: 16px; }
+  .player-page, .profile-return { padding-inline: 16px; }
   .player-profile-grid .dossier-portrait-button { width: 55px; border-radius: 18px; }
   .player-profile-grid .dossier-person h1 { font-size: 18px; }
   .player-hero-actions .player-button { font-size: 11px; }

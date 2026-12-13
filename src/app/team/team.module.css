@@ -4,22 +4,27 @@
   .workspace :global(.crew-hero) { min-height: clamp(240px, 22vw, 290px); }
   .workspace :global(.crew-side) { border-radius: var(--radius-lg); }
 }
+.workspace .loadingCover { background: var(--surface); }
+.workspace .loadingCover::after { display: none; }
+.workspace .loadingCrest, .editor .loadingCrest { width: clamp(46px, 13vw, 60px); height: auto; aspect-ratio: 1; border-radius: var(--radius-md); }
+.workspace .loadingCount { width: 52px; height: 20px; margin-bottom: 5px; }
+.workspace .loadingTotal { width: 76px; }
+.workspace .loadingAvatar { width: 34px; height: 34px; border-radius: 50%; }
+.workspace .loadingXp { width: 46px; }
 .coverTools {
   position: absolute;
   inset: 12px 12px auto auto;
   z-index: 2;
-  display: flex;
-  gap: 4px;
 }
-.gear, .coverTools :global(.header-utility) {
+.gear {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  border: none;
+  border: 1px solid #ffffff24;
   border-radius: 50%;
   color: #fff;
-  background: #101114b8;
+  background: #10111499;
   backdrop-filter: blur(12px);
   cursor: pointer;
 }

@@ -11,7 +11,7 @@ export type StageAction = "complete" | "skip_code" | "surrender";
 export type StageCompletionState = {
   threshold: number; found: number; skipped: number; skipRemaining: number; skipPenaltySeconds: number;
   credited?: number; originalThreshold?: number | null;
-  surrenderRemaining: number | null; surrenderPenaltySeconds?: number; isLead: boolean;
+  surrenderRemaining: number | null; surrenderPenaltySeconds?: number;
 };
 export type LiveStageHint = { id: string; position: number; remaining: number; text: string | null; media: GameMedia | null };
 export type StageActionResult = "ok" | "format" | "request_conflict" | "forbidden" | "unavailable" | "stage_changed"
@@ -43,6 +43,11 @@ export type LiveStage = {
 export type LiveRoom = {
   title: string;
   teamName: string;
+  waiting?: {
+    duration: number; city: string; timeZone: string; coverPath: string | null;
+    meeting: string | null; lat: number | null; lng: number | null;
+    players: { nickname: string | null; guest: boolean; captain: boolean }[];
+  };
   phase: "waiting" | "active" | "paused" | "stopped" | "finished" | "expired" | "disqualified";
   runPhase?: "waiting" | "active" | "paused" | "stopped" | "expired";
   disqualificationReason?: string;

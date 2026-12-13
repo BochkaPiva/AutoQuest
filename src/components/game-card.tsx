@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "./icons";
 
-export type GameStatus = "open" | "closed" | "registered" | "soon" | "active" | "finished" | "demo";
+export type GameStatus = "open" | "closed" | "registered" | "soon" | "active" | "finished" | "demo" | "preview";
 
 const statusNames: Record<GameStatus, string> = {
   open: "Регистрация открыта",
@@ -12,13 +12,14 @@ const statusNames: Record<GameStatus, string> = {
   active: "В игре",
   finished: "Завершена",
   demo: "Демо",
+  preview: "Предпросмотр",
 };
 
 export function GameCard({ title, status, image, href, date, time, location, teams, taskCount, action = "Подробнее", summary }: {
   title: string;
   status?: GameStatus;
-  image?: string;
-  href?: string;
+  image: string;
+  href: string;
   summary?: string;
   date?: string;
   time?: string;
@@ -28,7 +29,7 @@ export function GameCard({ title, status, image, href, date, time, location, tea
   action?: string;
 }) {
   return <article className="game-card" data-status={status} aria-label={title}>
-    {image && <Image src={image} alt="" fill sizes="(max-width: 700px) 100vw, 580px" />}
+    <Image src={image} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 50vw, 590px" />
     <div className="game-card-content">
       <div className="game-card-labels"><span className="game-type">Автоквест</span>{status && <span className="game-status">{statusNames[status]}</span>}</div>
       <h2>{title}</h2>
@@ -40,8 +41,7 @@ export function GameCard({ title, status, image, href, date, time, location, tea
         {taskCount !== undefined && <li><Icon name="flag" />Заданий: {taskCount}</li>}
       </ul>}
       {summary && <p>{summary}</p>}
-      {href ? <Link href={href} className="button primary">{action}<Icon name="arrow" /></Link>
-        : <span className="button primary">{action}<Icon name="arrow" /></span>}
+      <Link href={href} className="button primary">{action}<Icon name="arrow" /></Link>
     </div>
   </article>;
 }

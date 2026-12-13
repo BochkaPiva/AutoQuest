@@ -1,5 +1,6 @@
 "use client";
 
+import { gameCover } from "@/lib/game-covers";
 import { useEffect, useState } from "react";
 import { CityFilter } from "@/components/city-filter";
 import { GameCard } from "@/components/game-card";
@@ -66,7 +67,7 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
     <div className="game-catalog-results" id="game-catalog-results">
       {visibleGames.length > 0 && <section className="game-list" aria-label="Игры по городу и статусу">
         {visibleGames.map((game) => (
-          <GameCard key={game.id} title={game.title} href={`/games/${game.id}`}
+          <GameCard key={game.id} image={gameCover(game).src} title={game.title} href={`/games/${game.id}`}
             status={game.phase === "live" ? "active" : game.phase === "finished" ? "finished" : game.registrationOpen ? "open" : "closed"}
             date={`${gameDate(game)} · ${game.city.name}`} time={gameTime(game)} />
         ))}

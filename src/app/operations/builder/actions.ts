@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { queueCommandNoticeDelivery } from "@/lib/command-notice-delivery";
 import { draftBuilderPath } from "@/lib/game-builder";
 import { isGameId } from "@/lib/game-registration";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -78,6 +79,7 @@ export async function publishBuilderDraft(draft: string, version: number) {
   if (!isGameId(draft) || !Number.isSafeInteger(version) || version < 1) return { error: message("builder_invalid_payload") } as const;
   const { data, error } = await supabase.rpc("game_builder_publish", { draft, expected_version: version });
   if (error || !isGameId(data)) return { error: message(error?.message, error?.details), conflict: error?.message === "builder_conflict" } as const;
+  queueCommandNoticeDelivery();
   for (const path of ["/games", "/operations", "/operations/builder", draftBuilderPath(draft)]) revalidatePath(path);
   return { gameId: data } as const;
 }

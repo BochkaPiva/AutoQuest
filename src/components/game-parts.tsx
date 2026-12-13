@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { Icon } from "./icons";
 import type { CrewClockState } from "@/lib/live-game-room";
@@ -35,13 +36,32 @@ export function GameProgress({ completed, current, total }: { completed: number;
   </div>;
 }
 
-export function StageSegments({ completed, current, total, label }: {
+export function StageSegments({ completed, current, total, label, steps }: {
+  steps?: boolean;
   completed: number;
   current?: number;
   total: number;
   label: string;
 }) {
   if (total < 1) return null;
+  if (steps && current) {
+    // Limit numbered stops so even a 99-stage route fits on a narrow phone.
+    const count = Math.min(total, 5);
+    const start = Math.max(1, Math.min(current - 2, total - count + 1));
+    return <div className="route-steps" role="progressbar" aria-label={label}
+      aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}
+      aria-valuetext={`Пройдено ${completed} из ${total}. Этап ${current}`}>
+      {start > 1 && <span aria-hidden="true">…</span>}
+      {Array.from({ length: count }, (_, index) => {
+        const step = start + index;
+        const done = step <= completed;
+        return <span key={step} data-step={done ? "done" : step === current ? "current" : "pending"} aria-hidden="true">
+          {done ? <Check /> : step}
+        </span>;
+      })}
+      {start + count <= total && <span aria-hidden="true">…</span>}
+    </div>;
+  }
   const compact = total > 24;
   const currentCount = current === completed + 1 && completed < total ? 1 : 0;
   const sections = [

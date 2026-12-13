@@ -4,11 +4,12 @@ import type { PlayerNotice } from "@/lib/command-notifications";
 
 type PlayerClient = Awaited<ReturnType<typeof requirePlayer>>["supabase"];
 export type CrewInviteNotification = { id: string; teamName: string };
+export type NotificationSnapshot = { player: string; inviteIds: string[]; receiptIds: string[] };
+type Inbox = { invites: CrewInviteNotification[]; notices: PlayerNotice[]; receiptIds: string[] };
 
 export async function playerNotifications(supabase: PlayerClient, signal?: AbortSignal) {
-  const crew = supabase.rpc("team_workspace");
-  const feed = supabase.rpc("player_notice_feed");
-  const [teams, notices] = await Promise.all([signal ? crew.abortSignal(signal) : crew, signal ? feed.abortSignal(signal) : feed]);
-  const invites = (teams.data as { invites?: CrewInviteNotification[] } | null)?.invites ?? [];
-  return { invites, notices: (notices.data ?? []) as PlayerNotice[], error: teams.error ?? notices.error };
+  const query = supabase.rpc("player_notification_inbox");
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
+  const inbox = data as Inbox | null;
+  return { invites: inbox?.invites ?? [], notices: inbox?.notices ?? [], receiptIds: inbox?.receiptIds ?? [], error };
 }

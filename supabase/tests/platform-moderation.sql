@@ -264,6 +264,12 @@ begin
   payload := jsonb_set(jsonb_set(payload,'{stages,0,media}',jsonb_build_object('task',jsonb_build_object(
     'id',reusable_task_medium,'mime','image/png','bytes',50))),'{stages,1,media}',jsonb_build_object('task',jsonb_build_object(
     'id',reusable_task_medium,'mime','image/png','bytes',50)));
+  assert public.game_builder_check(draft,1,payload);
+  begin
+    perform public.game_builder_save(draft,1,payload || '{"cover":"/images/game-covers/other.jpg"}'::jsonb);
+    raise exception 'arbitrary cover accepted';
+  exception when raise_exception then assert sqlerrm = 'builder_invalid_payload'; end;
+  payload := payload || '{"cover":"night-city"}'::jsonb;
   v := public.game_builder_save(draft,1,payload);
   assert v = 2;
   assert public.game_builder_save(draft,1,payload) = v;
@@ -313,6 +319,8 @@ begin
     raise exception 'last allowance reserved for two drafts';
   exception when raise_exception then assert sqlerrm = 'builder_allowance_used'; end;
   assert not (select published from madzone.games g where g.id = game);
+  assert (select cover_path from madzone.games g where g.id = game) = '/images/game-covers/night-city.webp';
+  assert public.game_catalog(null,null,game) = '[]'::jsonb;
   assert public.game_builder_workspace(draft)->'draft'->>'status' = 'pending';
   assert (select intro from madzone.game_routes g where g.game_id = game) = 'Начните с первой загадки';
   assert (select exact_answers from madzone.game_stage_points g where g.game_id = game and g.stage_position = 1) = array['Вокзал',' ЖД  вокзал '];
@@ -335,6 +343,7 @@ begin
   assert public.game_builder_workspace(draft)->'draft'->>'reviewer' = 'true';
   v := v + 1;
   assert public.game_draft_review_preview(draft)->>'canDecide' = 'true';
+  assert public.game_draft_review_preview(draft)->'payload'->>'cover' = 'night-city';
   assert exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n
     where n->>'id' = draft::text and n->>'scope' = 'game_review' and n->>'read' = 'false');
   perform public.mark_player_notice_read(draft);
@@ -427,6 +436,8 @@ begin
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.game_builder_workspace(draft)->'draft'->>'reviewNote' = 'Уточни формулировку';
   v := (public.game_builder_workspace(draft)->'draft'->>'version')::integer;
+  payload := payload || '{"cover":"night-line"}'::jsonb;
+  v := public.game_builder_save(draft,v,payload);
   game := public.game_builder_publish(draft,v);
   perform set_config('request.jwt.claims',owner_claims,true);
   assert exists (select 1 from jsonb_array_elements(public.player_notice_feed()) n
@@ -448,6 +459,9 @@ begin
   assert public.command_journal('desk-test','Игра опубликована','game')->'rows'->0->>'reviewVersion' = v::text;
   assert public.command_launches('desk-test')->0->>'id' = game::text;
   perform set_config('request.jwt.claims',player_claims,true);
+  output := public.game_catalog(null,null,game)->0;
+  assert output->>'coverPath' = '/images/game-covers/night-line.jpg';
+  assert not (output ?| array['payload','stages','reviewSolution','codes']);
   assert (public.game_operation_workspace(game)->>'snapshotAt')::bigint > 0;
   perform set_config('request.jwt.claims',deputy_claims,true);
   assert public.game_operation_workspace(game) is null;
@@ -464,6 +478,7 @@ begin
   perform public.submit_game_roster_with_lead(game,array[flow_captain,flow_lead],array[]::text[],flow_lead);
   assert public.game_roster_workspace(game)->'captainRoster'->>'stageLeadId' = flow_lead::text;
   assert public.game_room(game)->>'phase' = 'waiting';
+  assert jsonb_array_length(public.game_room(game)->'waiting'->'players') = 2;
   assert public.game_room_history(game)->'stages' = '[]'::jsonb;
 
   -- Move through the planned start in the isolated test without sleeping.
@@ -471,6 +486,8 @@ begin
     starts_at = statement_timestamp() - interval '5 seconds' where g.id = game;
   perform set_config('request.jwt.claims',player_claims,true);
   assert public.operate_game(game,'start',0) = 'ok';
+  assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'forbidden';
+  assert public.game_room(game) is null;
   update madzone.game_run_control c set started_at = statement_timestamp() - interval '5 seconds' where c.game_id = game;
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
@@ -494,7 +511,7 @@ begin
   assert public.open_sequenced_stage_hint(game,1,search_hint);
   assert public.game_sequenced_hint_media(game,1,search_hint,hint_medium)->>'id' = hint_medium::text;
   assert public.submit_game_room_code(game,1,'AB123')->>'result' = 'accepted';
-  assert public.game_stage_respond(game,1,'skip_code',gen_random_uuid())->>'result' = 'lead_required';
+  assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'threshold_required';
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_lead,'aal','aal1')::text,true);
   assert public.game_room(game)->'stage'->'point'->'maps'->>'gis' = 'https://2gis.ru/omsk';
@@ -511,8 +528,12 @@ begin
   assert public.submit_game_room_code(game,1,'AB125')->>'result' = 'accepted';
   assert public.game_room(game)->'stage'->>'position' = '1';
   assert public.game_room(game)->'stage'->'completion'->>'skipped' = '1';
+  -- The second starter spent a skip. The captain can finish despite the legacy lead id.
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
   assert public.game_stage_respond(game,1,'complete',close_request)->>'result' = 'ok';
   assert public.game_stage_respond(game,1,'complete',close_request)->>'result' = 'ok';
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_lead,'aal','aal1')::text,true);
+  assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'stage_changed';
   assert public.game_room(game)->'stage'->>'position' = '2';
   assert public.game_room_history(game)->>'intro' = 'Начните с первой загадки';
   assert jsonb_array_length(public.game_room_history(game)->'stages') = 2;

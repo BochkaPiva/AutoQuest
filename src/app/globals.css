@@ -9,6 +9,7 @@
 @import "./workspace-motion.css";
 @import "./dialog-motion.css";
 @import "./dispatch.css";
+@import "./checkbox.css";
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -60,9 +61,18 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   align-items: center;
 }
 
+.app-content:has(> .site-header):not(:has(.mini-app-surface)) {
+  padding-top: calc(var(--header-height) + env(safe-area-inset-top));
+}
+html:has(.site-header) { scroll-padding-top: calc(var(--header-height) + env(safe-area-inset-top)); }
 .site-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--layer-nav);
+  background: var(--page);
+  padding-top: env(safe-area-inset-top);
   justify-content: space-between;
-  min-height: var(--header-height);
+  min-height: calc(var(--header-height) + env(safe-area-inset-top));
   gap: 12px;
 }
 .brand {
@@ -95,7 +105,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
 }
 .theme-control summary { width: 44px; cursor: pointer; list-style: none; }
 .theme-control summary::-webkit-details-marker { display: none; }
-.header-player-tools { display: flex; align-items: center; gap: 2px; }
+.header-player-tools { display: flex; align-items: center; justify-content: flex-end; width: 90px; gap: 2px; }
+.site-header .brand { flex: none; }
+.site-header .header-utility { color: var(--ink); }
+.site-header .header-utility svg { width: 20px; height: 20px; }
 .header-utility { width: 44px; color: var(--subtle); }
 .header-utility svg, .header-profile svg { width: 18px; height: 18px; stroke-width: 1.7; flex: none; }
 .header-profile {
@@ -358,8 +371,20 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   .header-profile span { display: none; }
 }
 
+/* Keep both navigation bars outside the scrolling viewport, including iOS overscroll. */
+@media (max-width: 899px) {
+  body:has(> .bottom-nav-v2):not(:has(.lineup-screen, .mini-app-surface)) > .app-content:has(> .site-header) {
+    padding-top: 0;
+    margin-top: calc(var(--header-height) + env(safe-area-inset-top));
+    overscroll-behavior-y: none;
+  }
+}
 @media (max-width: 700px) {
-  :root { --header-height: 65px; }
+  :root { --header-height: 64px; }
+  .site-header.frame {
+    width: 100%;
+    padding-inline: 16px 8px;
+  }
   .frame { width: calc(100% - 32px); }
   .brand img { width: clamp(111px, 33vw, 146px); height: auto; }
   .header-actions { gap: 8px; }
