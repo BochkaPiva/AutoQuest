@@ -3,7 +3,7 @@
 import { ChevronDown, Clipboard, Download, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { SelectField } from "@/components/select-field";
-import { builderCodeSheet, builderCodeText } from "@/lib/builder-code-plan";
+import { builderCodeSheet, builderCodeText, codeGroupLabel } from "@/lib/builder-code-plan";
 import type { BuilderStage } from "@/lib/game-builder";
 
 export function BuilderCodeSheet({ stages, initialStage, title, close }: {
@@ -14,7 +14,10 @@ export function BuilderCodeSheet({ stages, initialStage, title, close }: {
   const [showCopyField, setShowCopyField] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const copyField = useRef<HTMLTextAreaElement>(null);
-  const sheet = useMemo(() => builderCodeSheet(stages), [stages]);
+  const [includeStory, setIncludeStory] = useState(false);
+  const sheet = useMemo(() => builderCodeSheet(stages, includeStory), [stages, includeStory]);
+  const hasSecrets = stages.some(stage => (scope === "all" || stage.id === scope)
+    && stage.story?.some(item => item.source === "secret"));
   const items = scope === "all" ? sheet : sheet.filter(stage => stage.id === scope);
   const count = items.reduce((total, stage) => total + stage.groups.reduce((n, group) => n + group.codes.length, 0), 0);
   const text = builderCodeText(title, items);
@@ -66,9 +69,18 @@ export function BuilderCodeSheet({ stages, initialStage, title, close }: {
         value: stage.id, label: `${stage.position}. ${stage.title}`,
       }))]} onValueChange={value => {
         setScope(value);
+        setIncludeStory(false);
         setMessage("");
         setShowCopyField(false);
       }} />
+    {hasSecrets && <label className="builder-check">
+      <input type="checkbox" checked={includeStory} disabled={preparing} onChange={event => {
+        setIncludeStory(event.target.checked);
+        setMessage("");
+        setShowCopyField(false);
+      }} />
+      Включить секретные коды в список, копию и PDF
+    </label>}
     {showCopyField ? <textarea aria-label="Текст списка кодов" className="builder-code-copy-field" ref={copyField} value={text} readOnly />
       : <section key={scope} className="builder-code-sheet-list" aria-label="Коды по локациям">
         {items.map(stage => <details key={stage.id} open={scope !== "all" || items.length === 1 || undefined}>
@@ -80,7 +92,7 @@ export function BuilderCodeSheet({ stages, initialStage, title, close }: {
             <ChevronDown aria-hidden="true" />
           </summary>
           {stage.groups.map(({ category, codes }) => <div key={category} className="builder-code-sheet-group">
-            <strong>Класс {category}</strong>
+            <strong>{codeGroupLabel(category)}</strong>
             <ul>{codes.map(code => <li key={code.value}><code>{code.value}</code>{code.isBonus && <small>бонус</small>}</li>)}</ul>
           </div>)}
           {!stage.groups.length && <p className="builder-muted">Готовых кодов пока нет.</p>}

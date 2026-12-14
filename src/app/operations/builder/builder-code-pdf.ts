@@ -1,6 +1,6 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PageSizes, PDFDocument, rgb, StandardFonts } from "pdf-lib";
-import type { CodeSheetStage } from "@/lib/builder-code-plan";
+import { codeGroupLabel, type CodeSheetStage } from "@/lib/builder-code-plan";
 
 export async function makeCodePdf(title: string, stages: CodeSheetStage[]) {
   const response = await fetch("/fonts/golos/GolosText.ttf");
@@ -86,12 +86,12 @@ export async function makeCodePdf(title: string, stages: CodeSheetStage[]) {
         nextPage();
         locationHeading(stage, true);
       }
-      write(`Класс ${group.category} · ${group.codes.length}`, 11, muted);
+      write(`${codeGroupLabel(group.category)} · ${group.codes.length}`, 11, muted);
       for (let offset = 0; offset < group.codes.length; offset += columns) {
         if (y - rowHeight < bottom) {
           nextPage();
           locationHeading(stage, true);
-          write(`Класс ${group.category} · продолжение`, 11, muted);
+          write(`${codeGroupLabel(group.category)} · продолжение`, 11, muted);
         }
         group.codes.slice(offset, offset + columns).forEach(({ value, isBonus }, column) => {
           const x = edge + column * bodyWidth / columns;

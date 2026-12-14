@@ -1,90 +1,177 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronDown } from "lucide-react";
-import { useState } from "react";
-import type { ChannelOperation, ChannelScript, ChannelState } from "@/lib/second-channel";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { useRef, useState } from "react";
+import { GameMediaPlayer } from "./game-media-player";
+import { draftMediaUrl } from "@/lib/game-media";
+import { channelScript, type SavedChannel, type ChannelOperation, type ChannelState } from "@/lib/second-channel";
 import styles from "./second-channel.module.css";
 
 type Send = (operation: ChannelOperation, answer: string) => Promise<string>;
 const feedback: Record<string, string> = {
-  wrong: "Сигнал не совпал. Сверьте оба документа и попробуйте ещё раз.",
+  wrong: "Сигнал не совпал. Проверьте материалы.",
   slow: "Дайте мне пару секунд на настройку.",
-  changed: "Состав изменился. Проверьте свободные места.",
+  changed: "Канал обновился. Проверьте роли и повторите действие.",
   closed: "Канал закрыт. Вернитесь к заданию.",
   offline: "Нет подтверждения. Проверьте связь и состояние канала.",
 };
 
-export function SecondChannel({ state, send, disabled, preview = false }: {
-  state: ChannelState; send: Send; disabled: boolean; preview?: boolean;
+export function SecondChannel({ state, send, disabled, draft, mediaUrl }: {
+  state: ChannelState; send: Send; disabled: boolean; draft?: string; mediaUrl?: string;
 }) {
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const { slot, solo, firstTaken, secondTaken, ending } = state;
-  const ready = solo || (firstTaken && secondTaken);
-  async function act(op: ChannelOperation) {
-    if (busy || disabled) return;
-    setBusy(true);
-    setNote("");
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [pending, setPending] = useState<ChannelOperation>();
+  const [notice, setNotice] = useState<{ index: number; text: string }>();
+  const [opened, setOpened] = useState(false);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const { roles, ending, required } = state;
+  const shared = state.mode === "shared";
+  const mine = roles.filter(role => role.mine);
+  const occupied = roles.filter(role => role.taken).length;
+  const solved = roles.filter(role => role.solved).length;
+  const allTaken = occupied === roles.length;
+  const lastMine = roles.lastIndexOf(mine[mine.length - 1]);
+  const blocked = !!pending || disabled;
+  const progress = shared ? occupied : solved;
+  const status = shared ? `Занято ${occupied}/${roles.length}` : `Решено ${solved}/${roles.length}`;
+  const call = ending ? "ШУМ на связи" : mine.length ? "ШУМ слушает" : allTaken ? "ШУМ в эфире" : "ШУМ вызывает";
+  const mode = shared
+    ? roles.length === 1 ? "Займи роль и передай ответ." : "Займите все роли и сверьте материалы. Общий ответ отправит любой оператор."
+    : "У каждой роли свой ответ. ШУМ откроет развязку, когда все справятся.";
+
+  async function act(op: ChannelOperation, index: number) {
+    if (blocked) return;
+    const submitting = op.startsWith("answer:");
+    const key = submitting && shared ? -1 : index;
+    setPending(op);
+    setNotice(undefined);
     try {
-      const result = await send(op, op === "answer" ? answer.trim() : "");
-      if (result === "ok") setAnswer("");
-      else setNote(feedback[result] ?? feedback.offline);
-    } catch { setNote(feedback.offline); }
-    finally { setBusy(false); }
+      const result = await send(op, submitting ? answers[key]?.trim() || "" : "");
+      if (result === "ok") {
+        setAnswers(prev => ({ ...prev, [key]: "" }));
+      } else setNotice({ index, text: feedback[result] ?? feedback.offline });
+    } catch {
+      setNotice({ index, text: feedback.offline });
+    } finally {
+      setPending(undefined);
+    }
   }
-  const status = ending ? "Запись открыта" : solo ? "Оба документа у тебя"
-    : ready ? "Оба оператора на связи" : slot ? "Ждём второго оператора" : "Нужны два оператора";
-  return <details className={styles.panel}>
+
+  function answerForm(index: number) {
+    const key = shared ? -1 : index;
+    const op = `answer:${index + 1}` as const;
+    return <form className={styles.row} onSubmit={event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (answers[key]?.trim()) void act(op, index);
+    }}>
+      <input value={answers[key] ?? ""} maxLength={80}
+        aria-label={shared ? "Ответ ШУМу" : `Ответ ШУМу · ${roles[index].title}`}
+        placeholder={shared ? "Общий ответ" : "Ответ роли"} autoComplete="off"
+        autoCapitalize="none" spellCheck={false} enterKeyHint="send" readOnly={pending === op}
+        onChange={event => {
+          if (notice?.index === index) setNotice(undefined);
+          setAnswers({ ...answers, [key]: event.target.value });
+        }} />
+      <button type="submit" className={styles.primary} disabled={blocked || !answers[key]?.trim()}>
+        {pending === op ? "Передаю…" : "Передать"}
+      </button>
+    </form>;
+  }
+
+  return <details className={styles.panel} ref={panel} onToggle={event => setOpened(event.currentTarget.open)}>
     <summary>
-      <Image src={`/images/shum/${ending ? "success" : slot ? "focused" : "curious"}.png`}
-        width={58} height={58} alt="" />
-      <span><strong>Второй канал</strong><small aria-live="polite">{preview ? "Тест · " : "ШУМ · "}{status}</small></span>
+      <Image src={`/images/shum/${ending ? "success" : mine.length && !draft ? "focused" : "curious"}.png`}
+        width={52} height={52} alt="" />
+      <span className={styles.heading}>
+        {!draft && <span className={styles.call}>{call}</span>}
+        <strong>Второй канал</strong>
+        <small aria-live="polite">
+          {draft ? "Проба" : required ? "Для сдачи" : "По желанию"} · {ending ? "Решено" : status}
+        </small>
+      </span>
       <ChevronDown aria-hidden="true" />
     </summary>
     <div className={styles.body}>
-      <p>{ending || state.intro}</p>
+      <p className={styles.message} aria-live="polite">{ending || state.intro}</p>
       {!ending && <>
-        <small>До сдачи локации. На очки и время не влияет.</small>
-        {!slot && !solo && <div className={styles.row}>
-          {(["first","second"] as const).map((op,i) => {
-            const taken = i === 0 ? firstTaken : secondTaken;
-            return <button key={op} type="button" disabled={busy || disabled || taken} onClick={() => act(op)}>
-              {taken ? `Место ${i+1} занято` : `Оператор ${i+1}`}
-            </button>;
+        <div className={styles.guide}>
+          <div className={styles.progress} aria-hidden="true">
+            {roles.map((_, i) => <span key={i} data-filled={i < progress} />)}
+          </div>
+          {draft
+            ? <small>В пробе открыты все материалы. В игре каждый увидит только свои.</small>
+            : <small>{mode} {required ? "Для сдачи локации нужно решить канал." : "После сдачи локации канал закроется."}</small>}
+          {!draft && !allTaken && state.combine &&
+            <small>{state.canJoin ? "Экипаж меньше числа ролей. Можно взять несколько." : "Остальные места для других игроков."}</small>}
+          {!draft && allTaken && !mine.length && <small>Все места заняты. Можно продолжать поиск кодов.</small>}
+          {disabled && <small className={styles.warning} role="status">Канал временно недоступен. Дождись связи и продолжения игры.</small>}
+        </div>
+        <div className={styles.roles}>
+          {roles.map((role, i) => {
+            const join = `join:${i + 1}` as const;
+            const leave = `leave:${i + 1}` as const;
+            const showAnswer = role.mine && !role.solved && (!shared || (allTaken && i === lastMine));
+            return <section key={i} className={styles.role} data-mine={role.mine}>
+              <div className={styles.title}>
+                <span className={styles.index}>{String(i + 1).padStart(2, "0")}</span>
+                <strong>{role.title || "Без названия"}</strong>
+                {role.solved ? <small className={styles.solved}><Check aria-hidden="true" />Решено</small>
+                  : role.mine ? !draft && <small className={styles.mine}>Твоя роль</small>
+                  : role.taken ? <small>Занято</small>
+                  : state.canJoin ? <button className={styles.join} type="button" disabled={blocked}
+                    aria-label={`Занять роль · ${role.title}`} onClick={() => act(join, i)}>
+                    {pending === join ? "Занимаю…" : "Занять"}
+                  </button>
+                  : <small>Свободно</small>}
+              </div>
+              {role.mine && <>
+                <p className={styles.message}>{role.text}</p>
+                {role.media && opened && <GameMediaPlayer key={role.media.id} asset={role.media} label={role.title}
+                  url={draft ? draftMediaUrl(draft, role.media.id) : `${mediaUrl}&file=${role.media.id}`} />}
+                {showAnswer && answerForm(i)}
+                {shared && !allTaken && i === lastMine && <small>Общий ответ откроется, когда все места будут заняты.</small>}
+              </>}
+              {notice?.index === i && <small className={styles.warning} role="status">{notice.text}</small>}
+              {!draft && role.mine && !role.solved &&
+                <button className={styles.leave} type="button" disabled={blocked} onClick={() => act(leave, i)}>
+                  {pending === leave ? "Освобождаю…" : "Освободить место"}
+                </button>}
+            </section>;
           })}
-        </div>}
-        {!slot && solo && <button className={styles.primary} type="button" disabled={busy || disabled}
-          onClick={() => act("first")}>Открыть документы</button>}
-        {[state.first,state.second].map((doc,i) => doc && <div className={styles.paper} key={i}>
-          <small>Оператор {i+1}</small><p>{doc}</p>
-        </div>)}
-        {!!slot && ready && <form className={styles.row} onSubmit={event => {
-          event.preventDefault(); event.stopPropagation(); void act("answer");
-        }}>
-          <input value={answer} maxLength={80} aria-label="Ответ ШУМу" placeholder="Общий ответ" autoComplete="off"
-            onChange={event => setAnswer(event.target.value)} />
-          <button type="submit" className={styles.primary} disabled={busy || disabled || !answer.trim()}>Передать</button>
-        </form>}
-        {!!slot && !preview && <button type="button" disabled={busy || disabled}
-          onClick={() => act("leave")}>Освободить место</button>}
-        {(disabled || note) && <small role="status">{disabled ? "Дождись связи и продолжения игры." : note}</small>}
+        </div>
       </>}
-      {preview && ending && <button type="button" onClick={() => act("leave")}>Повторить пробу</button>}
+      {draft && ending && <button className={styles.join} type="button" onClick={() => act("leave:1", 0)}>Повторить пробу</button>}
+      {!draft && <button className={styles.collapse} type="button" onClick={() => {
+        if (!panel.current) return;
+        panel.current.open = false;
+        panel.current.querySelector("summary")?.focus();
+      }}>
+        Свернуть канал <ChevronUp aria-hidden="true" />
+      </button>}
     </div>
   </details>;
 }
 
-export function ChannelPreview({ script }: { script: ChannelScript }) {
-  const [solved, setSolved] = useState(false);
+export function ChannelPreview({ script, draft, onSolved }: {
+  script: SavedChannel; draft: string; onSolved?: (done: boolean) => void;
+}) {
+  const [solved, setSolved] = useState<number[]>([]);
+  const data = channelScript(script);
+  const shared = data.mode === "shared";
   const normalize = (s: string) => s.replace(/\s/g,"").toLowerCase();
-  return <SecondChannel preview disabled={false}
-    state={{ ...script, version: 0, solo: true, slot: 1, firstTaken: true, secondTaken: false,
-      ending: solved ? script.ending : undefined }}
+  return <SecondChannel draft={draft} disabled={false}
+    state={{ intro: data.intro, mode: data.mode, required: data.required, version: 0, canJoin: false, combine: false,
+      roles: data.roles.map((role,i) => ({ ...role, mine:true, taken:true, solved:solved.includes(i) })),
+      ending: solved.length === (shared ? 1 : data.roles.length) ? data.ending : undefined }}
     send={async (op, answer) => {
-      if (op === "answer" && normalize(answer) !== normalize(script.answer)) return "wrong";
-      setSolved(op === "answer");
+      if (op.startsWith("leave:")) { setSolved([]); onSolved?.(false); return "ok"; }
+      const i = Number(op.split(":")[1])-1;
+      const expected = shared ? data.answer : data.roles[i].answer;
+      if (!expected || normalize(answer) !== normalize(expected)) return "wrong";
+      setSolved([...solved, i]);
+      onSolved?.(shared || solved.length + 1 === data.roles.length);
       return "ok";
     }} />;
 }

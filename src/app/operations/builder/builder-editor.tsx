@@ -12,6 +12,9 @@ import { unstable_rethrow } from "next/navigation";
 import { builderCodeClass, builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, gameKindLabels, gameFormatLabels, generateBuilderCode, newBuilderStage, setShumSignal, validateBuilder,
   type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type ClockGate } from "@/lib/game-builder";
 import { codePlanSummary, fillCodePlan } from "@/lib/builder-code-plan";
+import { channelScript } from "@/lib/second-channel";
+import { reservedStoryCodes, storyCatalog } from "@/lib/story-builder";
+import { StoryEditor, StoryIndex } from "./story-editor";
 import { checkSavedRoute, sendCheckedRoute } from "./builder-review";
 import { AnnouncementFields, BuilderFeedback, StageFields } from "./builder-fields";
 import { BuilderCodeSheet } from "./builder-code-sheet";
@@ -38,6 +41,8 @@ function focusBuilderScreen(scroll: HTMLElement | Window, heading: string, top: 
   }
   const control = field && visible(field);
   if (control) {
+    const story = control.closest<HTMLDetailsElement>("details[data-story]");
+    if (story) story.open = true;
     control.focus({ preventScroll: true });
     control.scrollIntoView({ block: "nearest", behavior: "instant" });
     return;
@@ -114,12 +119,13 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const codeRemovals = dialog === "reconcile" ? codePlans.filter(plan => plan.remove.length &&
     (!reconcileScope || plan.stage.id === reconcileScope)) : [];
   const problems = useMemo(() => validateBuilder(payload), [payload]);
+  const catalog = useMemo(() => storyCatalog(payload.stages), [payload.stages]);
   const visibleIssues = issues.length ? issues : problems;
   const stageIssues = new Set(problems.map(issue => issue.step));
   const busy = !draft.ready || resolving || checking || publishing;
   const { duplicates, used } = useMemo(() => {
     const duplicates = new Set<string>();
-    const used = new Set<string>();
+    const used = new Set(reservedStoryCodes(payload.stages));
     for (const stage of payload.stages) {
       for (const code of stage.codes) {
         const clean = cleanBuilderCode(code.value);
@@ -227,6 +233,23 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     setIssues([]);
   }
 
+  function changeChannelMedia(stageId: string, roleId: string, media?: BuilderMediaAsset) {
+    draft.edit(value => ({ ...value, stages: value.stages.map(stage => {
+      if (stage.id !== stageId || !stage.channel) return stage;
+      const channel = channelScript(stage.channel);
+      return { ...stage, channel: { ...channel, roles: channel.roles.map((role, index) =>
+        (role.id ?? String(index + 1)) === roleId ? { ...role, id: roleId, media } : role) } };
+    }) }));
+    setIssues([]);
+  }
+
+  function changeStoryMedia(stageId: string, id: string, media?: BuilderMediaAsset) {
+    draft.edit(value => ({ ...value, stages: value.stages.map(stage => stage.id === stageId
+      ? { ...stage, story: stage.story?.map(item => item.id === id ? { ...item, media } : item) }
+      : stage) }));
+    setIssues([]);
+  }
+
   function changeHintMedia(stageId: string, hintId: string, media?: BuilderMediaAsset) {
     draft.edit(value => ({ ...value, stages: value.stages.map(stage => stage.id === stageId
       ? { ...stage, hints: stage.hints?.map(hint => hint.id === hintId ? { ...hint, media } : hint) }
@@ -303,7 +326,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       value.answers = kind === "location" ? [""] : [];
     }
     if (kind === "stop") {
-      const taken = new Set(payload.stages.flatMap(item => item.codes).map(code => cleanBuilderCode(code.value)));
+      const taken = new Set(used);
       for (let index = 0; index < 3; index += 1) {
         const code = generateBuilderCode(taken, "A");
         taken.add(code);
@@ -332,6 +355,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     const taken = new Set(used);
     const copy: BuilderStage = {
       ...stage, id: crypto.randomUUID(), title: `${(stage.title || "Этап").slice(0, 92)} · копия`,
+      story: undefined,
       hints: stage.hints?.map(hint => ({ ...hint, id: hint.media ? hint.id : crypto.randomUUID() })),
       codes: stage.codes.map(code => {
         const value = generateBuilderCode(taken, builderCodeClass(code));
@@ -343,7 +367,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     stages.splice(stagePosition + 1, 0, copy);
     update({ stages });
     openStage(copy.id);
-    setAnnouncement("Этап продублирован. Для копии выпущены новые коды.");
+    setAnnouncement(stage.story?.length ? "Этап скопирован без предметов. Коды обновлены." : "Этап продублирован. Для копии выпущены новые коды.");
   }
 
   function removeStage() {
@@ -572,7 +596,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
                 {!readOnly && <GripVertical className="builder-grip" aria-hidden="true" />}
                 <span className="builder-order">{String(index + 1).padStart(2, "0")}</span>
                 <span className="builder-stage-name"><strong>{value.title || "Без названия"}</strong>
-                  <small>{stageType(value)}{value.codes.length > 0 && ` · Кодов: ${value.codes.length}`}</small></span>
+                  <small>{stageType(value)}{value.codes.length > 0 && ` · Кодов: ${value.codes.length}`}
+                    {Boolean(value.story?.length) && ` · Предметов: ${value.story?.length}`}</small></span>
                 {invalid ? <AlertTriangle className="builder-stage-warning" size={15} aria-label="Есть замечания" />
                   : <><Check className="builder-desktop-count" size={15} aria-label="Готов" />
                     <ChevronRight className="builder-mobile-state" size={15} aria-hidden="true" /></>}
@@ -590,6 +615,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
             {routeHasSurplus ? "Сверить коды маршрута" : `Догенерировать по маршруту · ${routeMissing}`}
           </button>}
         </div>}
+        <StoryIndex stages={payload.stages} catalog={catalog} readOnly={readOnly}
+          open={(id, item) => navigate("stage", id, "task", previewFrom, announcementStep,
+            item ? `${id}-stage-story-${item}` : `${id}-stage-story`)} />
       </aside>
 
       <div className="builder-content builder-announcement-content" hidden={panel !== "announcement"}>
@@ -643,7 +671,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
                 {stageMenu && <div className="builder-popover">
                   <button type="button" className="builder-text"
                     disabled={busy || payload.stages.length >= 99 || Boolean(stage && uploads.some(key => key.startsWith(`${stage.id}/`)))}
-                    onClick={duplicateStage}><Copy size={16} aria-hidden="true" />Дублировать этап</button>
+                    onClick={duplicateStage}><Copy size={16} aria-hidden="true" />{stage?.story?.length ? "Копировать без предметов" : "Дублировать этап"}</button>
                   <button type="button" className="builder-text" disabled={busy || stagePosition <= 0}
                     onClick={() => { if (stage) moveStage(stage.id, -1); setStageMenu(false); }}><ArrowUp size={16} />Поднять этап</button>
                   <button type="button" className="builder-text" disabled={busy || stagePosition < 0 || stagePosition === payload.stages.length - 1}
@@ -666,11 +694,16 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
             [...uploads, ...uploadErrors].some(key => key.startsWith(`${value.id}/`))).map(value => (
             <fieldset key={value.id} className="builder-fields-box" hidden={value.id !== previewStage.id} disabled={readOnly || busy}>
               <StageFields stage={value} tab={tab} update={patch => updateStage(value.id, patch)}
+                storyEditor={<StoryEditor stage={value} catalog={catalog} draft={scenario.id} readOnly={readOnly}
+                  used={used} issues={problems} update={story => updateStage(value.id, { story })}
+                  changeMedia={(id, asset) => changeStoryMedia(value.id, id, asset)}
+                  setUploadBusy={setUploadBusy} setUploadError={setUploadError} />}
                 signalStage={signalStage} markSignal={(index, enabled) =>
                   update({ stages: setShumSignal(payload.stages, value.id, index, enabled) })}
                 generate={() => createPlannedCodes(value.id)} openCodeSheet={() => openCodeSheet(value.id)}
                 draft={scenario.id} readOnly={readOnly} changeMedia={(slot, asset) => changeMedia(value.id, slot, asset)}
                 changeHintMedia={(id, asset) => changeHintMedia(value.id, id, asset)}
+                changeChannelMedia={(id, asset) => changeChannelMedia(value.id, id, asset)}
                 setUploadBusy={setUploadBusy} setUploadError={setUploadError} duplicates={duplicates} />
             </fieldset>
           ))}
@@ -819,6 +852,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       {dialog === "remove" && <>
         <h2 id="builder-dialog-title">Удалить этап?</h2>
         <p>{stage?.title || "Этап без названия"} исчезнет из черновика.</p>
+        {!!stage?.story?.length && <p>Вместе с этапом удалятся его предметы ({stage.story.length}).
+          Если они входят в комплекты на других этапах, выбери для них замену.</p>}
         <div className="builder-dialog-actions">
           <button type="button" className="builder-secondary" onClick={() => modal.current?.close()}>Отмена</button>
           <button type="button" className="builder-danger" onClick={removeStage}><Trash2 />Удалить этап</button>

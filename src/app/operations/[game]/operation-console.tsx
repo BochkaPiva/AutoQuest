@@ -91,6 +91,7 @@ function TeamDetail({ game, team, number, workspace, canMessage, connected }: {
     </div>
     {team.disqualified && <p className="form-note error">Дисквалифицирована · {team.disqualificationReason}</p>}
     <RouteStepper team={team} workspace={workspace} />
+    {!!team.storyCount && <p className="form-note">Находок в досье экипажа · {team.storyCount}</p>}
     {stage !== null && <div className="dispatch-current-stage">
       <div className="dispatch-current-heading"><div><p className="dispatch-eyebrow">Этап {String(stage).padStart(2, "0")}</p>
         <h3>{team.stageTitle ?? `Этап ${stage}`}</h3>
@@ -104,6 +105,11 @@ function TeamDetail({ game, team, number, workspace, canMessage, connected }: {
           <progress aria-label="Найдено кодов" max={Math.max(1, team.stageRequired)} value={team.stageFinds} /></div>
         <div><span>Зачёт в порог</span><strong>{credited}<span>/{threshold}</span></strong>
           <progress aria-label="Зачёт в порог" max={Math.max(1, threshold)} value={credited} /></div>
+      </div>}
+      {team.channelProgress && <div className="dispatch-stage-facts">
+        <span>Второй канал <b>{team.channelProgress.solved ? "Решён" : team.channelProgress.required ? "Обязателен" : "По желанию"}</b></span>
+        <span>Занято ролей <b>{team.channelProgress.occupied}/{team.channelProgress.total}</b></span>
+        <span>{team.channelProgress.individual ? "Личные ответы" : "Общий ответ"} <b>{team.channelProgress.answered}/{team.channelProgress.individual ? team.channelProgress.total : 1}</b></span>
       </div>}
       {!gate && !team.pointLocked && <div className="dispatch-stage-facts">
         <span>Сливы <b>{team.stageSkips ?? "—"}</b></span>

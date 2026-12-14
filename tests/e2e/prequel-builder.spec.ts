@@ -76,6 +76,24 @@ test("приквел сохраняет свою связь после поте�
       await expect(page.locator("details[open] p").filter({ hasText: "Эфир заглушил" })).toBeVisible();
       await page.screenshot({ path: info.outputPath("channel-preview.png"), animations: "disabled" });
       await button(page, "Повторить пробу").click();
+      await button(page, "Добавить предмет").click();
+      const item = page.locator("details[data-story]").first();
+      await item.getByLabel("Название предмета").fill("Кассета 17");
+      await item.getByLabel("Что увидит экипаж").fill("На плёнке записан сигнал.");
+      await item.getByLabel(/Что откроет кнопка/).fill("Передатчик у старого моста.");
+      const code = await item.getByLabel("Секретный код").inputValue();
+      await button(page, "Прогон этапа").click();
+      await page.getByText("Подставить секретный код", { exact: true }).click();
+      await button(page, code).click();
+      await button(page, "Проверить код").click();
+      await page.getByRole("button", { name: /Досье экипажа/ }).click();
+      const dossier = page.getByRole("dialog", { name: "Досье экипажа" });
+      await dossier.getByText("Кассета 17").click();
+      await expect(dossier).not.toContainText("Передатчик у старого моста.");
+      await button(page, "Применить").click();
+      await expect(dossier).toContainText("Передатчик у старого моста.");
+      await dossier.getByRole("button", { name: "Закрыть" }).click();
+      await button(page, "К редактору").first().click();
     }
     await button(page, "Точка и загадка").click();
     await page.getByLabel("Название или адрес точки").fill("Вокзал");

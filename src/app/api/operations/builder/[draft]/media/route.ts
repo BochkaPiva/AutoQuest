@@ -49,7 +49,7 @@ export async function POST(request: Request, { params }: Context) {
   const medium = data.id.toLowerCase();
   if (data.action === "prepare") {
     const { mime, bytes, stage, slot } = data;
-    if (!isGameId(stage) || !isGameMediaMime(mime) || !isGameMediaSlot(slot) ||
+    if (!isGameId(stage) || !isGameMediaMime(mime) || (slot !== "channel" && (!isGameMediaSlot(slot) || mime === "application/pdf")) ||
       !Number.isInteger(bytes) || bytes < 1 || bytes > gameMediaLimit(mime)) return reply({ error: "format" }, 422);
     const reservation = await supabase.rpc("game_media_reserve", { draft, medium, stage, slot, mime, bytes });
     if (reservation.error) {

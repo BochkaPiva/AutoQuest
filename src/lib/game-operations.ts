@@ -33,6 +33,8 @@ export type GameAuditEntry = {
 export type GameAuditPage = { entries: GameAuditEntry[]; hasMore: boolean };
 export type OperatorTeam = {
   id: string; name: string; players: number; guests: number; completed: number; finished: boolean; finds: number;
+  channelProgress?: { occupied: number; total: number; individual: boolean; answered: number; solved: boolean; required: boolean };
+  storyCount?: number;
   stagePosition: number | null; stageTitle: string | null; stageSeconds: number;
   stageFinds: number; stageRequired: number; errors: number; hints: number; lastActivity: string | null;
   stageThreshold?: number | null;

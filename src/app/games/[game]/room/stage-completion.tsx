@@ -24,8 +24,8 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   const counted = Math.min(state.threshold, state.found + state.skipped + (state.credited ?? 0));
   const missing = state.threshold - counted;
   const surrenderPenalty = state.surrenderPenaltySeconds ?? 0;
-  const ready = counted >= state.threshold;
-  const availability = { complete: ready, skip_code: !ready && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
+  const ready = !missing && !state.channelPending;
+  const availability = { complete: ready, skip_code: missing > 0 && state.skipRemaining > 0, surrender: !ready && remaining === 0 };
   const available = availability[action];
   const canConfirm = available && !disabled && !sending;
   const minutes = Math.floor((remaining ?? 0) / 60);
@@ -55,6 +55,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
   return <section className="room-completion" aria-label="Сдача локации">
     <dl>
       <div><dt>Для сдачи</dt><dd>{counted} / {state.threshold}</dd></div>
+      {state.channelPending != null && <div><dt>Второй канал</dt><dd>{state.channelPending ? "Нужно решить" : "Решён"}</dd></div>}
       {state.originalThreshold != null && <div><dt>Диспетчер снизил порог</dt><dd>{state.originalThreshold} → {state.threshold}</dd></div>}
       {Boolean(state.credited) && <div><dt>Служебный зачёт</dt><dd>{state.credited}</dd></div>}
       {(state.skipRemaining > 0 || state.skipped > 0) && <>
@@ -80,7 +81,7 @@ export function StageCompletionControls({ state, remaining, penalty, disabled, s
       <p>{action === "skip_code" ? `Один зачёт в порог. Штраф за слив +${state.skipPenaltySeconds / 60} мин, останется сливов: ${Math.max(0, state.skipRemaining - 1)}.`
         : "Экипаж перейдёт дальше. Уже найденные коды и начисленные штрафы сохранятся."}</p>
       {action === "surrender" && surrenderPenalty > 0 &&
-        <p>Кодов до порога — {missing}. К зачётному времени добавится +{timeOnRoute(surrenderPenalty)}.</p>}
+        <p>Кодов до порога — {missing}. {state.channelPending && "Второй канал не решён. "}К зачётному времени добавится +{timeOnRoute(surrenderPenalty)}.</p>}
       {failed && <p className="form-note error" role="status">Подтверждение не получено. Повтор проверит тот же запрос.</p>}
       <button type="button" className="button primary" disabled={!canConfirm}
         onClick={() => void confirm()}>{sending ? "Подтверждаем…" : "Подтвердить"}</button>

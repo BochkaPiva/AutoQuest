@@ -9,6 +9,7 @@ export type StagePoint = {
 };
 export type StageAction = "complete" | "skip_code" | "surrender";
 export type StageCompletionState = {
+  channelPending?: boolean;
   threshold: number; found: number; skipped: number; skipRemaining: number; skipPenaltySeconds: number;
   credited?: number; originalThreshold?: number | null;
   surrenderRemaining: number | null; surrenderPenaltySeconds?: number;
@@ -16,7 +17,7 @@ export type StageCompletionState = {
 export type LiveStageHint = { id: string; position: number; remaining: number; text: string | null; media: GameMedia | null };
 export type StageActionResult = "ok" | "format" | "request_conflict" | "forbidden" | "unavailable" | "stage_changed"
   | "waiting" | "ended" | "paused" | "disqualified" | "lead_required" | "threshold_required" | "threshold_met"
-  | "timer_required" | "skip_limit";
+  | "timer_required" | "skip_limit" | "channel_required";
 
 export type LiveStage = {
   position: number;
@@ -40,7 +41,12 @@ export type LiveStage = {
   point?: StagePoint | null;
 };
 
+export type StoryEntry = Pick<import("./story-builder").StoryItem, "id" | "title" | "text" | "kind" | "source" | "reaction" | "reveal" | "requires"> & {
+  stage: number; media?: GameMedia; finder?: string; foundAt: string; usable: boolean; used: boolean;
+};
+
 export type LiveRoom = {
+  inventory?: StoryEntry[];
   channel?: import("./second-channel").ChannelState;
   title: string;
   teamName: string;
@@ -73,7 +79,7 @@ export type LiveRoom = {
   stage: LiveStage | null;
 };
 
-export type CodeVerdict = "accepted" | "bonus" | "duplicate" | "stage_changed" | "ended"
+export type CodeVerdict = "accepted" | "secret" | "bonus" | "duplicate" | "stage_changed" | "ended"
   | "incorrect" | "format" | "rate_limited" | "waiting" | "forbidden" | "paused" | "riddle_required" | "disqualified";
 
 export type RoomSubmissionReply = { result: CodeVerdict | "point_opened" | "riddle_solved" | "gate_passed"; room: LiveRoom | null };

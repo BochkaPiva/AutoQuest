@@ -1,5 +1,9 @@
 "use client";
+import type { StoryEntry } from "@/lib/live-game-room";
+import { StoryInventory } from "@/components/story-inventory";
 import { ChannelPreview } from "@/components/second-channel";
+import { channelScript } from "@/lib/second-channel";
+import { defaultStageCompletion } from "@/lib/game-builder";
 
 import { AlertTriangle, ArrowRight, Check, Lightbulb, MapPin, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -59,7 +63,8 @@ function PreviewHint({ draft, delay, text, media, label }: {
   </div>;
 }
 
-function CompletionPreview({ rule, found, total, closeStage }: {
+function CompletionPreview({ rule, found, total, closeStage, channelPending }: {
+  channelPending: boolean;
   rule: StageCompletion; found: number; total: number; closeStage: (penaltySeconds: number) => void;
 }) {
   const confirmation = useRef<HTMLDialogElement>(null);
@@ -69,9 +74,11 @@ function CompletionPreview({ rule, found, total, closeStage }: {
   const [remaining, setRemaining] = useState<number | null>(() =>
     rule.surrenderAfterMinutes === null ? null : rule.surrenderAfterMinutes * 60);
   const target = rule.threshold ?? total;
-  const ready = target > 0 && found + skipped >= target;
+  const thresholdMet = target > 0 && found + skipped >= target;
+  const ready = thresholdMet && !channelPending;
   const skippedPenalty = skipped * rule.skipPenaltyMinutes * 60;
-  const timerPenalty = surrenderPenalty((rule.surrenderAfterMinutes ?? 0) * 60, target, found + skipped);
+  const timerPenalty = surrenderPenalty((rule.surrenderAfterMinutes ?? 0) * 60, target,
+    channelPending ? Math.min(found + skipped, target - 1) : found + skipped);
   useEffect(() => {
     if (rule.surrenderAfterMinutes === null) return;
     const deadline = Date.now() + rule.surrenderAfterMinutes * 60_000;
@@ -82,7 +89,7 @@ function CompletionPreview({ rule, found, total, closeStage }: {
     }, 1000);
     return () => clearInterval(timer);
   }, [rule.surrenderAfterMinutes]);
-  const canSkip = !ready && skipped < rule.skipLimit;
+  const canSkip = !thresholdMet && skipped < rule.skipLimit;
   function ask(next: "skip" | "surrender") {
     setAction(next);
     confirmation.current?.showModal();
@@ -98,6 +105,7 @@ function CompletionPreview({ rule, found, total, closeStage }: {
       <span>Для сдачи</span><strong>{Math.min(target, found + skipped)} / {target}</strong>
     </div>
     {skipped > 0 && <p>Сливов использовано: {skipped}. Штраф +{skipped * rule.skipPenaltyMinutes} мин.</p>}
+    {channelPending && <p>Для сдачи решите второй канал.</p>}
     {!ready && remaining !== null && remaining > 0 && <p className="builder-muted">
       Можно сдаться через {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
     </p>}
@@ -118,7 +126,8 @@ function CompletionPreview({ rule, found, total, closeStage }: {
   </section>;
 }
 
-export function DraftPreview({ draft, stage, intro, introMedia, position, total, previousBonuses, onNext }: {
+export function DraftPreview({ draft, stage, intro, introMedia, position, total, previousBonuses, discover, inventory, onNext }: {
+  discover: (source: string) => void; inventory: StoryEntry[];
   draft: string; stage: BuilderStage; intro?: string; introMedia?: BuilderMediaAsset;
   position: number; total: number; previousBonuses: string[]; onNext: (penalty: number, bonuses: string[]) => void;
 }) {
@@ -150,7 +159,10 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
     return "Бонус с пройденного этапа принят.";
   }
   const progress = required.filter(code => found.includes(cleanBuilderCode(code.value))).length;
-  const complete = stage.clockGate ? closed : stage.completion ? closed : required.length > 0 && progress === required.length;
+  const [channelDone, setChannelDone] = useState(false);
+  const requiredChannel = !!stage.channel && channelScript(stage.channel).required;
+  const completion = stage.completion ?? (requiredChannel ? defaultStageCompletion : undefined);
+  const complete = stage.clockGate || completion ? closed : required.length > 0 && progress === required.length;
   const primaryMedia = stage.media?.[unlocked ? "task" : "riddle"];
   const gis = builderMapUrl("gisUrl", stage.gisUrl);
   const yandex = builderMapUrl("yandexUrl", stage.yandexUrl);
@@ -193,7 +205,10 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
     {stage.clockGate ? <p>{stage.task}</p> : !unlocked ? (stage.riddle && <p>{stage.riddle}</p>) : <>
       {hasPoint && <details className="builder-field-hint"><summary><MapPin size={16} aria-hidden="true" />Локация</summary><div>{point}</div></details>}
       {(stage.task || !primaryMedia) && <p>{stage.task || "Задание ещё пустое."}</p>}
-      {stage.channel && !complete && <ChannelPreview key={stage.id} script={stage.channel} />}
+      {stage.channel && !complete && <ChannelPreview key={stage.id} script={stage.channel} draft={draft} onSolved={done => {
+        setChannelDone(done);
+        if (done) discover("channel");
+      }} />}
       <p className="builder-preview-count">{progress} / {required.length} обязательных</p>
       {bonuses.length > 0 && <p className="builder-preview-count">
         {bonuses.filter(code => found.includes(cleanBuilderCode(code.value))).length} / {bonuses.length} бонусных
@@ -221,11 +236,17 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
           if (!validRiddleAnswer(input) || !answers.some(answer => answer.trim() && riddleMatches(answer, input)))
             setFeedback(stage.clockGate ? "Код не подходит." : "Ответ не подходит.");
           else if (stage.clockGate) advance();
-          else { setPointOpened(true); setInput(""); setFeedback("Точка открыта."); }
+          else { discover("open"); setPointOpened(true); setInput(""); setFeedback("Точка открыта."); }
           return;
         }
         const code = cleanBuilderCode(input);
-        if (previousBonuses.includes(code)) setFeedback(acceptPreviousBonus(code));
+        const secret = code.length === 5 && stage.story?.find(item => item.source === "secret" && item.code === code);
+        if (secret) {
+          discover(secret.id);
+          setFeedback(inventory.some(it => it.id === secret.id) ? "Уже в досье." : "Секрет найден. Загляните в досье экипажа.");
+          setInput("");
+        }
+        else if (previousBonuses.includes(code)) setFeedback(acceptPreviousBonus(code));
         else if (code.length !== 5 || !stage.codes.some(candidate => cleanBuilderCode(candidate.value) === code)) setFeedback("Код не подходит.");
         else if (found.includes(code)) setFeedback("Этот код уже засчитан.");
         else { setFound([...found, code]); setInput(""); setFeedback("Код принят."); }
@@ -238,6 +259,14 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
         <button type="submit" className="builder-primary">{stage.clockGate === "pause" ? "Поставить часы на паузу"
           : stage.clockGate === "start" ? "Запустить часы" : unlocked ? "Проверить код" : "Проверить ответ"}</button>
         <p className="builder-muted builder-preview-feedback" role="status">{feedback}</p>
+        {unlocked && stage.story?.some(item => item.source === "secret") && <details className="builder-field-hint builder-test-values">
+          <summary>Подставить секретный код</summary>
+          <div>{stage.story.filter(item => item.source === "secret" && item.code).map(item =>
+            <button type="button" className="builder-secondary" key={item.id} disabled={inventory.some(it => it.id === item.id)}
+              onClick={() => { setInput(item.code!); setFeedback(""); answerInput.current?.focus(); }}>
+              <code>{item.code}</code>
+            </button>)}</div>
+        </details>}
         <details key={unlocked ? "codes" : "answers"} className="builder-field-hint builder-test-values">
           <summary>{unlocked ? "Подставить код из маршрута" : stage.clockGate ? "Подставить код заглушки" : "Подставить ответ из маршрута"}</summary>
           <div>{(unlocked ? stage.codes.map(code => code.value) : answers).filter(value => value.trim()).map((value, index) =>
@@ -263,7 +292,7 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
       .filter(({ hint }) => hint.phase === (unlocked ? "search" : "riddle") && (hint.text.trim() || hint.media))
       .sort((a, b) => a.hint.delaySeconds - b.hint.delaySeconds).map(({ hint, index }) => <PreviewHint key={hint.id}
         draft={draft} label={`Подсказка ${index + 1}`} text={hint.text} delay={hint.delaySeconds} media={hint.media} />)}
-    {unlocked && !complete && stage.completion && <CompletionPreview rule={stage.completion} found={progress}
+    {unlocked && !complete && completion && <CompletionPreview rule={completion} found={progress} channelPending={requiredChannel && !channelDone}
       total={required.length} closeStage={cost => { setPenalty(cost); setClosed(true); }} />}
     </div>
   </section>;
@@ -280,6 +309,28 @@ export function DraftRun({ draft, payload, startAt, uploads, review = false }: {
   const [previousBonuses, setPreviousBonuses] = useState<string[]>([]);
   const [crewTime, setCrewTime] = useState(() => ({ elapsed: 0, runningSince: Date.now() }));
   const [crewSeconds, setCrewSeconds] = useState(0);
+  const [inventory, setInventory] = useState<StoryEntry[]>([]);
+  function collect(index: number, source: string) {
+    const items = payload.stages[index]?.story;
+    if (!items?.length) return;
+    const foundAt = new Date().toISOString();
+    setInventory(previous => {
+      const result = [...previous];
+      const ids = new Set(previous.map(entry => entry.id));
+      let size;
+      do {
+        size = ids.size;
+        for (const item of items) {
+          if (ids.has(item.id)) continue;
+          if (item.source === "set" ? (item.requires?.length ?? 0) < 2 || !item.requires?.every(id => ids.has(id))
+            : item.source === "channel" ? source !== "channel" : item.id !== source) continue;
+          ids.add(item.id);
+          result.push({ ...item, reveal: undefined, stage: index + 1, foundAt, used: false, usable: !!item.reveal });
+        }
+      } while (ids.size !== size);
+      return result;
+    });
+  }
   const stage = payload.stages[position];
   const total = payload.stages.length;
   const content = useRef<HTMLDivElement>(null);
@@ -303,6 +354,10 @@ export function DraftRun({ draft, payload, startAt, uploads, review = false }: {
       setExpired(false);
       setPenaltySeconds(0);
       setPreviousBonuses([]);
+      setInventory([]);
+    } else {
+      const nextStage = payload.stages[next];
+      if (nextStage && !nextStage.riddle?.trim() && !nextStage.media?.riddle && !nextStage.answers?.length) collect(next, "open");
     }
     const time = Date.now();
     setCrewTime(current => ({
@@ -329,6 +384,12 @@ export function DraftRun({ draft, payload, startAt, uploads, review = false }: {
           onClick={() => move(0, true)}><RotateCcw aria-hidden="true" /></button>
       </div>
       <div className="builder-run-screen builder-flow-body" ref={content} tabIndex={-1} role="region" aria-label="Тестовая игровая комната">
+        {!!inventory.length && <StoryInventory entries={inventory} active={!finished && !expired} draft={draft}
+          apply={async id => {
+            setInventory(entries => entries.map(entry => entry.id === id ? { ...entry, used: true, usable: false,
+              reveal: payload.stages[entry.stage - 1]?.story?.find(item => item.id === id)?.reveal } : entry));
+            return "ok";
+          }} />}
         {expired ? <section className="builder-run-finish">
           <h3>Время вышло</h3>
           <p>Экипаж не финишировал. Прогон остановлен на этапе {position + 1}.</p>
@@ -346,7 +407,7 @@ export function DraftRun({ draft, payload, startAt, uploads, review = false }: {
           {failed ? <p className="builder-warning"><AlertTriangle size={18} />Вложение ещё не готово. Проверь загрузку в редакторе.</p>
             : stage && <DraftPreview key={`${run}/${stage.id}`} draft={draft} stage={stage}
               intro={payload.intro} introMedia={payload.introMedia} position={position + 1} total={total}
-              previousBonuses={previousBonuses} onNext={(penalty, bonuses) => {
+              discover={source => collect(position, source)} inventory={inventory} previousBonuses={previousBonuses} onNext={(penalty, bonuses) => {
                 setPenaltySeconds(current => current + penalty);
                 if (payload.lateBonuses) setPreviousBonuses(bonuses);
                 move(position + 1);

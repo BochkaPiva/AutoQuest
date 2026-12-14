@@ -92,6 +92,50 @@ begin
 end $$;
 rollback to second_channel;
 
+savepoint channel_roles;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north uuid := 'd1150000-0000-4000-8000-000000000011';
+  player text := 'd1150000-0000-4000-8000-000000000002';
+  guest text := 'd1150000-0000-4000-8000-000000000003';
+  operator text := 'd1150000-0000-4000-8000-000000000001';
+  live jsonb;
+begin
+  insert into madzone.second_channels values(run_id,1,
+    '{"mode":"individual","required":true,"intro":"call","ending":"solved-all",
+      "roles":[{"title":"A","text":"alpha-doc","answer":"alpha-key"},
+        {"title":"B","text":"beta-doc","answer":"beta-key"},
+        {"title":"C","text":"gamma-doc","answer":"gamma-key"}]}');
+  insert into madzone.game_stage_completion(game_id,stage_position,threshold,skip_limit,skip_penalty_seconds,
+    surrender_seconds,charge_surrender_penalty) values (run_id,1,1,0,0,120,true);
+  delete from madzone.game_stage_points where game_id=run_id and stage_position=1;
+  perform set_config('request.jwt.claim.sub',operator,true);
+  assert public.operate_game(run_id,'start',0)='ok';
+  update madzone.game_run_control set started_at=statement_timestamp()-interval '1 minute' where game_id=run_id;
+  perform set_config('request.jwt.claim.sub',player,true);
+  update madzone.game_starters set team_id=north where game_id=run_id and player_id=guest::uuid;
+  live := public.submit_game_room_code(run_id,1,'IN001');
+  assert live#>>'{room,stage,completion,channelPending}'='true',live::text;
+  assert public.game_stage_respond(run_id,1,'complete',gen_random_uuid())->>'result'='channel_required';
+  assert public.game_stage_respond(run_id,1,'surrender',gen_random_uuid())->>'result'='timer_required';
+  live := public.game_second_channel(run_id,1,'join:1',0,'');
+  assert live::text !~ 'alpha-key|beta-doc|gamma-doc|solved-all' and live::text ~ 'alpha-doc',live::text;
+  assert public.game_second_channel(run_id,1,'join:2',1,'')->>'result'='ok';
+  assert public.game_second_channel(run_id,1,'join:3',2,'')->>'result'='changed';
+  assert public.game_second_channel(run_id,1,'answer:3',2,'gamma-key')->>'result'='changed';
+  assert public.game_second_channel(run_id,1,'answer:1',2,'alpha-key')->>'result'='ok';
+  assert public.game_second_channel(run_id,1,'answer:2',3,'beta-key')->>'result'='ok';
+  assert public.game_stage_respond(run_id,1,'complete',gen_random_uuid())->>'result'='channel_required';
+  perform set_config('request.jwt.claim.sub',guest,true);
+  assert public.game_second_channel(run_id,1,'join:3',4,'')->>'result'='ok';
+  live := public.game_second_channel(run_id,1,'answer:3',5,'gamma-key');
+  assert live#>>'{room,channel,ending}'='solved-all' and live::text !~ 'alpha-doc|beta-doc',live::text;
+  assert public.game_stage_respond(run_id,1,'complete',gen_random_uuid())->>'result'='ok';
+  assert public.game_second_channel(run_id,1,'join:2',6,'')->>'result'='closed';
+end $$;
+rollback to channel_roles;
+
 savepoint crew_clock_gates;
 do $$
 declare

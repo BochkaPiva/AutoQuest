@@ -1,6 +1,7 @@
 "use client";
 
 import { useDialogMotion } from "@/components/use-dialog-motion";
+import { StoryInventory } from "@/components/story-inventory";
 import { SecondChannel } from "@/components/second-channel";
 import type { ChannelOperation } from "@/lib/second-channel";
 
@@ -30,6 +31,7 @@ import "./room-unlocks.css";
 
 const feedback: Record<RoomSubmissionReply["result"], string> = {
   accepted: "Код зачтён.",
+  secret: "Секрет найден. Загляните в досье экипажа.",
   bonus: "Бонус зачтён.",
   duplicate: "Этот код уже зачтён.",
   stage_changed: "Команда перешла на следующий этап.",
@@ -63,6 +65,7 @@ const stageActionFeedback: Record<Exclude<StageActionResult, "ok">, string> = {
   unavailable: "Сдача для этого этапа недоступна.",
   lead_required: "Обнови комнату и проверь участие в стартовом составе.",
   threshold_required: "Нужно набрать порог основных кодов.",
+  channel_required: "Сначала решите обязательный второй канал.",
   threshold_met: "Порог уже выполнен. Можно сдать локацию.",
   timer_required: "Таймер сдачи ещё не истёк.",
   skip_limit: "На этой локации сливы закончились.",
@@ -78,7 +81,7 @@ const stageActionSuccess: Record<StageAction, string> = {
 type Verdict = RoomSubmissionReply["result"];
 
 const retryable = new Set<Verdict>(["rate_limited", "waiting", "paused"]);
-const clearsDraft = new Set<Verdict>(["accepted", "bonus", "point_opened", "riddle_solved", "gate_passed", "duplicate"]);
+const clearsDraft = new Set<Verdict>(["accepted", "secret", "bonus", "point_opened", "riddle_solved", "gate_passed", "duplicate"]);
 
 function secondsUntil(value: string, now: number) {
   return Math.max(0, Math.ceil((Date.parse(value) - now) / 1000));
@@ -496,9 +499,14 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
 
   async function sendChannel(operation: ChannelOperation, answer: string) {
     if (!room.stage || !room.channel) return "closed";
+    return sendRoomAction({ action: "channel", version: room.channel.version, operation, answer });
+  }
+
+  async function sendRoomAction(payload: Record<string, unknown>) {
+    if (!room.stage || accessRevoked.current) return "closed";
     const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "channel", expectedPlayer: player, stage: room.stage.position,
-        version: room.channel.version, operation, answer }), signal: AbortSignal.timeout(6500) });
+      body: JSON.stringify({ ...payload, expectedPlayer: player, stage: room.stage.position }),
+      signal: AbortSignal.timeout(6500) });
     if (response.status === 401 || response.status === 403) {
       accessRevoked.current = true;
       setConnection("denied");
@@ -532,7 +540,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
         latest.current = updated;
         setRoom(updated);
       }
-      const accepted = result === "accepted" || result === "bonus" || result === "point_opened" || result === "riddle_solved" || result === "gate_passed";
+      const accepted = result === "accepted" || result === "secret" || result === "bonus" || result === "point_opened" || result === "riddle_solved" || result === "gate_passed";
       const text = (isRiddle ? riddleFeedback[result] : undefined) ?? feedback[result];
       if (!replay || retryable.has(result)) setNotice({ text, kind: accepted ? "success" : "error" });
       if ((accepted || result === "duplicate") && failedSend.current) {
@@ -712,6 +720,14 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
           <strong><Icon name="flag" />{incidentTitle}</strong><p>{incident.reason}</p>
         </aside>
       )}
+      {connection !== "denied" && room.phase !== "disqualified" && <>
+        {!!room.inventory?.length && <StoryInventory entries={room.inventory} game={game} miniApp={miniApp}
+          active={room.phase === "active" && seconds > 0 && !!room.stage} offline={connection !== "online"}
+          apply={item => sendRoomAction({ action: "story", item })} />}
+        {!done && room.stage && room.channel && <SecondChannel key={`channel-${room.stage.position}`} state={room.channel} send={sendChannel}
+          mediaUrl={`/api/games/${game}/media?stage=${room.stage.position}&slot=channel${miniApp ? "&mini=1" : ""}`}
+          disabled={paused || seconds === 0 || connection !== "online"} />}
+      </>}
       </div>
       {connection === "denied" ? <div className="game-panel">
         <h1>Доступ к комнате закрыт</h1>
@@ -773,8 +789,6 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
             serverNow={room.serverNow} penalty={room.stagePenaltySeconds ?? 0} lateBonuses={Boolean(room.bonusEntryStage)}
             draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit} openHint={openHint} actOnStage={actOnStage}
             pending={pending} expired={paused || seconds === 0} offline={connection === "offline"} />
-          {room.channel && <SecondChannel key={`channel-${room.stage.position}`} state={room.channel} send={sendChannel}
-            disabled={paused || seconds === 0 || connection !== "online"} />}
         </>
       )}
       {connection !== "denied" && room.phase !== "disqualified" && <>
