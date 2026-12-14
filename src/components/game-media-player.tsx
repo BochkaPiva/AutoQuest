@@ -23,6 +23,8 @@ export function GameMediaPlayer({ asset, url, label }: { asset: GameMedia; url: 
     onError: () => setState("error"),
   };
   const src = attempt ? `${url}&retry=${attempt}` : url;
+  if (asset.mime === "application/pdf") return <a className="button secondary" href={url}
+    target="_blank" rel="noopener noreferrer" aria-label={`Открыть PDF · ${label}`}>Открыть PDF ↗</a>;
   return <div className="game-media-player" data-state={state}>
     {state === "loading" && <p className="game-media-status" role="status">Загружаем вложение…</p>}
     {state === "error" ? <div className="game-media-status" role="status">

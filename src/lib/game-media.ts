@@ -5,6 +5,7 @@ export const gameMediaEmptyText = "［Вложение］";
 
 const mebibyte = 1024 * 1024;
 const mediaLimits = {
+  "application/pdf": 10 * mebibyte,
   "image/jpeg": 10 * mebibyte,
   "image/png": 10 * mebibyte,
   "image/webp": 10 * mebibyte,
@@ -35,6 +36,7 @@ export function isGameMediaMime(value: unknown): value is GameMediaMime {
 }
 
 export function fileMediaMime(file: File) {
+  if (!file.type && /\.pdf$/i.test(file.name)) return "application/pdf";
   return isGameMediaMime(file.type) ? file.type : extensions[file.name.split(".").at(-1)?.toLowerCase() ?? ""];
 }
 

@@ -18,7 +18,8 @@ export async function GET(request: Request, { params }: Context) {
   const medium = query.get("file");
   const hint = query.get("hint");
   const history = query.has("history");
-  if (!isGameId(game) || !Number.isInteger(stage) || stage < 1 || stage > 99 || !isGameMediaSlot(purpose) ||
+  if (!isGameId(game) || !Number.isInteger(stage) || stage < 1 || stage > 99 ||
+    (!isGameMediaSlot(purpose) && !((purpose === "channel" || purpose === "story") && medium)) ||
     (medium !== null && !isGameId(medium)) || (hint !== null && (purpose !== "hint" || !isGameId(hint) || !medium || history)) ||
     (history && (!medium || !["intro", "riddle", "task"].includes(purpose))))
     return reply({ error: "not_found" }, 404);

@@ -29,12 +29,13 @@ async function mediaRequest(url: string, data: object, signal: AbortSignal): Pro
   return reply;
 }
 
-export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setBusy, setFailed, jobKey }: {
+export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setBusy, setFailed, jobKey, channelLabel }: {
+  channelLabel?: string;
   draft: string; stage: string; slot: GameMediaSlot; asset?: BuilderMediaAsset; readOnly: boolean; jobKey?: string;
   change: (slot: GameMediaSlot, value?: BuilderMediaAsset) => void; setBusy: (key: string, active: boolean) => void;
   setFailed: (key: string, active: boolean) => void;
 }) {
-  const label = mediaLabels[slot];
+  const label = channelLabel ?? mediaLabels[slot];
   const input = useRef<HTMLInputElement>(null);
   const upload = useRef<Upload | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -47,10 +48,10 @@ export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setB
   const [menu, setMenu] = useState(false);
   const [pickedName, setPickedName] = useState("");
   const key = jobKey ?? `${stage}/${slot}`;
-  const title = slot === "task" ? "Вложения" : label;
+  const title = channelLabel ?? (slot === "task" ? "Вложения" : label);
   const type = asset?.mime.split("/")[0];
   const MediaIcon = type === "audio" ? Headphones : type === "video" ? Video : ImageIcon;
-  const typeName = type === "audio" ? "Аудио" : type === "video" ? "Видео" : "Изображение";
+  const typeName = type === "audio" ? "Аудио" : type === "video" ? "Видео" : type === "application" ? "PDF" : "Изображение";
 
   useEffect(() => () => {
     controller.current?.abort();
@@ -89,7 +90,7 @@ export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setB
     try {
       let existing: GameMedia | undefined;
       if (!job.uploaded) {
-        const ticket = await mediaRequest(url, { action: "prepare", id: job.id, stage, slot, mime: job.mime,
+        const ticket = await mediaRequest(url, { action: "prepare", id: job.id, stage, slot: channelLabel ? "channel" : slot, mime: job.mime,
           bytes: job.file.size, resume: job.attempted === true }, abort.signal);
         job.attempted = true;
         existing = ticket.media;
@@ -153,10 +154,10 @@ export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setB
         onClick={() => input.current?.click()}><Plus size={16} aria-hidden="true" />Добавить</button>}
     </div>
     {!readOnly && !asset && !active && !error && <p className="builder-muted">
-      JPEG, PNG, WebP, AVIF до 10 МиБ · MP3, M4A до 25 МиБ · MP4, WebM до 45 МиБ
+      {channelLabel && "PDF, "}JPEG, PNG, WebP, AVIF до 10 МиБ · MP3, M4A до 25 МиБ · MP4, WebM до 45 МиБ
     </p>}
     {!readOnly && (
-      <input ref={input} type="file" hidden accept={gameMediaAccept}
+      <input ref={input} type="file" hidden accept={channelLabel ? gameMediaAccept + ",.pdf" : gameMediaAccept}
         aria-label={label} onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
@@ -166,7 +167,9 @@ export function BuilderMedia({ draft, stage, slot, asset, readOnly, change, setB
           pending.current = null;
           const mime = fileMediaMime(file);
           setCanRetry(false);
-          if (!mime || !file.size) { reportError("Выбери изображение, MP3, M4A, MP4 или WebM."); return; }
+          if (!mime || !file.size || (!channelLabel && mime === "application/pdf")) {
+            reportError(channelLabel ? "Выбери PDF, изображение, аудио или видео." : "Выбери изображение, MP3, M4A, MP4 или WebM."); return;
+          }
           if (file.size > gameMediaLimit(mime)) {
             reportError(`Максимальный размер файла — ${gameMediaLimit(mime) / (1024 * 1024)} МБ.`);
             return;

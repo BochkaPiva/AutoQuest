@@ -47,6 +47,8 @@ jobs:
       - run: npm run db:types -- --check
       - name: Verify the SQL game flow
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/field-incidents.sql
+      - name: Verify the shared story inventory
+        run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/story-inventory.sql
       - name: Prepare onboarding documents
         run: docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/onboarding-fixture.sql
       - name: Prepare Command and crew fixtures

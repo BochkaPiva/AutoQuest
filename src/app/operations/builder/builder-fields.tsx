@@ -1,6 +1,5 @@
 import Image from "next/image";
-import { ChannelPreview } from "@/components/second-channel";
-import { channelFields, sampleChannel, type ChannelScript } from "@/lib/second-channel";
+import { ChannelEditor } from "./channel-editor";
 import { gameCover, gameCovers } from "@/lib/game-covers";
 import { Check, AlertCircle, ListChecks, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type ComponentProps } from "react";
@@ -184,7 +183,9 @@ export function AnnouncementFields({ step, payload, update, city, timeZone, draf
   </>;
 }
 
-export function StageFields({ stage, tab, update, generate, openCodeSheet, draft, readOnly, changeMedia, changeHintMedia, setUploadBusy, setUploadError, duplicates, signalStage, markSignal }: {
+export function StageFields({ stage, tab, storyEditor, update, generate, openCodeSheet, draft, readOnly, changeMedia, changeHintMedia, changeChannelMedia, setUploadBusy, setUploadError, duplicates, signalStage, markSignal }: {
+  storyEditor: React.ReactNode;
+  changeChannelMedia: (id: string, media?: BuilderMediaAsset) => void;
   signalStage: number; markSignal: (index: number, enabled: boolean) => void;
   stage: BuilderStage; tab: StageTab; update: (patch: Partial<BuilderStage>) => void;
   generate: () => void; openCodeSheet: () => void;
@@ -226,20 +227,9 @@ export function StageFields({ stage, tab, update, generate, openCodeSheet, draft
         <textarea id={`${stage.id}-stage-task`} value={stage.task} rows={4} maxLength={2500} onChange={event => update({ task: event.target.value })} />
       </label>
       <BuilderMedia {...mediaProps} slot="task" asset={stage.media?.task} />
-      <label className="builder-check">
-        <input type="checkbox" checked={!!stage.channel} disabled={readOnly}
-          onChange={event => update({ channel: event.target.checked ? { ...sampleChannel } : undefined })} /> Второй канал ШУМа
-      </label>
-      <p className="builder-muted">Дополнительная задача на двоих до сдачи локации. Без очков и штрафов. В одиночку доступны оба документа.</p>
-      {stage.channel && <>
-        <p className="builder-muted">Замени пример своим сюжетом. Регистр и пробелы в ответе не важны. В тестовом прогоне можно прочитать оба документа.</p>
-        {(Object.keys(channelFields) as (keyof ChannelScript)[]).map(key =>
-          <label key={key} className="builder-field">{channelFields[key]}
-            <textarea rows={key === "answer" ? 1 : 4} maxLength={key === "answer" ? 80 : 1200} disabled={readOnly}
-              value={stage.channel![key]} onChange={event => update({ channel: { ...stage.channel!, [key]: event.target.value } })} />
-          </label>)}
-        {!readOnly && <ChannelPreview key={JSON.stringify(stage.channel)} script={stage.channel} />}
-      </>}
+      <ChannelEditor key={stage.id} stage={stage} draft={draft} readOnly={readOnly} update={update}
+        changeChannelMedia={changeChannelMedia} setUploadBusy={setUploadBusy} setUploadError={setUploadError} />
+      {storyEditor}
     </section>
     <section hidden={tab !== "point"} className="builder-flow-body">
       <div className="builder-fields">

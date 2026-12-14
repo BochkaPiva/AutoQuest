@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Clock3, Eye, Flag, MapPin, NotebookText, UserRound } from "lucide-react";
+import { channelScript } from "@/lib/second-channel";
+import { storyCatalog, storyKindLabels, storySourceLabels } from "@/lib/story-builder";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { GamePreparation } from "@/components/game-preparation";
 import { SelectField } from "@/components/select-field";
@@ -53,10 +55,15 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
   const yandex = builderMapUrl("yandexUrl", selected?.yandexUrl);
   const answers = selected?.answers ?? [];
   const hints = selected?.hints ?? [];
-  const hasMedia = Object.values(selected?.media ?? {}).some(Boolean) || hints.some(hint => hint.media);
+  const channel = selected?.channel && channelScript(selected.channel);
+  const story = selected?.story ?? [];
+  const catalog = storyCatalog(stages);
+  const hasMedia = Object.values(selected?.media ?? {}).some(Boolean) || hints.some(hint => hint.media)
+    || channel?.roles.some(role => role.media) || story.some(item => item.media);
   const href = (panel?: string, stage?: string) => controlUrl("game_review", { ...fields, item: row.id, view: panel, step: stage });
   const list = <div>{stages.map((stage, position) => <DetailLine key={stage.id} title={`${stageNumber(position)} · ${stage.title || "Без названия"}`}
-    sub={together(stageType(stage), stage.codes.length ? `${stage.codes.length} кодов` : undefined)} href={href("stage", stage.id)} />)}</div>;
+    sub={together(stageType(stage), stage.codes.length ? `${stage.codes.length} кодов` : undefined,
+      stage.story?.length ? `Предметов · ${stage.story.length}` : undefined)} href={href("stage", stage.id)} />)}</div>;
   const history = <section><h3>История решений</h3>{detail.history?.length ? detail.history.map((event, position) => <div key={position}>
     <DetailLine icon={NotebookText} title={auditLabel(event.action)} sub={together(when(event.date, row.zone), handle(event.actor))} />
     {event.reason && <Notice title="Замечание">{event.reason}</Notice>}</div>) : <EmptyState>Решений пока нет.</EmptyState>}</section>;
@@ -72,6 +79,10 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
             Класс {builderCodeClass(code)}
           </DetailLine>) : <EmptyState>Кодов нет.</EmptyState>}</section>)}
     </> : <>
+      {channel?.roles.map((role,i) => role.media && <section key={i}><h3>Второй канал · {role.title}</h3>
+        <GameMediaPlayer asset={role.media} url={draftMediaUrl(row.id,role.media.id)} label={role.title} /></section>)}
+      {story.map(item => item.media && <section key={item.id}><h3>Инвентарь · {item.title}</h3>
+        <GameMediaPlayer asset={item.media} url={draftMediaUrl(row.id, item.media.id)} label={item.title} /></section>)}
       {(["riddle", "task", "hint"] as const).map(slot => {
         const media = selected.media?.[slot];
         const label = slot === "riddle" ? "Вложение загадки" : slot === "task" ? "Вложение задания" : "Вложение подсказки";
@@ -97,6 +108,28 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
       : view === "history" ? history : view === "stage" && selected ? <>
       <div className="control-section-head"><h3>{stageNumber(index)} / {selected.title}</h3><StatusLabel label={stageType(selected)} /></div>
       <StageSegments completed={index} current={index + 1} total={stages.length} label="Этапы маршрута" />
+      {channel && <section><h3>Второй канал · {channel.required ? "обязательный" : "по желанию"}</h3>
+        <p>{channel.intro}</p>
+        {channel.roles.map((role,i) => <details key={i}><summary>{i+1}. {role.title}</summary>
+          <p className="control-prose">{role.text}</p>
+          {channel.mode === "individual" && <p>Ответ — {role.answer}</p>}</details>)}
+        {channel.mode === "shared" && <p>Общий ответ — {channel.answer}</p>}
+        <p className="control-prose">{channel.ending}</p></section>}
+      {story.length > 0 && <section><h3>Инвентарь экипажа · {story.length}</h3>
+        {story.map(item => <details key={item.id}>
+          <summary>{item.title} · {storyKindLabels[item.kind]}</summary>
+          <p>{storySourceLabels[item.source]}{item.source === "secret" && <> · <code>{item.code}</code></>}</p>
+          {item.source === "set" && item.requires?.map(id => {
+            const part = catalog.find(entry => entry.item.id === id);
+            return part ? <DetailLine key={id} title={part.item.title} sub={`Этап ${part.index + 1}`}
+              href={href("stage", part.stage.id)} /> : <p key={id}>Предмет удалён</p>;
+          })}
+          <p className="control-prose">{item.text}</p>
+          {item.reaction && <p className="control-prose">ШУМ · {item.reaction}</p>}
+          {item.reveal && <p className="control-prose">{item.kind === "token" ? "При списании жетона" : "При применении"} · {item.reveal}</p>}
+          {item.media && <Link href={href("media", selected.id)}>Вложение предмета</Link>}
+        </details>)}
+      </section>}
       {selected.riddle && <section><h3>Загадка</h3><p className="control-prose">{selected.riddle}</p></section>}
       {answers.length > 0 && <section><h3>{selected.clockGate ? "Код заглушки" : "Допустимые ответы"}</h3>
         {answers.map((answer, position) => <p key={position} className="control-prose"><code>«{answer}»</code></p>)}</section>}

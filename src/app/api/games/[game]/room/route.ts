@@ -99,9 +99,15 @@ export async function POST(request: NextRequest, context: RoomContext) {
   }
   const stage = body?.stage;
   if (!Number.isInteger(stage) || stage < 1 || stage > 99) return reply({ result: "format", room: null });
+  if (body.action === "story") {
+    if (body.expectedPlayer !== session.player || !isGameId(body.item)) return reply({ result: "invalid" }, 400);
+    const { data, error } = await session.rpc("use_story_item", { game: session.game, stage, item: body.item });
+    return error ? reply({ error: "unavailable" }, error.code === "42501" ? 403 : 503) : reply(data);
+  }
   if (body.action === "channel") {
     const { operation, version, answer } = body;
-    if (body.expectedPlayer !== session.player || !["first","second","answer","leave"].includes(operation)
+    if (body.expectedPlayer !== session.player || typeof operation !== "string"
+      || !/^(?:first|second|answer|leave|(?:join|leave|answer):(?:[1-9]|1\d|20))$/.test(operation)
       || !Number.isSafeInteger(version) || typeof answer !== "string" || answer.length > 80)
       return reply({ result: "invalid" }, 400);
     const { data, error } = await session.rpc("game_second_channel", { game: session.game, stage, operation, version, answer });

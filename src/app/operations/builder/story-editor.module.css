@@ -1,0 +1,63 @@
+.editor, .form, .picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.editor, .index {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.editor p, .index p { margin: 4px 0 0; line-height: 1.5; }
+.editor h3, .editor summary { scroll-margin-block: 94px 120px; }
+.item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.item summary, .index summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  gap: 10px;
+  font-size: .92rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.item summary { padding: 14px; }
+.item summary::-webkit-details-marker, .index summary::-webkit-details-marker { display: none; }
+.item summary > span, .index summary strong { flex: 1; min-width: 0; }
+.item summary small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.item small, .index small, .item summary > svg:first-child { color: var(--subtle); font-weight: 450; }
+.item summary > svg, .index svg { flex: none; }
+.item[open] summary > svg:last-child, .index[open] summary > svg:last-child { transform: rotate(180deg); }
+.form { gap: 16px; padding: 2px 14px 14px; }
+.form > button { justify-self: start; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr)); gap: 12px; }
+.picker { border: 0; padding: 0; margin: 0; gap: 0; }
+.picker legend { font-weight: 620; font-size: 14px; }
+.picker input[type="search"] { margin-top: 10px; }
+.picker label { padding-block: 7px; border-bottom: 1px solid var(--line); }
+.index { margin-top: 16px; padding-top: 8px; overflow-wrap: anywhere; }
+.indexRow { padding-block: 4px; border-bottom: 1px solid var(--line); }
+.indexRow button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .88rem;
+  text-align: start;
+  cursor: pointer;
+}
+.indexRow button:hover, .item summary:hover, .index summary:hover { color: var(--accent); }
+.indexRow small { flex: none; }
+.indexRow span { padding-left: 12px; }

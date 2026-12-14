@@ -411,6 +411,9 @@ export type Database = {
                            },
 "telegram_team_allowed":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"use_story_item":
+{ Args: { "game": string,"item": string,"stage": number }; Returns: Json
                            }
           }
           Enums: {
