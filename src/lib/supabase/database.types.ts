@@ -57,6 +57,9 @@ export type Database = {
 "change_city_access":
 { Args: { "action": string,"city"?: string,"game"?: string,"invite"?: string,"nickname"?: string }; Returns: string
                            },
+"change_location":
+{ Args: { "action": string,"expected_revision": number,"location_id": string,"payload": Json }; Returns: Json
+                           },
 "change_platform_moderation":
 { Args: { "action": string,"reason": string,"request_id": string,"target": string }; Returns: string
                            },
@@ -238,6 +241,9 @@ export type Database = {
                            },
 "invite_to_team":
 { Args: { "player_nickname": string }; Returns: undefined
+                           },
+"location_catalog":
+{ Args: { "known_version"?: string }; Returns: Json
                            },
 "lock_game_roster":
 { Args: { "game": string }; Returns: undefined

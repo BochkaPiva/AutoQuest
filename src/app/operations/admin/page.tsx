@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import Link from "next/link";
+import { Map } from "lucide-react";
+import { AdminAtlas } from "./admin-atlas";
 import type { CityAdministration } from "@/lib/city-administration";
 import { OperationsNavigation } from "@/components/operations-navigation";
 import { requirePlayer } from "@/lib/supabase/profile-session";
@@ -20,6 +23,10 @@ export default async function AdministrationPage({ searchParams }: { searchParam
   const { supabase } = player;
   const { data, error } = await supabase.rpc("city_admin_workspace");
   const workspace = data as CityAdministration | null;
+  if (!error && workspace && query.section === "locations" &&
+      (workspace.owner || workspace.hasAdminRole && workspace.cities.length)) {
+    return <AdminAtlas back={workspace.owner ? controlUrl("menu") : destination} />;
+  }
   if (workspace?.owner && !error) return <PlatformControl workspace={workspace} owner={player} query={query} />;
   if (query.section === "game_review" && city && workspace?.cities.some(item => item.slug === city)) {
     return <CityGameReview city={city} supabase={supabase} query={query} nickname={player.profile?.nickname} />;
@@ -41,6 +48,7 @@ export default async function AdministrationPage({ searchParams }: { searchParam
         {Boolean(workspace.invites.length) && <CityInvites invites={workspace.invites} fresh={workspace.fresh} />}
         {workspace.hasAdminRole && !workspace.fresh &&
           <AdminFactor className="button secondary city-mfa" destination={selected && detail ? `${destination}?city=${selected.slug}` : destination} />}
+        {workspace.hasAdminRole && selected && <Link className="button secondary" href="?section=locations"><Map size={19}/>База локаций</Link>}
         {selected ? <div className="city-admin-layout">
           <CityList cities={workspace.cities} selected={selected.slug} />
           <CityAccess key={`${selected.slug}/${view ?? "city"}`} city={selected} owner={workspace.owner} view={view} request={randomUUID()}
