@@ -17,6 +17,7 @@ type Ticket = { media?: GameMedia; uploaded?: boolean; endpoint?: string; token?
 const responses: Record<string, string> = {
   invalid_file: "Файл не соответствует выбранному формату. Выбери другой файл.",
   forbidden: "Нет доступа к загрузке для этого черновика.",
+  invalid_origin: "Адрес страницы не прошёл проверку. Открой конструктор на основном или резервном сайте и повтори загрузку.",
   locked: "Маршрут уже зафиксирован.",
   sign_in: "Войди снова, чтобы загрузить файл.",
 };

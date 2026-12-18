@@ -78,6 +78,7 @@ export async function loadMiniCatalog(session: MiniSession) {
 }
 
 export type MiniRpcAction = "enter" | "game_room" | "game_room_history" | "game_room_history_media" | "game_media_room"
+  | "game_results_workspace"
   | "game_second_channel"
   | "use_story_item"
   | "game_media_stream" | "game_sequenced_hint_media" | "open_game_room_hint" | "open_sequenced_stage_hint"

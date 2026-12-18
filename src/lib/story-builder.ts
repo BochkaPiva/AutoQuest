@@ -1,3 +1,4 @@
+import { isGameCode } from "./game-code";
 import type { BuilderIssue, BuilderMediaAsset, BuilderStage } from "./game-builder";
 import { gameMediaLimit, isGameMediaMime } from "./game-media";
 import { isGameId } from "./game-registration";
@@ -38,10 +39,10 @@ export function storyDependents(catalog: ReturnType<typeof storyCatalog>, id: st
   return dependents;
 }
 
-export function reservedStoryCodes(stages: BuilderStage[]) {
+export function reservedStoryCodes(stages: BuilderStage[], allowLegacy = false) {
   return stages.flatMap(stage => stage.clockGate ? stage.answers : (stage.story ?? [])
     .flatMap(item => item.source === "secret" && item.code ? [item.code] : []))
-    .map(code => code.trim().toUpperCase()).filter(code => /^[A-Z0-9]{5}$/.test(code));
+    .map(code => code.trim().toUpperCase()).filter(code => isGameCode(code, allowLegacy));
 }
 
 export function validateStory(stages: BuilderStage[]): BuilderIssue[] {
@@ -70,7 +71,7 @@ export function validateStory(stages: BuilderStage[]): BuilderIssue[] {
     if (!Object.hasOwn(storyKindLabels, item.kind)) warn("Выбери тип предмета.");
     if (item.source === "secret") {
       const code = item.code?.trim().toUpperCase() ?? "";
-      if (!/^[A-Z0-9]{5}$/.test(code)) warn("Укажи секретный код из пяти латинских букв или цифр.");
+      if (!isGameCode(code)) warn("Секретный код должен содержать от 3 до 7 цифр.");
       else if (used.has(code)) warn(`Код ${code} уже используется. Выбери другой.`);
       used.add(code);
     } else if (item.source === "channel") {

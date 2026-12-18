@@ -1,6 +1,17 @@
 export const productionOrigin = "https://madzonegame.ru";
 export const recoveryHosts = ["madzone-live.vercel.app", "autoquest-beta.vercel.app"] as const;
 
+/** Match both the browser's page and the destination, including the port on a local HTTPS proxy. */
+export function isMediaOrigin(headers: Headers, configured = siteOrigin()) {
+  const origin = headers.get("origin");
+  const source = headers.get("sec-fetch-site");
+  if (!configured || !origin || (source && source !== "same-origin")) return false;
+  const url = URL.parse(origin);
+  if (!url || url.origin !== origin || url.host !== headers.get("host")?.toLowerCase()) return false;
+  return origin === configured || (configured === productionOrigin &&
+    (origin === "https://play.madzonegame.ru" || recoveryHosts.some(host => origin === `https://${host}`)));
+}
+
 export function isMadzoneProduction() {
   return process.env.VERCEL_ENV === "production"
     && (process.env.VERCEL_PROJECT_ID === "prj_MHVZcb8dOr6mu3p4HHX9qxFzu3Hu"

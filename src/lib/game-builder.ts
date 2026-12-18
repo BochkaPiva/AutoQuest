@@ -1,3 +1,4 @@
+import { isGameCode } from "./game-code";
 import { isGameId, type GameKind, type LinkedGame } from "./game-registration";
 import { validChannel, type SavedChannel } from "./second-channel";
 import { validateStory, type StoryItem } from "./story-builder";
@@ -57,6 +58,7 @@ export type BuilderStage = {
   clockGate?: ClockGate;
   codes: BuilderCode[];
   codePlan?: CodePlan;
+  codeLength?: number;
   hint: string;
   hintDelaySeconds: number;
   hints?: BuilderHint[];
@@ -68,6 +70,7 @@ export type BuilderPayload = {
   gameKind?: GameKind;
   gameFormat?: keyof typeof gameFormatLabels;
   mainGameId?: string;
+  prequelId?: string;
   cover?: import("./game-covers").GameCover;
   title: string;
   summary: string;
@@ -108,7 +111,10 @@ export const builderStatus = {
 export type BuilderDraft = BuilderSummary & {
   payload: BuilderPayload;
   mainGames?: LinkedGame[];
+  prequelGames?: LinkedGame[];
+  publishedLinks?: LinkedGame[];
   mainGame?: LinkedGame | null;
+  prequel?: LinkedGame | null;
   reviewer?: boolean;
   canDecide?: boolean;
   quotaReserved?: boolean;
@@ -141,26 +147,20 @@ export function newBuilderStage(): BuilderStage {
   };
 }
 
-const builderCodeDigits = "0123456789";
-const builderCodeLetters = "FHKMNRVWXY";
-
-export function generateBuilderCode(taken: Set<string>, category: CodeClass) {
-  const alphabet = category === "N" ? builderCodeDigits : builderCodeDigits + builderCodeLetters;
-  const limit = 2 ** 32 - (2 ** 32 % alphabet.length);
-  const random = new Uint32Array(1);
-  let code = "";
-  do {
-    code = "";
-    while (code.length < 5) {
-      crypto.getRandomValues(random);
-      if (random[0] < limit) code += alphabet[random[0] % alphabet.length];
-    }
-  } while (taken.has(code));
-  return code;
+export function generateBuilderCode(taken: Set<string>, length = 5): string {
+  const size = Number.isInteger(length) && length >= 3 && length <= 7 ? length : 5;
+  const pool = 10 ** size;
+  const start = crypto.getRandomValues(new Uint32Array(1))[0] % pool;
+  for (let offset = 0; offset < pool; offset++) {
+    const code = String((start + offset) % pool).padStart(size, "0");
+    if (!taken.has(code)) return code;
+  }
+  // Large routes can exhaust all 1,000 short labels.
+  return generateBuilderCode(taken, size + 1);
 }
 
 export function cleanBuilderCode(value: string) {
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  return value.trim().toUpperCase();
 }
 
 const localTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -211,8 +211,8 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
       if (stage.codes.some(code => code.isShumSignal))
         add("stage-clock-answer", `Этап ${number}. Пасхалку ШУМа можно поставить только на код локации.`, stage.id);
       if (!stage.task.trim()) add("stage-task", `Этап ${number}. Добавь инструкцию экипажу.`, stage.id);
-      if (stage.answers.length !== 1 || !validRiddleAnswer(stage.answers[0]))
-        add("stage-clock-answer", `Этап ${number}. Добавь код заглушки.`, stage.id);
+      if (stage.answers.length !== 1 || !isGameCode(stage.answers[0]))
+        add("stage-clock-answer", `Этап ${number}. Код заглушки должен содержать от 3 до 7 цифр.`, stage.id);
       if (index === payload.stages.length - 1 ||
           (stage.clockGate === "pause" && (index === 0 || payload.stages[index + 1]?.clockGate !== "start")) ||
           (stage.clockGate === "start" && index > 0 && payload.stages[index - 1]?.clockGate !== "pause"))
@@ -271,7 +271,7 @@ export function validateBuilder(payload: BuilderPayload): BuilderIssue[] {
         hasSignal = true;
       }
       const value = cleanBuilderCode(code.value);
-      if (value.length !== 5) add("stage-codes", `Этап ${number}. Код состоит из пяти символов.`, stage.id);
+      if (!isGameCode(value)) add("stage-codes", `Этап ${number}. Код должен содержать от 3 до 7 цифр.`, stage.id);
       else if (checked.has(value)) add("stage-codes", `Этап ${number}. Код ${value} уже используется.`, stage.id);
       checked.add(value);
     }

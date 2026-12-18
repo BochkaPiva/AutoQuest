@@ -1,11 +1,12 @@
+import { isGameCode } from "./game-code";
 import { builderCodeClass, cleanBuilderCode, codeClasses, generateBuilderCode, legacyCodeClasses, maxStageCodes,
   type BuilderCode, type BuilderPayload, type BuilderStage, type CodeClass } from "./game-builder";
 import { reservedStoryCodes } from "./story-builder";
 
-export function codePlanRows(stage: BuilderStage) {
+export function codePlanRows(stage: BuilderStage, allowLegacy = false) {
   const positions = new Map<CodeClass, number[]>();
   for (const [index, code] of stage.codes.entries()) {
-    if (code.isBonus || !/^[A-Z0-9]{5}$/.test(code.value)) continue;
+    if (code.isBonus || !isGameCode(code.value, allowLegacy)) continue;
     const category = builderCodeClass(code);
     const codes = positions.get(category) ?? [];
     codes.push(index);
@@ -20,8 +21,8 @@ export function codePlanRows(stage: BuilderStage) {
   });
 }
 
-export function codePlanSummary(stage: BuilderStage) {
-  const rows = codePlanRows(stage);
+export function codePlanSummary(stage: BuilderStage, allowLegacy = false) {
+  const rows = codePlanRows(stage, allowLegacy);
   const missing = rows.reduce((total, row) => total + row.missing, 0);
   const remove = rows.flatMap(row => row.remove);
   return { rows, missing, remove, overLimit: stage.codes.length + missing - remove.length > maxStageCodes };
@@ -46,7 +47,7 @@ export function fillCodePlan(payload: BuilderPayload, stageId?: string) {
     removed += surplus.size;
     for (const { category, missing } of plan.rows) {
       for (let index = 0; index < missing; index += 1) {
-        const value = generateBuilderCode(taken, category);
+        const value = generateBuilderCode(taken, stage.codeLength);
         taken.add(value);
         codes.push({ value, difficulty: category, isBonus: false, camouflaged: false });
         added += 1;
@@ -75,19 +76,19 @@ export function codeGroupLabel(category: CodeClass | "story") {
   return category === "story" ? "Секреты" : `Класс ${category}`;
 }
 
-export function builderCodeSheet(stages: BuilderStage[], includeStory = false): CodeSheetStage[] {
+export function builderCodeSheet(stages: BuilderStage[], includeStory = false, allowLegacy = false): CodeSheetStage[] {
   const counts = new Map<string, number>();
-  for (const value of reservedStoryCodes(stages)) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of reservedStoryCodes(stages, allowLegacy)) counts.set(value, (counts.get(value) ?? 0) + 1);
   for (const stage of stages) {
     for (const { value } of stage.codes) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return stages.flatMap((stage, index) => {
     if (stage.clockGate) return [];
-    const valid = stage.codes.filter(code => /^[A-Z0-9]{5}$/.test(code.value) && counts.get(code.value) === 1);
+    const valid = stage.codes.filter(code => isGameCode(code.value, allowLegacy) && counts.get(code.value) === 1);
     const secrets = includeStory ? stage.story?.filter(item => item.source === "secret") ?? [] : [];
     const visible = secrets.flatMap(item => {
       const value = item.code?.trim().toUpperCase();
-      return value && counts.get(value) === 1 && /^[A-Z0-9]{5}$/.test(value) ? [{ value, isBonus: false }] : [];
+      return value && counts.get(value) === 1 && isGameCode(value, allowLegacy) ? [{ value, isBonus: false }] : [];
     });
     const groups: CodeSheetStage["groups"] = [...codeClasses, ...legacyCodeClasses].flatMap(category => {
       const codes = valid.filter(code => builderCodeClass(code) === category);
@@ -96,7 +97,7 @@ export function builderCodeSheet(stages: BuilderStage[], includeStory = false): 
     if (visible.length) groups.push({ category: "story", codes: visible });
     return [{
       id: stage.id, position: index + 1, title: stage.title.trim() || "Этап без названия",
-      groups, missing: codePlanSummary(stage).missing, invalid: stage.codes.length - valid.length + secrets.length - visible.length,
+      groups, missing: codePlanSummary(stage, allowLegacy).missing, invalid: stage.codes.length - valid.length + secrets.length - visible.length,
     }];
   });
 }

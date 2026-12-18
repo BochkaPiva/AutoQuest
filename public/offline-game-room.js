@@ -26,7 +26,10 @@ if (game && room?.player && typeof room.pattern === "string" && Number.isInteger
   && room.length > 0 && room.length <= 64 && room.expiresAt > Date.now()) {
   const { player, stage, length } = room;
   document.querySelector("#stage").textContent = String(stage);
-  input.maxLength = length;
+  input.inputMode = room.numeric ? "numeric" : "text";
+  if (room.numeric) input.placeholder = "3–7 цифр";
+  else input.maxLength = length;
+  input.minLength = room.minLength ?? length;
   input.pattern = room.pattern;
   const draftKey = `madzone-code:${game}:${player}:${stage}`;
   try { input.value = sessionStorage.getItem(draftKey) ?? ""; } catch {}
@@ -42,8 +45,8 @@ if (game && room?.player && typeof room.pattern === "string" && Number.isInteger
       return;
     }
     const code = input.value.trim().toUpperCase();
-    if (code.length !== length) {
-      status.textContent = `Введи ${length} символов кода.`;
+    if (code.length < input.minLength || code.length > length || !input.validity.valid) {
+      status.textContent = room.numeric ? "Введи от 3 до 7 цифр." : `Введи ${length} символов кода.`;
       return;
     }
     const button = form.querySelector("button");

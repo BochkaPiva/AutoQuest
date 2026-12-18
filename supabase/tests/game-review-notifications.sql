@@ -47,7 +47,7 @@ begin
     'registrationClosesAt',to_char((now() + interval '1 day') at time zone 'Asia/Omsk','YYYY-MM-DD"T"HH24:MI'),
     'stages',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Этап','task','Задание',
       'pointLabel','Вокзал','latitude',54.99,'longitude',73.37,
-      'codes',jsonb_build_array(jsonb_build_object('value','AB123','difficulty','A')))));
+      'codes',jsonb_build_array(jsonb_build_object('value','001','difficulty','A')))));
   v := public.game_builder_save(draft,1,payload);
   assert public.game_builder_check(draft,v,null);
   assert not exists (select 1 from madzone.command_notices n where n.draft_id = draft);

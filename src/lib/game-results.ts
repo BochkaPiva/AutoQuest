@@ -18,6 +18,10 @@ export type GameResults = {
   ranked: boolean;
   reviewOpen?: boolean;
   standings: ResultStanding[];
+  onRoute?: { teamId: string; name: string; place?: number; completed: number; found: number }[];
+  ownTeamId?: string | null;
+  stageCount?: number;
+  paused?: boolean;
   disqualified?: { name: string; reason: string | null }[];
 };
 

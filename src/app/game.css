@@ -462,6 +462,14 @@
   font-size: 1.05rem;
   font-weight: 750;
 }
+.code-entry .code-field[inputmode="numeric"] {
+  width: 100%;
+  caret-color: var(--ink);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .16em;
+}
+.code-field[inputmode="numeric"]::placeholder { letter-spacing: normal; }
 .code-field[data-spaced="true"] {
   padding-inline: var(--space-2);
   text-align: center;

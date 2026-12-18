@@ -1,5 +1,7 @@
 "use server";
 
+import { normalizeRoomCode } from "@/lib/game-code";
+
 import { refresh } from "next/cache";
 import { gameNoticeDeliveryReady, queueGameNoticeDelivery } from "@/lib/game-notice-delivery";
 import { isGameId } from "@/lib/game-registration";
@@ -112,7 +114,7 @@ export async function resolveIncident(game: string, requestId: string, form: For
     || (minutes !== null && (typeof minutes !== "string" || !/^-?\d{1,4}$/.test(minutes) || Math.abs(Number(minutes)) > 1440))
     || (isRelief && (typeof value !== "string" || !/^(?:[1-9]\d?|100)$/.test(value) || stage === null))
     || typeof reason !== "string" || !reason.trim() || reason.length > 400
-    || (code !== null && (typeof code !== "string" || !/^[A-Z0-9]{5}$/i.test(code.trim())))) {
+    || (code !== null && (typeof code !== "string" || !normalizeRoomCode(code)))) {
     return { error: "Проверьте выбранное действие и причину." };
   }
   const supabase = await serverSupabase();

@@ -5,6 +5,7 @@ import { timeOnRoute, type GameResults } from "@/lib/game-results";
 import type { BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { WorkspaceLink } from "@/components/workspace-transition";
+import { RouteProgress, StandingsWatcher } from "@/components/live-standings";
 import { DispatchBack, DispatchProblem, DispatchShell } from "../../dispatch-shell";
 import { ConfirmResults } from "./confirm-results";
 import { ReopenResults } from "./reopen-results";
@@ -14,7 +15,7 @@ export const metadata = { title: "Протокол игры" };
 export default async function OperatorResults({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   if (!isGameId(game)) notFound();
-  const { supabase } = await requirePlayer(`/operations/${game}/results`);
+  const { supabase, userId } = await requirePlayer(`/operations/${game}/results`);
   const [reply, builder] = await Promise.all([
     supabase.rpc("game_results_workspace", { game }),
     supabase.rpc("game_builder_workspace"),
@@ -29,7 +30,7 @@ export default async function OperatorResults({ params }: { params: Promise<{ ga
   const preliminary = results.state === "running" || results.state === "waiting";
   const label = confirmed ? "Результаты утверждены" : results.reviewOpen ? "Пересмотр открыт"
     : results.state === "waiting" ? "Игра ещё не началась"
-      : results.state === "running" ? "Игра ещё продолжается" : "Ожидаем утверждения итогов";
+      : results.paused ? "Игра на паузе" : results.state === "running" ? "Игра ещё продолжается" : "Ожидаем утверждения итогов";
   return <DispatchShell builder={canBuild}>
     <DispatchBack href={`/operations/${game}`} label="Пульт" title={results.title} />
     <section className="dispatch-results">
@@ -37,6 +38,7 @@ export default async function OperatorResults({ params }: { params: Promise<{ ga
         <p className="dispatch-eyebrow">Протокол игры</p><h1>{results.title}</h1>
         <p data-confirmed={confirmed}>{confirmed ? <Check size={14} /> : <Clock size={14} />}{label}</p>
       </header>
+      {!confirmed && <StandingsWatcher game={game} player={userId} snapshot={results} />}
       <div className="dispatch-results-card">
         {results.standings.length > 0 ? <table>
           <caption className="visually-hidden">Места экипажей</caption>
@@ -53,6 +55,7 @@ export default async function OperatorResults({ params }: { params: Promise<{ ga
             </tr>;
           })}</tbody>
         </table> : <p>{results.state === "waiting" ? "После старта здесь появятся финишировавшие экипажи." : "Финишировавших экипажей пока нет."}</p>}
+        <RouteProgress results={results} />
         {!preliminary && <section className="dispatch-results-dq" aria-label="Дисквалифицированные команды">
           <h2>Дисквалификации</h2>
           {results.disqualified?.length ? <ul>{results.disqualified.map(({ name, reason }, index) =>
@@ -61,7 +64,7 @@ export default async function OperatorResults({ params }: { params: Promise<{ ga
         </section>}
       </div>
       <div className="dispatch-results-actions">
-        {results.canConfirm && <ConfirmResults game={game} version={results.version} />}
+        {results.canConfirm && <ConfirmResults key={results.version} game={game} version={results.version} />}
         {confirmed && <WorkspaceLink href={`/games/${game}`} className="button secondary dispatch-outline"><ArrowRight />К афише</WorkspaceLink>}
       </div>
       {confirmed && <section className="dispatch-results-review">

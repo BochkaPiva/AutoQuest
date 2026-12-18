@@ -13,6 +13,10 @@ declare
   other_city uuid := gen_random_uuid();
   draft uuid;
   prequel uuid;
+  free_prequel uuid := gen_random_uuid();
+  late_prequel uuid := gen_random_uuid();
+  main_draft uuid;
+  new_main uuid;
   payload jsonb;
   v integer;
 begin
@@ -34,7 +38,7 @@ begin
     'startsAt',to_char((now()+interval '2 days') at time zone 'Asia/Omsk','YYYY-MM-DD"T"HH24:MI'),
     'registrationClosesAt',to_char((now()+interval '1 day') at time zone 'Asia/Omsk','YYYY-MM-DD"T"HH24:MI'),
     'stages',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Этап','task','Задание',
-      'pointLabel','Вокзал','codes',jsonb_build_array(jsonb_build_object('value','AB123','difficulty','A')))));
+      'pointLabel','Вокзал','codes',jsonb_build_array(jsonb_build_object('value','001','difficulty','A')))));
   assert payload->>'gameKind' = 'prequel';
   assert public.game_builder_check(draft,1,payload);
   begin
@@ -86,6 +90,50 @@ begin
       'startsAt',to_char((now()+interval '36 hours') at time zone 'Asia/Omsk','YYYY-MM-DD"T"HH24:MI')));
     raise exception 'chained prequel accepted';
   exception when raise_exception then assert sqlerrm = 'builder_invalid_main_game'; end;
+  -- Existing standalone prequels can be linked even after leaving the timeline.
+  insert into madzone.games(id,city_slug,title,game_kind,starts_at,registration_closes_at,published) values
+    (free_prequel,'notice-test','Архив','prequel',now()-interval '10 days',now()-interval '11 days',true),
+    (late_prequel,'notice-test','Поздний старт','prequel',now()+interval '8 days',now()+interval '7 days',true);
+  update madzone.games set game_kind = 'prequel' where id = other_city;
+  main_draft := public.game_builder_create('notice-test');
+  assert public.game_builder_workspace(main_draft)#>'{draft,prequelGames}' @> jsonb_build_array(jsonb_build_object('id',free_prequel));
+  assert not exists (select 1 from jsonb_array_elements(public.game_builder_workspace(main_draft)#>'{draft,prequelGames}') x
+    where x->>'id' in (prequel::text,other_city::text,main_id::text));
+  begin
+    perform public.game_builder_save(main_draft,1,payload || jsonb_build_object('prequelId',free_prequel));
+    raise exception 'prequel-to-prequel accepted';
+  exception when check_violation then null; end;
+  payload := (payload - 'mainGameId') || jsonb_build_object('title','Новая игра','gameKind','main',
+    'startsAt',to_char((now()+interval '5 days') at time zone 'Asia/Omsk','YYYY-MM-DD"T"HH24:MI'),'prequelId',free_prequel);
+  foreach new_main in array array[main_id,other_city,prequel,late_prequel] loop
+    begin
+      perform public.game_builder_check(main_draft,1,payload || jsonb_build_object('prequelId',new_main));
+      raise exception 'wrong type, city, busy or late prequel accepted';
+    exception when raise_exception then assert sqlerrm = 'builder_invalid_prequel',sqlerrm; end;
+  end loop;
+  assert public.game_builder_check(main_draft,1,payload);
+  v := public.game_builder_save(main_draft,1,payload);
+  new_main := public.game_builder_publish(main_draft,v);
+  assert public.game_catalog(null,null,free_prequel)#>'{0,mainGame}' = 'null'::jsonb;
+  perform set_config('request.jwt.claims',city_session,true);
+  assert public.game_draft_review_preview(main_draft)#>>'{prequel,id}' = free_prequel::text;
+  -- A different approval wins while this one is still pending.
+  update madzone.games set main_game_id = main_id where id = free_prequel;
+  begin
+    perform public.review_game_draft(main_draft,v+1,true,null);
+    raise exception 'stolen prequel';
+  exception when raise_exception then assert sqlerrm = 'builder_invalid_prequel',sqlerrm; end;
+  assert public.game_catalog(null,null,new_main) = '[]'::jsonb;
+  assert public.game_draft_review_preview(main_draft)#>'{prequel}' = 'null'::jsonb;
+  assert public.game_catalog(null,null,free_prequel)#>>'{0,mainGame,id}' = main_id::text;
+  update madzone.games set main_game_id = null where id = free_prequel;
+  assert public.review_game_draft(main_draft,v+1,true,null) = 'ok';
+  assert public.review_game_draft(main_draft,v+1,true,null) = 'ok';
+  perform set_config('request.jwt.claims',author_session,true);
+  assert public.game_builder_workspace(main_draft)#>>'{draft,publishedLinks,0,id}' = free_prequel::text;
+  assert public.game_catalog(null,null,free_prequel)#>>'{0,mainGame,id}' = new_main::text;
+  assert public.game_catalog(null,null,new_main)#>>'{0,prequels,0,id}' = free_prequel::text;
+  assert not exists (select 1 from madzone.game_operators where game_id = free_prequel);
   update madzone.games set published = false where id = main_id;
   assert public.game_catalog(null,null,prequel)#>'{0,mainGame}' = 'null'::jsonb;
   update madzone.games set published = false where id = prequel;

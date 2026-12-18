@@ -1,0 +1,17 @@
+.sheet { max-height: 68dvh; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); }
+.sheet > p { font-size: .9rem; }
+.sync { display: flex; align-items: center; gap: 8px; margin-block: 8px 12px; color: var(--subtle); font-size: .875rem; }
+.sync::before { content: ""; flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--positive); }
+.sync:not([data-state="online"])::before { background: var(--color-warning); }
+.progress { min-width: 0; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.progress h2 { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 1.05rem; }
+.progress p, .progress small { color: var(--subtle); font-size: .84rem; line-height: 1.4; font-weight: 450; }
+.progress p { max-width: 52ch; margin-top: 5px; }
+.progress small { display: block; margin-top: 3px; }
+.progress ol { list-style: none; padding: 0; margin: 8px 0; }
+.progress li { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px 8px; min-height: 48px; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
+.progress li[data-mine="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.number { color: var(--subtle); }
+.progress li[data-mine="true"] .number { color: var(--accent); }
+.progress strong { font-family: var(--font-timer); font-size: .97rem; }
+.progress progress { width: clamp(42px, 12vw, 130px); height: 6px; border: 0; accent-color: var(--action); }

@@ -17,4 +17,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --use-system-ca scripts/production-smoke.mjs
+      - name: Primary domain
+        run: node --use-system-ca scripts/production-smoke.mjs
+      - name: Recovery domain
+        if: always()
+        run: node --use-system-ca scripts/production-smoke.mjs https://madzone-live.vercel.app

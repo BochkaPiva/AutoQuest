@@ -3,7 +3,7 @@ import { normalizeGameCode } from "@/lib/game-code";
 import { playerIsReady } from "@/lib/player-identity";
 import { playerSession } from "@/lib/supabase/profile-session";
 
-const codes = ["STR73", "AM9K7"] as const;
+const codes = ["081321", "0947"] as const;
 const uncached = { headers: { "Cache-Control": "no-store" } };
 
 export async function GET() {

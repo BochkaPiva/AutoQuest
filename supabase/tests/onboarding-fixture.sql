@@ -41,6 +41,10 @@ insert into madzone.game_stages (game_id, position, title, task)
 values ('d1150000-0000-4000-8000-000000000203', 1, 'Проверка сигнала', 'Найдите контрольные коды.')
 on conflict (game_id, position) do nothing;
 
+insert into madzone.second_channels values ('d1150000-0000-4000-8000-000000000203', 1,
+  '{"mode":"individual","required":false,"intro":"Проверьте эфир","ending":"Сигнал принят",
+    "roles":[{"title":"Радист","text":"Частота","answer":"Волна"}]}') on conflict do nothing;
+
 insert into madzone.game_codes (game_id, stage_position, code)
 values ('d1150000-0000-4000-8000-000000000203', 1, 'OF001'),
        ('d1150000-0000-4000-8000-000000000203', 1, 'OF002'),

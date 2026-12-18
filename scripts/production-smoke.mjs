@@ -2,10 +2,15 @@ const origin = new URL(process.argv[2] ?? "https://madzonegame.ru");
 if (origin.protocol !== "https:" || origin.username || origin.password) throw new Error("Provide an HTTPS origin.");
 
 async function get(path) {
-  const response = await fetch(new URL(path, origin), {
+  const url = new URL(path, origin);
+  if (url.origin !== origin.origin && !(url.origin === "https://madzone-live.vercel.app"
+    && url.pathname.startsWith("/_next/static/"))) throw new Error("Unexpected public asset host.");
+  const response = await fetch(url, {
     redirect: "error", signal: AbortSignal.timeout(12_000), cache: "no-store",
   });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+  if (url.origin !== origin.origin && !["*", origin.origin].includes(response.headers.get("access-control-allow-origin")))
+    throw new Error("Static file missing cross-origin access.");
   return response;
 }
 
@@ -16,10 +21,14 @@ const checks = {
   },
   async signIn() {
     const html = await (await get("/sign-in")).text();
-    const script = html.match(/src="(\/_next\/static\/[^"]+\.js)"/)?.[1];
+    const script = html.match(/src="([^"]*\/_next\/static\/[^"]+\.js(?:\?[^"]*)?)"/)?.[1];
     if (!html.includes("MADZONE") || !script) throw new Error("Missing sign-in page content or app script.");
-    const bytes = await (await get(script)).arrayBuffer();
-    if (bytes.byteLength < 32) throw new Error("The app script is incomplete.");
+    const style = html.match(/href="([^"]*\/_next\/static\/[^"]+\.css(?:\?[^"]*)?)"/)?.[1];
+    if (!style) throw new Error("Missing sign-in stylesheet.");
+    await Promise.all([script, style].map(async path => {
+      const bytes = await (await get(path)).arrayBuffer();
+      if (bytes.byteLength < 32) throw new Error("Incomplete static file.");
+    }));
   },
   async staticImage() {
     const response = await get("/images/shum-telegram-club.jpg");

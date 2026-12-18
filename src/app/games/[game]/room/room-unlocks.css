@@ -83,6 +83,10 @@
 .room-notification-settings summary { cursor:pointer; min-height:44px; align-content:center; padding-block:8px; }
 .room-notification-settings label { display:flex; align-items:center; gap:8px; min-height:44px; }
 .room-notification-settings input { accent-color:var(--action); }
+.room-reference { display:flex; flex-wrap:wrap; gap:0 8px; align-items:start; }
+.room-reference .room-played-history { flex:1 1 152px; min-width:0; }
+.room-reference .room-played-history[open] { flex-basis:100%; }
+.room-reference .room-ranking-button { display:flex; align-items:center; justify-content:center; min-height:54px; margin-bottom:8px; gap:6px; flex:1 1 90px; max-width:142px; padding:6px 10px; font-size:14px; }
 .room-played-history { overflow-wrap:anywhere; }
 .room-played-history > :is(section,details) { border-top:1px solid var(--line); padding-block:8px; }
 .room-played-history p { white-space:pre-wrap; }

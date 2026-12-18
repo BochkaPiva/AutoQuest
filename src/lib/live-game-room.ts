@@ -46,6 +46,7 @@ export type StoryEntry = Pick<import("./story-builder").StoryItem, "id" | "title
 };
 
 export type LiveRoom = {
+  numericCodes?: boolean;
   inventory?: StoryEntry[];
   channel?: import("./second-channel").ChannelState;
   title: string;

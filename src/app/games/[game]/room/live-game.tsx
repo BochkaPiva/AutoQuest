@@ -2,6 +2,7 @@
 
 import { useDialogMotion } from "@/components/use-dialog-motion";
 import { StoryInventory } from "@/components/story-inventory";
+import { RoomStandings } from "@/components/live-standings";
 import { SecondChannel } from "@/components/second-channel";
 import type { ChannelOperation } from "@/lib/second-channel";
 
@@ -11,7 +12,7 @@ import { BackLink } from "@/components/back-link";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { CodeInput, CrewClock, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
-import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
+import { normalizeGameCode } from "@/lib/game-code";
 import { timeOnRoute } from "@/lib/game-results";
 import { playerHandle } from "@/lib/player-identity";
 import { type LiveRoom, type LiveStage, type RoomSubmissionReply, type StageAction, type StageActionReply, type StageActionResult, type StagePoint } from "@/lib/live-game-room";
@@ -37,7 +38,7 @@ const feedback: Record<RoomSubmissionReply["result"], string> = {
   stage_changed: "Команда перешла на следующий этап.",
   ended: "Приём кодов завершён.",
   incorrect: "Код не подошёл.",
-  format: "Введите 5 символов из A–Z и 0–9.",
+  format: "Проверь формат кода.",
   rate_limited: "Слишком много попыток. Подождите несколько секунд.",
   waiting: "Игра ещё не началась.",
   paused: "Игра на паузе. Код сохранён.",
@@ -92,8 +93,8 @@ function currentOrNewer(next: LiveRoom, current: LiveRoom) {
     || (next.revision === current.revision && next.serverNow >= current.serverNow);
 }
 
-function StageResponseForm({ draftKey, kind, pending, expired, offline, submit, bonusOnly = false, clockGate, children }: {
-  draftKey: string; kind: SubmissionKind; pending: boolean; expired: boolean; offline: boolean;
+function StageResponseForm({ draftKey, numeric, kind, pending, expired, offline, submit, bonusOnly = false, clockGate, children }: {
+  draftKey: string; numeric: boolean; kind: SubmissionKind; pending: boolean; expired: boolean; offline: boolean;
   submit: (value: string) => Promise<boolean>;
   bonusOnly?: boolean;
   clockGate?: LiveStage["clockGate"];
@@ -122,19 +123,24 @@ function StageResponseForm({ draftKey, kind, pending, expired, offline, submit, 
   }
 
   const isRiddle = kind === "riddle";
+  const needsDigits = numeric && (!isRiddle || !!clockGate);
+  const invalid = needsDigits && (/[^0-9]/.test(draft) || draft.length > 7);
+  const ready = isRiddle && !needsDigits ? !!draft.trim() : !!normalizeGameCode(draft, numeric);
   return <form method="post" onSubmit={send} className={isRiddle ? "code-form room-riddle-form" : "code-form"}>
     {isRiddle ? <>
       <label htmlFor="room-riddle-answer">{clockGate ? "Код заглушки" : "Ответ"}</label>
       <input id="room-riddle-answer" type="text" name="answer" className="field room-answer"
         autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={maxRiddleAnswerLength * 2}
-        placeholder={clockGate ? "Введите код" : "Введите ответ"} aria-describedby="room-feedback" readOnly={pending || expired} value={draft}
+        inputMode={needsDigits ? "numeric" : "text"} aria-invalid={invalid}
+        placeholder={needsDigits ? "3–7 цифр" : clockGate ? "Введите код" : "Введите ответ"} aria-describedby="room-feedback" readOnly={pending || expired} value={draft}
         onChange={event => changeDraft(event.target.value)} />
-    </> : <><p className="room-input-label">{bonusOnly ? "Введите бонусный код" : "Введите код"}</p><CodeInput id="room-code" feedbackId="room-feedback" invalid={false} codeLength={GAME_CODE_LENGTH} boxed
-      readOnly={pending || expired} value={draft} onChange={(value) => changeDraft(value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, GAME_CODE_LENGTH))} /></>}
+    </> : <><p className="room-input-label">{bonusOnly ? "Введите бонусный код" : "Введите код"}</p><CodeInput id="room-code" feedbackId="room-feedback" invalid={invalid} numeric={numeric} codeLength={numeric ? undefined : 5} boxed={!numeric}
+      readOnly={pending || expired} value={draft} onChange={(value) => changeDraft(numeric ? value : value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))} /></>}
+    {invalid && <p className="form-note" role="status">Введите от 3 до 7 цифр.</p>}
     {offline && isRiddle && draft && <p className="room-offline-note" role="status">
       {clockGate ? "Код сохранён. Чтобы изменить часы, отправь его после восстановления связи." : "Ответ сохранён как черновик"}
     </p>}
-    <button type="submit" className="button primary" disabled={pending || expired || (isRiddle ? offline || !draft.trim() : draft.length !== GAME_CODE_LENGTH)}>
+    <button type="submit" className="button primary" disabled={pending || expired || (isRiddle && offline) || !ready}>
       <Icon name="check" />
       {pending ? "Проверяем…" : clockGate === "pause" ? "Поставить часы на паузу" : clockGate === "start" ? "Запустить часы"
         : isRiddle ? "Проверить ответ" : offline ? "Сохранить код" : bonusOnly ? "Проверить бонус" : "Проверить код"}
@@ -211,7 +217,8 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
   </section>;
 }
 
-function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, openHint, actOnStage, pending, expired, offline, lateBonuses, responseFeedback }: {
+function StageEntry({ game, numeric, stage, now, serverNow, penalty, draftKey, submit, openHint, actOnStage, pending, expired, offline, lateBonuses, responseFeedback }: {
+  numeric: boolean;
   game: string; stage: LiveStage; now: number; draftKey: string; pending: boolean; expired: boolean; offline: boolean;
   serverNow: number; penalty: number; actOnStage: (stage: number, action: StageAction) => Promise<boolean>;
   submit: (value: string, stage: number, kind: SubmissionKind) => Promise<boolean>;
@@ -314,7 +321,7 @@ function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, op
             {stage.codeClasses?.map(item => <li key={item.class}><strong>{item.class}</strong> {item.found} / {item.total}</li>)}
           </ul>}
         </div>}
-        <StageResponseForm key={kind} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
+        <StageResponseForm key={kind} numeric={numeric} kind={kind} draftKey={stage.riddle ? `${draftKey}:riddle` : draftKey}
           submit={sendResponse} pending={pending} expired={expired} offline={offline} clockGate={stage.clockGate}>
           {showCodeForm && responseFeedback}
         </StageResponseForm>
@@ -324,7 +331,7 @@ function StageEntry({ game, stage, now, serverNow, penalty, draftKey, submit, op
           penalty={penalty} disabled={pending || expired || offline} submit={action => actOnStage(stage.position, action)} />}
         {stage.riddle && lateBonuses && <details className="room-bonus-entry">
           <summary>Сдать бонус с предыдущего этапа</summary>
-          <StageResponseForm kind="code" bonusOnly draftKey={draftKey} pending={pending} expired={expired} offline={offline}
+          <StageResponseForm kind="code" numeric={numeric} bonusOnly draftKey={draftKey} pending={pending} expired={expired} offline={offline}
             submit={value => submit(value, stage.position, "code")} />
         </details>}
       </div>}
@@ -604,7 +611,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
 
   async function submit(raw: string, stage: number, kind: SubmissionKind) {
     if (submitting.current || accessRevoked.current) return false;
-    const value = kind === "riddle" ? raw : normalizeGameCode(raw);
+    const value = kind === "riddle" ? raw : normalizeGameCode(raw, !!room.numericCodes);
     if (!value || (kind === "riddle" && !validRiddleAnswer(value))) {
       setNotice({ text: kind === "riddle" ? "Введи ответ длиной до 120 символов." : feedback.format, kind: "error" });
       return false;
@@ -702,7 +709,10 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
       </header>
       <div className="room-notices">
       {connection !== "denied" && !["waiting", "disqualified"].includes(room.phase) &&
-        <RoomHistory game={game} player={player} phase={room.phase} stage={room.stage?.position} locked={Boolean(room.stage?.riddle)} />}
+        <div className="room-reference">
+          <RoomHistory game={game} player={player} phase={room.phase} stage={room.stage?.position} locked={Boolean(room.stage?.riddle)} />
+          <RoomStandings game={game} player={player} mini={miniApp} />
+        </div>}
       {room.phase !== "waiting" && settings}
       {connection !== "denied" && room.phase !== "disqualified" && announcement && (
         <aside className="game-panel room-announcement" aria-label={noticeTitle} aria-live="polite">
@@ -725,6 +735,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
           active={room.phase === "active" && seconds > 0 && !!room.stage} offline={connection !== "online"}
           apply={item => sendRoomAction({ action: "story", item })} />}
         {!done && room.stage && room.channel && <SecondChannel key={`channel-${room.stage.position}`} state={room.channel} send={sendChannel}
+          invitation={`${game}:${player}:${room.stage.position}`}
           mediaUrl={`/api/games/${game}/media?stage=${room.stage.position}&slot=channel${miniApp ? "&mini=1" : ""}`}
           disabled={paused || seconds === 0 || connection !== "online"} />}
       </>}
@@ -759,7 +770,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
           {bonusEntryStage && <details className="room-bonus-entry">
             <summary>Досдать бонус до конца игры</summary>
             <p className="form-note">{paused ? "Игра на паузе." : seconds > 0 ? `До конца игры ${timeOnRoute(seconds)}` : "Время приёма бонусов вышло."}</p>
-            <StageResponseForm kind="code" bonusOnly draftKey={`madzone-code:${game}:${player}:${bonusEntryStage}`}
+            <StageResponseForm kind="code" numeric={!!room.numericCodes} bonusOnly draftKey={`madzone-code:${game}:${player}:${bonusEntryStage}`}
               pending={pending} expired={room.runPhase !== "active" || seconds === 0} offline={connection === "offline"}
               submit={value => submit(value, bonusEntryStage, "code")} />
           </details>}
@@ -784,7 +795,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
             <span className="room-phase-point">Точка открыта</span></div>
           <StageSegments steps completed={room.completed} current={room.completed + 1} total={room.stageCount} label="Пройденные этапы" />
           </div>
-          <StageEntry key={room.stage.position} game={game} stage={room.stage} now={now}
+          <StageEntry key={room.stage.position} numeric={!!room.numericCodes} game={game} stage={room.stage} now={now}
             responseFeedback={responseFeedback}
             serverNow={room.serverNow} penalty={room.stagePenaltySeconds ?? 0} lateBonuses={Boolean(room.bonusEntryStage)}
             draftKey={`madzone-code:${game}:${player}:${room.stage.position}`} submit={submit} openHint={openHint} actOnStage={actOnStage}

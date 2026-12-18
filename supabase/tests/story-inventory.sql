@@ -31,11 +31,11 @@ begin
   insert into madzone.teams(id,name) values(north,'Story North'),(south,'Story South');
   insert into madzone.games(id,city_slug,title,starts_at,registration_closes_at,published)
     values(run_id,'omsk','Эфир',now(),now(),true);
-  insert into madzone.game_routes(game_id,duration_minutes,manual_start) values(run_id,30,true);
+  insert into madzone.game_routes(game_id,duration_minutes,manual_start,numeric_codes) values(run_id,30,true,true);
   insert into madzone.game_stages(game_id,position,title,task)
     values(run_id,1,'Эфир','Найдите запись'),(run_id,2,'Финал','Что произошло?');
   insert into madzone.game_codes(game_id,stage_position,code)
-    values(run_id,1,'ORD01'),(run_id,2,'ORD02');
+    values(run_id,1,'001'),(run_id,2,'9999');
   insert into madzone.game_stage_points(game_id,stage_position,point_label,latitude,longitude,riddle,riddle_answers)
     values(run_id,1,'Площадь',54.99,73.37,'Какой свет?',array['red']);
   insert into madzone.game_entries(game_id,team_id,locked_at) values(run_id,north,now()),(run_id,south,now());
@@ -50,7 +50,7 @@ begin
       'intro','call','ending','done','answer','yellow','required',false),
       'story',jsonb_build_array(
         jsonb_build_object('id',part1,'title','Ticket','text','Keep me','kind','token','source','secret',
-          'code','abc12','reaction','Shum','reveal','Unlocked','media',jsonb_build_object(
+          'code','9081726','reaction','Shum','reveal','Unlocked','media',jsonb_build_object(
             'id',medium,'mime','application/pdf','bytes',4096,'private','no_leak')),
         jsonb_build_object('id',part2,'title','Second','text','Listen','kind','fragment','source','channel'),
         jsonb_build_object('id',bundle,'title','Archive','text','Found','kind','key','source','set',
@@ -64,15 +64,17 @@ begin
       jsonb_build_object('id',later,'title','Later','text','Later text','kind','tool','source','set',
         'requires',jsonb_build_array(bundle,part2)),
       jsonb_build_object('id',extra,'title','Map','text','Direction','kind','clue','source','secret',
-        'code','XYZ12','reveal','North')))));
+        'code','7092634','reveal','North')))));
   insert into madzone.game_drafts(id,city_slug,author_id,payload,game_id)
     values(draft_id,'omsk',host,data,run_id);
   insert into madzone.game_media(id,draft_id,stage_id,slot,mime,bytes,ready)
     values(medium,draft_id,station,'channel','application/pdf',4096,true);
   -- Pending review and approval enforce the same draft contract.
   foreach invalid in array array[
-    jsonb_set(data,'{stages,0,story,0,code}','"ord02"'),
-    jsonb_set(data,'{stages,1,story,1,code}','"Abc12"'),
+    jsonb_set(data,'{stages,0,story,0,code}','"AB123"'),
+    jsonb_set(data,'{stages,0,story,0,code}','"12345678"'),
+    jsonb_set(data,'{stages,0,story,0,code}','"9999"'),
+    jsonb_set(data,'{stages,1,story,1,code}','"9081726"'),
     jsonb_set(data,'{stages,0,story,2,requires,1}',to_jsonb(extra)),
     jsonb_set(data,'{stages,0,story,2,requires,1}',to_jsonb(bundle)),
     jsonb_set(data,'{stages,0,story,2,requires,1}',to_jsonb(part1)),
@@ -99,16 +101,20 @@ begin
     where r ? 'channelProgress');
   perform set_config('request.jwt.claim.sub',finder::text,true);
   assert public.game_operation_workspace(run_id) is null;
-  assert public.submit_game_room_code(run_id,1,'ABC12')->>'result'='riddle_required';
+  assert public.game_room(run_id)->>'numericCodes'='true';
+  assert public.submit_game_room_code(run_id,1,'AB123')->>'result'='format';
+  assert public.submit_game_room_code(run_id,1,'12')->>'result'='format';
+  assert public.submit_game_room_code(run_id,1,'12345678')->>'result'='format';
+  assert public.submit_game_room_code(run_id,1,'9081726')->>'result'='riddle_required';
   assert public.submit_game_room_riddle(run_id,1,'red')->>'result'='point_opened';
   assert public.game_media_stream(run_id,1,'story',medium) is null;
-  assert public.game_room(run_id)::text !~* 'abc12|xyz12|Unlocked|Ticket';
-  reply := public.submit_game_room_code(run_id,1,'abc12');
+  assert public.game_room(run_id)::text !~* '9081726|7092634|Unlocked|Ticket';
+  reply := public.submit_game_room_code(run_id,1,'9081726');
   assert reply->>'result'='secret' and reply#>>'{room,found}'='0' and reply#>>'{room,inventory,0,finder}'='story_finder';
   assert reply#>>'{room,inventory,0,usable}'='true' and reply#>>'{room,inventory,0,reaction}'='Shum';
-  assert reply::text !~* 'abc12|xyz12|Unlocked|no_leak|Archive';
-  assert public.submit_game_room_code(run_id,1,'ABC12')->>'result'='duplicate';
-  assert public.submit_game_room_code(run_id,1,'XYZ12')->>'result'='incorrect';
+  assert reply::text !~* '9081726|7092634|Unlocked|no_leak|Archive';
+  assert public.submit_game_room_code(run_id,1,'9081726')->>'result'='duplicate';
+  assert public.submit_game_room_code(run_id,1,'7092634')->>'result'='incorrect';
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   assert public.game_room(run_id)->'inventory' is null;
   assert public.game_media_stream(run_id,1,'story',medium) is null;
@@ -122,7 +128,7 @@ begin
   perform set_config('request.jwt.claim.sub',mate::text,true);
   assert public.game_room(run_id)#>>'{inventory,0,id}'=part1::text;
   assert public.use_story_item(run_id,part1,1)->>'result'='closed';
-  assert public.submit_game_room_code(run_id,1,'ORD01')->>'result'='paused';
+  assert public.submit_game_room_code(run_id,1,'001')->>'result'='paused';
   perform set_config('request.jwt.claim.sub',host::text,true);
   assert public.operate_game(run_id,'resume',2)='ok';
   perform set_config('request.jwt.claim.sub',mate::text,true);
@@ -147,15 +153,15 @@ begin
     where r->>'id'=north::text;
   assert reply->>'storyCount'='3' and reply->'channelProgress'=
     '{"occupied":1,"total":1,"individual":false,"answered":1,"solved":true,"required":false}'::jsonb;
-  assert reply::text !~* 'yellow|ABC12|Unlocked|Archive';
+  assert reply::text !~* 'yellow|9081726|Unlocked|Archive';
   perform set_config('request.jwt.claim.sub',finder::text,true);
   assert public.use_story_item(run_id,bundle,1)->>'result'='closed';
   perform set_config('request.jwt.claim.sub',mate::text,true);
-  reply := public.submit_game_room_code(run_id,1,'ORD01');
+  reply := public.submit_game_room_code(run_id,1,'001');
   assert reply#>>'{room,stage,position}'='2' and reply#>>'{room,inventory,3,id}'=later::text;
-  assert public.submit_game_room_code(run_id,1,'abc12')->>'result'='duplicate';
-  assert public.submit_game_room_code(run_id,1,'XYZ12')->>'result'='stage_changed';
-  assert public.submit_game_room_code(run_id,2,'XYZ12')->>'result'='secret';
+  assert public.submit_game_room_code(run_id,1,'9081726')->>'result'='duplicate';
+  assert public.submit_game_room_code(run_id,1,'7092634')->>'result'='stage_changed';
+  assert public.submit_game_room_code(run_id,2,'7092634')->>'result'='secret';
   assert public.game_media_stream(run_id,1,'story',medium) is not null;
   assert public.game_second_channel(run_id,2,'join:1',0,'')->>'result'='ok';
   reply := public.game_second_channel(run_id,2,'answer:1',1,'blue');
@@ -166,16 +172,16 @@ begin
     '{"occupied":1,"total":2,"individual":true,"answered":1,"solved":false,"required":false}'::jsonb;
   assert reply::text !~* 'blue|orange';
   perform set_config('request.jwt.claim.sub',mate::text,true);
-  reply := public.submit_game_room_code(run_id,2,'ORD02');
+  reply := public.submit_game_room_code(run_id,2,'9999');
   assert reply#>>'{room,phase}'='finished' and reply#>>'{room,found}'='2';
   assert jsonb_array_length(reply#>'{room,inventory}')=5;
   assert public.use_story_item(run_id,extra,2)->>'result'='closed';
   assert public.game_room(run_id)#>>'{inventory,4,reveal}' is null;
   -- The second crew can finish normally without participating at all.
   perform set_config('request.jwt.claim.sub',outsider::text,true);
-  assert public.submit_game_room_code(run_id,1,'ORD01')->>'result'='accepted';
-  assert public.submit_game_room_code(run_id,2,'ABC12')->>'result'='incorrect';
-  reply := public.submit_game_room_code(run_id,2,'ORD02');
+  assert public.submit_game_room_code(run_id,1,'001')->>'result'='accepted';
+  assert public.submit_game_room_code(run_id,2,'9081726')->>'result'='incorrect';
+  reply := public.submit_game_room_code(run_id,2,'9999');
   assert reply#>>'{room,phase}'='finished' and reply#>'{room,inventory}' is null;
   perform set_config('request.jwt.claim.sub',host::text,true);
   assert not exists(select 1 from jsonb_array_elements(public.game_operation_workspace(run_id)->'teams') r

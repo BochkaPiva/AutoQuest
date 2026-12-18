@@ -42,7 +42,7 @@ test("от пустого маршрута через независимую п�
     const templates = page.getByRole("dialog", { name: "Новый этап" });
     await button(page, "Добавить этап").click();
     await templates.getByRole("button", { name: /Заглушка · запуск/ }).click();
-    await page.getByLabel("Код заглушки", { exact: true }).fill("Сигнал 7");
+    await page.getByLabel("Код заглушки", { exact: true }).fill("007");
     await button(page, "К маршруту").click();
     await button(page, "Добавить этап").click();
     await templates.getByRole("button", { name: /Короткая остановка/ }).click();
@@ -58,6 +58,10 @@ test("от пустого маршрута через независимую п�
     await button(page, "Коды").click();
     const generated = page.locator(".builder-code-summary strong");
     await expect(generated).toHaveCount(3);
+    await generated.nth(0).click();
+    await page.getByRole("textbox", { name: "Код 1", exact: true }).fill("001");
+    await generated.nth(1).click();
+    await page.getByRole("textbox", { name: "Код 2", exact: true }).fill("0001234");
     const codes = await generated.allTextContents();
     await button(page, "К этапам").first().click();
     await button(page, "На согласование").click();
@@ -66,7 +70,7 @@ test("от пустого маршрута через независимую п�
     await reviewer.goto(`/operations/admin?section=game_review&city=omsk&item=${draft}`);
     await reviewer.getByRole("link", { name: "Проверить игру" }).click();
     const room = reviewer.getByRole("region", { name: "Тестовая игровая комната" });
-    await room.getByLabel("Код заглушки").fill("Сигнал 7");
+    await room.getByLabel("Код заглушки").fill("007");
     await room.getByRole("button", { name: "Запустить часы" }).click();
     await room.getByRole("textbox", { name: "Ответ", exact: true }).fill("Вокзал");
     await reviewer.screenshot({ path: info.outputPath("review.png") });
@@ -128,7 +132,7 @@ test("от пустого маршрута через независимую п�
     await expect(button(page, "Пауза")).toBeVisible();
     await player.goto(path);
     await player.locator(`a[href="${path}/room"]`).click();
-    await player.getByLabel("Код заглушки").fill("Сигнал 7");
+    await player.getByLabel("Код заглушки").fill("007");
     await button(player, "Запустить часы").click();
     await expect(player.getByText("Где встречают поезда?").first()).toBeVisible();
     await expect(player.getByText("Приватное доказательство решения")).toHaveCount(0);
@@ -150,6 +154,7 @@ test("от пустого маршрута через независимую п�
     await button(player, "К поиску кодов").click();
     await expect(player.getByText("Три отметки у входа").first()).toBeVisible();
     for (const [index, code] of codes.entries()) {
+      await expect(player.getByLabel("Код", { exact: true })).toHaveAttribute("inputmode", "numeric");
       await player.getByLabel("Код", { exact: true }).fill(code);
       await button(player, "Проверить код").click();
       await expect(player.getByLabel("Коды этапа")).toContainText(`${index + 1}/3`);
@@ -172,7 +177,7 @@ test("от пустого маршрута через независимую п�
     await player.goto(path);
     await player.locator(`a[href="${path}/results"]`).click();
     await expect(player.getByText("Ожидаем утверждения итогов.")).toBeVisible();
-    await expect(player.getByRole("table")).toHaveCount(0);
+    await expect(player.getByRole("table")).toContainText("Контур");
     await expect(button(player, "Личный вклад")).toHaveCount(0);
     await page.getByRole("link", { name: "Действия с командой" }).click();
     await button(page, "Скорректировать время").click();
@@ -191,7 +196,7 @@ test("от пустого маршрута через независимую п�
     await button(page, "Утвердить итоги").click();
     await button(page, "Подтвердить").click();
     await expect(page.getByText("Результаты утверждены")).toBeVisible();
-    await button(player, "Обновить итоги").click();
+    await expect(player.getByText("Результаты утверждены")).toBeVisible({ timeout: 18_000 });
     await expect(player.locator("tbody tr")).toContainText(time);
     await expect(player.locator("tbody tr")).toContainText("+00:02:00");
     await button(player, "Личный вклад").click();
