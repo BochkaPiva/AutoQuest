@@ -48,6 +48,12 @@
   overflow-wrap: anywhere;
 }
 .entry-lead strong { color: var(--color-text-primary); font-weight: 650; }
+.entry-method-content a.entry-lead {
+  display: block;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .entry-action {
   position: relative;
   display: flex;

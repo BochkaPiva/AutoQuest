@@ -54,7 +54,7 @@ export default async function SignIn({ searchParams }: {
             <Image src="/brand/monogram.webp" alt="" width={111} height={57} priority />
             <h1>Вход в MADZONE</h1>
             {host === "madzonegame.ru" && <a className="entry-lead" rel="noreferrer"
-              href={`https://${recoveryHosts[0]}/sign-in?method=login`}>Сайт зависает? Резервный вход по нику</a>}
+              href={`https://${recoveryHosts[0]}/sign-in?method=login`}>Резервный вход по нику ↗</a>}
             {onRecoveryHost && telegramConfigured && <p className="entry-lead">Вход через Telegram доступен на основном домене.</p>}
             <div className="entry-method-options">
               {telegramEnabled && <form action={telegramLogin}>
