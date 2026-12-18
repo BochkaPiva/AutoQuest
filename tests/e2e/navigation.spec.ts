@@ -186,6 +186,7 @@ test("вход · контраст шапки и возврат из докум�
   await page.goto("/sign-in?method=signup");
   await expect(page.locator(".entry-surface")).toHaveCSS("background-color", "rgb(12, 13, 15)");
   await page.locator('a[href="/legal/privacy?from=signup"]').click();
+  await expect(page).toHaveURL("/legal/privacy?from=signup");
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toBeVisible();
   expect(await heading.evaluate(item => item.scrollWidth - item.clientWidth)).toBeLessThanOrEqual(1);
