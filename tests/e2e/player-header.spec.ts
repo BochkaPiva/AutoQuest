@@ -150,7 +150,8 @@ test("загрузка разделов · размеры до и после п�
       games: [".games-toolbar"],
     })) {
       await Promise.all([page.goto("/" + path), loading.goto("/" + path)]);
-      await expect(loading.locator(".loading-skeleton")).toBeVisible();
+      // With JS disabled, streamed nested boundaries may also retain a hidden fallback.
+      await expect(loading.locator(".loading-skeleton:visible")).toHaveCount(1);
       await expect(page.locator(".loading-skeleton")).toHaveCount(0);
       if (path === "account/settings") await expect(loading.locator(".dossier-hero")).toHaveCount(0);
       if (path === "team") await expect(loading.getByRole("heading", { name: "Команда" })).toHaveCount(0);

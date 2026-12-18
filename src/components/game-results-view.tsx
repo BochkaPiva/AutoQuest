@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { timeOnRoute, type GameResults, type ResultContribution } from "@/lib/game-results";
 import { playerHandle } from "@/lib/player-identity";
 import { PlayerMark } from "./player-mark";
+import { RouteProgress, StandingsWatcher } from "./live-standings";
 import "./game-results-view.css";
 
 const decisionLabels: Record<string, string> = {
@@ -21,13 +22,16 @@ export function ResultBack({ href }: { href: string }) {
   return <BackLink href={href} parents={[game, game + "/roster", "/account/notifications", "/team", "/games"]} workspace />;
 }
 
-export function GameResultsView({ results, back, children, contribution, contributionError }: {
+export function GameResultsView({ game, player, results, back, children, contribution, contributionError }: {
+  game: string; player: string;
   results: GameResults; back: string; children?: React.ReactNode; contribution?: ResultContribution | null; contributionError?: boolean;
 }) {
   const [view, setView] = useState<"ranking" | "contribution">("ranking");
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
-  const own = results.standings.find(result => result.teamId === contribution?.teamId);
+  const ownId = contribution?.teamId ?? results.ownTeamId;
+  const own = results.standings.find(result => result.teamId === ownId);
+  const total = results.standings.length + (results.state === "running" ? results.onRoute?.length ?? 0 : 0);
   const title = view === "contribution" ? "Личный вклад" : results.title;
   const date = contribution && new Intl.DateTimeFormat("ru", {
     day: "numeric", month: "long", timeZone: contribution.timeZone,
@@ -38,17 +42,18 @@ export function GameResultsView({ results, back, children, contribution, contrib
       <div><h1>{title}</h1><p>{view === "contribution" ? contribution?.team : date ? `Итоги · ${date}` : "Итоги игры"}</p></div>
       {results.state === "confirmed" && <Link className="button secondary results-to-games" href="/games"><ArrowRight />К афише</Link>}
     </header>
-    {own && <div className="results-place"><div>Ваше место<strong>{String(own.place).padStart(2, "0")} <small>/ {results.standings.length}</small></strong></div>
+    {own && <div className="results-place"><div>Ваше место<strong>{String(own.place).padStart(2, "0")} <small>/ {total}</small></strong></div>
       <div>Зачётное время<strong>{timeOnRoute(own.elapsedSeconds)}</strong></div></div>}
     {results.state === "waiting" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />Игра ещё не началась.</p>
-      : results.state === "running" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />Игра ещё продолжается.</p>
+      : results.state === "running" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />{results.paused ? "Игра на паузе." : "Игра ещё продолжается."}</p>
       : results.state === "pending" ? <p className="results-notice" role="status"><Clock3 aria-hidden="true" />Ожидаем утверждения итогов.</p>
         : <p className="results-notice results-confirmed" role="status">{results.standings.length === 0 ? "Финишировавших экипажей нет."
           : "Результаты утверждены"}</p>}
     {contributionError && <p className="form-note error" role="status">Не удалось загрузить личный вклад.</p>}
     {(results.state !== "confirmed" || contributionError) && <div className="results-refresh">
-      {results.state !== "confirmed" && !results.canOperate &&
-        <p className="form-note">Места и личный вклад появятся после утверждения итогов.</p>}
+      {results.state !== "confirmed" && <StandingsWatcher game={game} player={player} snapshot={results} />}
+      {(results.state === "running" || results.state === "pending") &&
+        <p className="form-note">Места предварительные. Личный вклад и очки появятся после утверждения итогов.</p>}
       <button className="button secondary" type="button" disabled={refreshing}
         onClick={() => startRefresh(() => router.refresh())}><RefreshCw aria-hidden="true" />{refreshing ? "Обновляем…" : "Обновить итоги"}</button>
     </div>}
@@ -63,7 +68,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
       <thead><tr><th scope="col">Место</th><th scope="col">Команда</th><th scope="col">Время</th></tr></thead>
       <tbody>{results.standings.map(({ teamId, name, place, elapsedSeconds, skippedCodes, stagePenaltySeconds, surrenderedStages, surrenderPenaltySeconds = 0, timeAdjustment = 0 }) => {
         const skipPenaltySeconds = (stagePenaltySeconds ?? 0) - surrenderPenaltySeconds;
-        return <tr key={teamId} data-own={teamId === contribution?.teamId}>
+        return <tr key={teamId} data-own={teamId === ownId}>
           <td>{String(place).padStart(2, "0")}</td><th scope="row">{name}
             {Boolean(surrenderedStages) && <small className="results-stage-detail">Сдач по таймеру: {surrenderedStages}</small>}
           </th><td>{timeOnRoute(elapsedSeconds)}
@@ -74,6 +79,7 @@ export function GameResultsView({ results, back, children, contribution, contrib
         </tr>;
       })}</tbody>
     </table></section>}
+    <RouteProgress results={results} />
     {contribution && <section className="results-contribution" aria-label="Личный вклад">
       <h2>{contribution.team}</h2>
       <h3>Зачтённые коды</h3>

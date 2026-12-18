@@ -78,7 +78,7 @@ export function StoryEditor({ stage, catalog, issues, used, draft, readOnly, upd
   function add() {
     if (catalog.length >= maxStoryItems) return;
     const id = crypto.randomUUID();
-    update([...items, { id, title: "", text: "", source: "secret", kind: "clue", code: generateBuilderCode(used, "A") }]);
+    update([...items, { id, title: "", text: "", source: "secret", kind: "clue", code: generateBuilderCode(used, stage.codeLength) }]);
     requestAnimationFrame(() => {
       const summary = document.getElementById(`${section}-${id}`);
       const details = summary?.closest("details");
@@ -123,15 +123,15 @@ export function StoryEditor({ stage, catalog, issues, used, draft, readOnly, upd
               onValueChange={value => edit({ kind: value as StoryItem["kind"] })} />
             <SelectField className="builder-field" label="Как получить" options={sourceOptions} value={item.source} disabled={readOnly}
               onValueChange={value => edit({ source: value as StoryItem["source"],
-                code: value === "secret" ? generateBuilderCode(used, "A") : undefined,
+                code: value === "secret" ? generateBuilderCode(used, stage.codeLength) : undefined,
                 requires: value === "set" ? [] : undefined })} />
           </div>
           {item.source === "secret" && <div>
             <label className="builder-field">Секретный код
-              <input value={item.code ?? ""} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={5}
+              <input value={item.code ?? ""} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder="3–7 цифр"
                 onChange={event => edit({ code: cleanBuilderCode(event.target.value) })} />
             </label>
-            <p className="builder-muted">Оставь на локации пять латинских букв или цифр. Код появится в списке для печати, если включить секреты.</p>
+            <p className="builder-muted">Оставь на локации от 3 до 7 цифр. Код появится в списке для печати, если включить секреты.</p>
           </div>}
           {item.source === "channel" && <p className="builder-muted">{stage.channel
             ? "После решения второго канала на этом этапе предмет достанется всему экипажу."

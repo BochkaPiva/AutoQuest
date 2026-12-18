@@ -178,6 +178,11 @@ export function ReviewDetail({ row, draft, detail, fields, view, step, destinati
             sub={draft.mainGame && when(draft.mainGame.startsAt, row.zone)}>
             {draft.mainGame?.title ?? (draft.payload.mainGameId ? "Игра недоступна" : "Без привязки")}
           </DetailLine>}
+          {draft.payload.prequelId && <DetailLine icon={Flag} title="Приквел"
+            href={draft.prequel ? `/games/${draft.prequel.id}` : undefined}
+            sub={draft.prequel && when(draft.prequel.startsAt, row.zone)}>
+            {draft.prequel?.title ?? "Приквел недоступен или уже привязан"}
+          </DetailLine>}
           <DetailLine icon={Clock3} title="Закрытие регистрации">{when(draft.payload.registrationClosesAt, row.zone)}</DetailLine>
           <DetailLine icon={Clock3} title="Длительность">{draft.payload.durationMinutes} мин.</DetailLine>
           <DetailLine icon={UserRound} title="Игроков в экипаже">{draft.payload.minPlayers}–{draft.payload.maxPlayers}</DetailLine>

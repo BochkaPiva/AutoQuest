@@ -16,7 +16,9 @@ function staticAssetOrigin(value: string | undefined) {
 export default function nextConfig(phase: string): NextConfig {
   return {
     poweredByHeader: false,
-    assetPrefix: phase === PHASE_DEVELOPMENT_SERVER ? undefined : staticAssetOrigin(process.env.AUTOQUEST_ASSET_ORIGIN),
+    // Both aliases serve the same deployment. Keep HTML, RPCs and private media on the user's origin.
+    assetPrefix: phase === PHASE_DEVELOPMENT_SERVER ? undefined : staticAssetOrigin(
+      process.env.AUTOQUEST_ASSET_ORIGIN ?? (isMadzoneProduction() ? `https://${recoveryHosts[0]}` : undefined)),
     async headers() {
       return [{
         source: "/mini-app/:path*",

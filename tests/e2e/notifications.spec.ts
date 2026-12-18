@@ -60,7 +60,7 @@ test("комендант отправляет свою игру, получае�
   const templates = page.getByRole("dialog", { name: "Новый этап" });
   await page.getByRole("button", { name: "Добавить этап" }).click();
   await templates.getByRole("button", { name: /Заглушка · запуск/ }).click();
-  await page.getByLabel("Код заглушки", { exact: true }).fill("Сигнал 7");
+  await page.getByLabel("Код заглушки", { exact: true }).fill("007");
   await expect(page.getByRole("navigation", { name: "Шаги этапа" })).toHaveCount(0);
   await page.getByRole("button", { name: "К маршруту" }).click();
   await page.getByRole("button", { name: "Добавить этап" }).click();
@@ -108,13 +108,13 @@ test("комендант отправляет свою игру, получае�
   const room = page.getByRole("region", { name: "Тестовая игровая комната" });
   await expect(room.getByText("Ожидает запуска")).toBeVisible();
   const answer = room.getByRole("textbox", { name: "Код заглушки" });
-  await answer.fill("Сигнал 8");
+  await answer.fill("008");
   await room.getByRole("button", { name: "Запустить часы" }).click();
   await expect(room.getByText("Код не подходит.")).toBeVisible();
   await room.getByText("Подставить код заглушки").click();
-  await room.getByRole("button", { name: "Сигнал 7" }).click();
-  await expect(answer).toHaveValue("Сигнал 7");
-  await answer.fill("сигнал 7");
+  await room.getByRole("button", { name: "007" }).click();
+  await expect(answer).toHaveValue("007");
+  await answer.fill("007");
   await room.getByRole("button", { name: "Запустить часы" }).click();
   await expect(room.getByText("Ищите отметку у северного входа")).toBeVisible();
   await expect(room.getByText("Идёт", { exact: true })).toBeVisible();

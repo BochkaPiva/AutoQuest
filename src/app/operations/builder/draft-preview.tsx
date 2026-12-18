@@ -11,6 +11,7 @@ import { useDialogMotion } from "@/components/use-dialog-motion";
 import { GameMediaPlayer } from "@/components/game-media-player";
 import { CrewClock, GameTimer, StageSegments } from "@/components/game-parts";
 import { SelectField } from "@/components/select-field";
+import { isGameCode, normalizeRoomCode } from "@/lib/game-code";
 import { builderCodeClass, builderMapUrl, cleanBuilderCode, codeClasses, legacyCodeClasses, surrenderPenalty,
   type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type StageCompletion } from "@/lib/game-builder";
 import { timeOnRoute } from "@/lib/game-results";
@@ -146,9 +147,13 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
   const answers = stage.answers ?? [];
   const unlocked = pointOpened || (!stage.riddle?.trim() && !stage.media?.riddle && !answers.length);
   const showIntro = position === 1 && (intro?.trim() || introMedia) && !continueFromIntro && !pointOpened;
-  const required = stage.codes.filter(code => !code.isBonus && code.value.length === 5);
-  const bonuses = stage.codes.filter(code => code.isBonus && code.value.length === 5);
+  const required = stage.codes.filter(code => !code.isBonus && normalizeRoomCode(code.value));
+  const bonuses = stage.codes.filter(code => code.isBonus && normalizeRoomCode(code.value));
   const availableBonuses = [...previousBonuses, ...bonuses.map(code => cleanBuilderCode(code.value))];
+  const numericInput = unlocked
+    ? [...required.map(code => code.value), ...availableBonuses, ...(stage.story ?? []).map(item => item.code ?? "")]
+      .every(value => !/[a-z]/i.test(value))
+    : !!stage.clockGate && isGameCode(answers[0]);
   const advance = () => onNext(penalty, availableBonuses.filter(code => !found.includes(code)));
   function acceptPreviousBonus(code: string) {
     if (!previousBonuses.includes(code)) return "Код не подходит.";
@@ -205,7 +210,8 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
     {stage.clockGate ? <p>{stage.task}</p> : !unlocked ? (stage.riddle && <p>{stage.riddle}</p>) : <>
       {hasPoint && <details className="builder-field-hint"><summary><MapPin size={16} aria-hidden="true" />Локация</summary><div>{point}</div></details>}
       {(stage.task || !primaryMedia) && <p>{stage.task || "Задание ещё пустое."}</p>}
-      {stage.channel && !complete && <ChannelPreview key={stage.id} script={stage.channel} draft={draft} onSolved={done => {
+      {stage.channel && !complete && <ChannelPreview key={stage.id} script={stage.channel} draft={draft}
+        invite={!showPoint && !showIntro} onSolved={done => {
         setChannelDone(done);
         if (done) discover("channel");
       }} />}
@@ -240,20 +246,21 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
           return;
         }
         const code = cleanBuilderCode(input);
-        const secret = code.length === 5 && stage.story?.find(item => item.source === "secret" && item.code === code);
+        const secret = normalizeRoomCode(code) && stage.story?.find(item => item.source === "secret" && item.code === code);
         if (secret) {
           discover(secret.id);
           setFeedback(inventory.some(it => it.id === secret.id) ? "Уже в досье." : "Секрет найден. Загляните в досье экипажа.");
           setInput("");
         }
         else if (previousBonuses.includes(code)) setFeedback(acceptPreviousBonus(code));
-        else if (code.length !== 5 || !stage.codes.some(candidate => cleanBuilderCode(candidate.value) === code)) setFeedback("Код не подходит.");
+        else if (!normalizeRoomCode(code) || !stage.codes.some(candidate => cleanBuilderCode(candidate.value) === code)) setFeedback("Код не подходит.");
         else if (found.includes(code)) setFeedback("Этот код уже засчитан.");
         else { setFound([...found, code]); setInput(""); setFeedback("Код принят."); }
       }}>
         <label className="builder-field">{stage.clockGate ? "Код заглушки" : unlocked ? "Код" : "Ответ"}
-          <input ref={answerInput} autoComplete="off" autoCapitalize="none" spellCheck={false} value={input}
-            placeholder={unlocked || stage.clockGate ? "Введите код" : "Введите ответ"}
+          <input ref={answerInput} inputMode={numericInput ? "numeric" : "text"}
+            autoComplete="off" autoCapitalize="none" spellCheck={false} value={input}
+            placeholder={numericInput ? "3–7 цифр" : unlocked || stage.clockGate ? "Введите код" : "Введите ответ"}
             onChange={event => setInput(unlocked ? cleanBuilderCode(event.target.value) : event.target.value)} />
         </label>
         <button type="submit" className="builder-primary">{stage.clockGate === "pause" ? "Поставить часы на паузу"
@@ -280,9 +287,9 @@ export function DraftPreview({ draft, stage, intro, introMedia, position, total,
       <summary>Сдать бонус с предыдущего этапа</summary>
       <form onSubmit={event => { event.preventDefault(); setBonusFeedback(acceptPreviousBonus(bonusInput)); }}>
         <label className="builder-field">Бонусный код
-          <input value={bonusInput} onChange={event => setBonusInput(cleanBuilderCode(event.target.value))} />
+          <input inputMode={availableBonuses.some(value => /[A-Z]/.test(value)) ? "text" : "numeric"} value={bonusInput} onChange={event => setBonusInput(cleanBuilderCode(event.target.value))} />
         </label>
-        <button type="submit" className="builder-secondary" disabled={bonusInput.length !== 5}>Проверить бонус</button>
+        <button type="submit" className="builder-secondary" disabled={!normalizeRoomCode(bonusInput)}>Проверить бонус</button>
         <p role="status">{bonusFeedback}</p>
       </form>
     </details>}

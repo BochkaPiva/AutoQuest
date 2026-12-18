@@ -1,5 +1,5 @@
 import { fileTypeFromBuffer } from "file-type";
-import { siteOrigin } from "@/lib/config";
+import { isMediaOrigin } from "@/lib/config";
 import { isGameId } from "@/lib/game-registration";
 import { gameMediaLimit, isGameMediaMime, isGameMediaSlot, type GameMedia } from "@/lib/game-media";
 import { mediaStorage, privateMediaHeaders, serveGameMedia, type StoredGameMedia } from "@/lib/game-media-server";
@@ -36,8 +36,7 @@ async function fileMatches(storage: Storage, asset: StoredGameMedia) {
 }
 
 export async function POST(request: Request, { params }: Context) {
-  if (request.headers.get("origin") !== siteOrigin() || request.headers.get("sec-fetch-site") === "cross-site")
-    return reply({ error: "forbidden" }, 403);
+  if (!isMediaOrigin(request.headers)) return reply({ error: "invalid_origin" }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return reply({ error: "format" }, 415);
   const [{ draft }, data] = await Promise.all([params, request.json().catch(() => null)]);
   if (!isGameId(draft) || !isGameId(data?.id)) return reply({ error: "format" }, 400);

@@ -81,7 +81,7 @@ function IncidentForm({ game, team, workspace, incident, cancel, connected, sele
             options={[{ value: "", label: "Выберите игрока" },
               ...(team?.roster ?? []).map(member => ({ value: member.id, label: playerHandle(member.nickname) })),
             ]} />
-          <label>Код · 5 символов<input name="code" className="field" maxLength={5} pattern="[A-Za-z0-9]{5}" spellCheck={false}
+          <label>Код локации<input name="code" className="field" placeholder="3–7 цифр" pattern="[0-9]{3,7}|[A-Za-z0-9]{5}" spellCheck={false}
             autoCapitalize="characters" autoComplete="off" value={code} readOnly={pending} required
             onChange={event => setCode(event.target.value.toUpperCase())} /></label>
         </>}

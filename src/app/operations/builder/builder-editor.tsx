@@ -9,7 +9,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Chevro
   LayoutGrid, MapPin, MoreHorizontal, Pause, Play, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { builderCodeClass, builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, gameKindLabels, gameFormatLabels, generateBuilderCode, newBuilderStage, setShumSignal, validateBuilder,
+import { builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, gameKindLabels, gameFormatLabels, generateBuilderCode, newBuilderStage, setShumSignal, validateBuilder,
   type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type ClockGate } from "@/lib/game-builder";
 import { codePlanSummary, fillCodePlan } from "@/lib/builder-code-plan";
 import { channelScript } from "@/lib/second-channel";
@@ -111,9 +111,13 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const title = payload.title.trim() || "Игра без названия";
   const kindLabel = gameKindLabels[payload.gameKind ?? "main"];
   const signalStage = payload.stages.findIndex(item => item.codes.some(code => code.isShumSignal));
-  const mainGame = scenario.mainGames?.find(game => game.id === payload.mainGameId);
+  const isPrequel = payload.gameKind === "prequel";
+  const linkOptions = isPrequel ? scenario.mainGames : scenario.prequelGames;
+  const selectedLink = linkOptions?.find(game => game.id === (isPrequel ? payload.mainGameId : payload.prequelId));
+  const linkedGames = scenario.publishedLinks ?? (selectedLink ? [selectedLink] : []);
+  const mainGame = isPrequel ? linkedGames[0] : undefined;
   const count = stageCount(payload.stages.length);
-  const codePlans = useMemo(() => payload.stages.map(stage => ({ stage, ...codePlanSummary(stage) })), [payload.stages]);
+  const codePlans = useMemo(() => payload.stages.map(stage => ({ stage, ...codePlanSummary(stage, readOnly) })), [payload.stages, readOnly]);
   const routeMissing = codePlans.reduce((total, plan) => total + plan.missing, 0);
   const routeHasSurplus = codePlans.some(plan => plan.remove.length);
   const codeRemovals = dialog === "reconcile" ? codePlans.filter(plan => plan.remove.length &&
@@ -328,7 +332,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     if (kind === "stop") {
       const taken = new Set(used);
       for (let index = 0; index < 3; index += 1) {
-        const code = generateBuilderCode(taken, "A");
+        const code = generateBuilderCode(taken);
         taken.add(code);
         value.codes.push({ value: code, difficulty: "A", isBonus: false, camouflaged: false });
       }
@@ -358,7 +362,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       story: undefined,
       hints: stage.hints?.map(hint => ({ ...hint, id: hint.media ? hint.id : crypto.randomUUID() })),
       codes: stage.codes.map(code => {
-        const value = generateBuilderCode(taken, builderCodeClass(code));
+        const value = generateBuilderCode(taken, code.value.length);
         taken.add(value);
         return { ...code, value, isShumSignal: undefined };
       }),
@@ -627,7 +631,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
           progress={`Анонс · ${announcementIndex + 1} из ${announcementSteps.length}`} tip={currentAnnouncement.tip} />
         <fieldset className="builder-fields-box" disabled={readOnly || busy}>
           <AnnouncementFields step={announcementStep} payload={payload} update={update} city={city.name} timeZone={city.timeZone}
-            draft={scenario.id} mainGames={scenario.mainGames} readOnly={readOnly} setUploadBusy={setUploadBusy} setUploadError={setUploadError} />
+            draft={scenario.id} linkOptions={linkOptions} publishedLinks={scenario.publishedLinks}
+            readOnly={readOnly} setUploadBusy={setUploadBusy} setUploadError={setUploadError} />
         </fieldset>
         {announcementStep !== "card" && <FlowPrompt key={announcementStep} scene={announcementStep} tip={currentAnnouncement.tip} />}
         {announcementStep === "card" && <section className="builder-card-review builder-flow-body" aria-label="Предпросмотр афиши">
@@ -638,7 +643,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
           </div>
           <dl id="builder-card-details" className="builder-card-facts">
             <div><dt>Тип игры</dt><dd>{kindLabel}</dd></div>
-            {mainGame && <div><dt>Основная игра</dt><dd>{mainGame.title}</dd></div>}
+            {linkedGames.map(game => <div key={game.id}><dt>{isPrequel ? "Основная игра" : "Приквел"}</dt><dd>{game.title}</dd></div>)}
             <div><dt>Формат</dt><dd>{gameFormatLabels[payload.gameFormat ?? "classic"]}</dd></div>
             <div><dt>Рейтинг сезона</dt><dd>{payload.ranked ? "Зачётная игра" : "Вне зачёта"}</dd></div>
             {payload.durationMinutes > 0 && <div><dt>Длительность</dt><dd>{payload.durationMinutes} мин</dd></div>}
@@ -780,7 +785,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       aria-busy={publishing || undefined} data-swipe-sheet="" data-confirmation={["publication", "remove", "reconcile"].includes(dialog ?? "") || undefined}
       onCancel={event => { if (publishing) event.preventDefault(); }}>
       {dialog !== "publication" && dialog !== "remove" && dialog !== "reconcile" && <div className="sheet-grip" data-sheet-grip="" aria-hidden="true" />}
-      {dialog === "codes" && <BuilderCodeSheet stages={payload.stages} initialStage={codeScope} title={title}
+      {dialog === "codes" && <BuilderCodeSheet allowLegacy={!!gameId && readOnly} stages={payload.stages} initialStage={codeScope} title={title}
         close={() => modal.current?.close()} />}
       {dialog === "template" && <>
         <h2 id="builder-dialog-title">Новый этап</h2>
@@ -837,7 +842,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       </>}
       {dialog === "publication" && <>
         <h2 id="builder-dialog-title">Отправить маршрут на согласование?</h2>
-        <p>{title} · {city.name} · {kindLabel}{mainGame && ` к игре «${mainGame.title}»`}</p>
+        <p>{title} · {city.name} · {kindLabel}{selectedLink &&
+          (isPrequel ? ` к игре «${selectedLink.title}»` : ` · Приквел «${selectedLink.title}»`)}</p>
         <div className="builder-dialog-list builder-publish-list">
           <div><Check /><span><strong>{count}</strong><small>Маршрут прошёл серверную проверку</small></span><span className="builder-success">Готово</span></div>
           <div><File /><span><strong>Версия {checkedVersion}</strong><small>Командование увидит проверенную версию маршрута</small></span></div>

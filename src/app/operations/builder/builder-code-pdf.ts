@@ -97,7 +97,7 @@ export async function makeCodePdf(title: string, stages: CodeSheetStage[]) {
           const x = edge + column * bodyWidth / columns;
           page.drawRectangle({ x, y: y - 1, width: 9, height: 9, borderWidth: .7, borderColor: muted });
           page.drawText(value, { x: x + 14, y, size: 10, font: codeFont, color: ink });
-          if (isBonus) page.drawText("+", { x: x + 47, y, size: 10, font: codeFont, color: muted });
+          if (isBonus) page.drawText("+", { x: x + 17 + codeFont.widthOfTextAtSize(value, 10), y, size: 10, font: codeFont, color: muted });
         });
         y -= rowHeight;
       }

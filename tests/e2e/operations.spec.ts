@@ -244,7 +244,7 @@ test("конструктор сохраняет очередь правок и �
   const generatedStop = (await saved.json()).payload.stages[0];
   expect(generatedStop.title).toBe("Площадка у радиовышки");
   expect(generatedStop.codes).toHaveLength(3);
-  for (const { value } of generatedStop.codes) expect(value).toMatch(/^[0-9FHKMNRVWXY]{5}$/);
+  for (const { value } of generatedStop.codes) expect(value).toMatch(/^[0-9]{5}$/);
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(restoredTimeOrigin);
 
   await page.getByRole("button", { name: "Точка и загадка", exact: true }).click();
@@ -267,7 +267,7 @@ test("конструктор сохраняет очередь правок и �
 
   await page.getByRole("button", { name: "Коды", exact: true }).click();
   await page.getByRole("button", { name: "Добавить код", exact: true }).click();
-  await page.getByRole("textbox", { name: "Код 4", exact: true }).fill("TEST1");
+  await page.getByRole("textbox", { name: "Код 4", exact: true }).fill("001");
   await page.getByRole("combobox", { name: "Класс кода 4" }).click();
   await expect(page.getByRole("option")).toHaveText(["A", "B", "G", "E", "N", "ABG"]);
   await page.getByRole("option", { name: "ABG", exact: true }).click();
@@ -310,7 +310,7 @@ test("конструктор сохраняет очередь правок и �
   await preview.getByRole("button", { name: /Подсказка 2/ }).click();
   await expect(preview.getByText("Посмотри на стойку")).toBeVisible();
   await expect(preview.getByRole("button", { name: "Сдать локацию" })).toBeDisabled();
-  await preview.getByRole("textbox", { name: "Код" }).fill("TEST1");
+  await preview.getByRole("textbox", { name: "Код" }).fill("001");
   await preview.getByRole("button", { name: "Проверить код" }).click();
   const skip = preview.getByRole("button", { name: "Слить один код" });
   const check = preview.getByRole("button", { name: "Проверить код" });
@@ -342,7 +342,7 @@ test("конструктор сохраняет очередь правок и �
   expect(copy.codes.map((code: { difficulty: string }) => code.difficulty)).toEqual(["N", "A", "A", "ABG"]);
   expect(original.codes[0].value).toBe(generatedStop.codes[0].value);
   expect(copy.codes[0].value).toMatch(/^[0-9]{5}$/);
-  for (const { value } of copy.codes.slice(1)) expect(value).toMatch(/^[0-9FHKMNRVWXY]{5}$/);
+  for (const { value } of copy.codes.slice(1)) expect(value).toMatch(/^[0-9]{3,7}$/);
   expect(new Set([...original.codes, ...copy.codes].map((code: { value: string }) => code.value)).size).toBe(8);
   expect(copy.reviewSolution).toBe("Приватное доказательство решения");
   await page.getByRole("button", { name: "Прогон этапа", exact: true }).click();
@@ -351,7 +351,7 @@ test("конструктор сохраняет очередь правок и �
   await preview.getByRole("button", { name: "Проверить ответ" }).click();
   await page.locator(".builder-run-screen").screenshot({ path: info.outputPath("route.png"), animations: "disabled" });
   await preview.getByRole("button", { name: "К поиску кодов" }).click();
-  await preview.getByRole("textbox", { name: "Код" }).fill("TEST1");
+  await preview.getByRole("textbox", { name: "Код" }).fill("001");
   await preview.getByRole("button", { name: "Проверить код" }).click();
   await skip.click();
   await confirmSkip.getByRole("button", { name: "Подтвердить" }).click();
@@ -514,18 +514,22 @@ test("план кодов сохраняет выпущенное и выгру�
   expect(preview.x).toBeGreaterThanOrEqual(caption.x + caption.width);
   await page.getByRole("button", { name: "Коды", exact: true }).click();
   await page.getByRole("button", { name: "Добавить код", exact: true }).click();
-  await page.getByRole("textbox", { name: "Код 1", exact: true }).fill("DEPO1");
+  await page.getByRole("textbox", { name: "Код 1", exact: true }).fill("A001");
+  await expect(page.getByText("Нужно от 3 до 7 цифр.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Код 1", exact: true }).fill("0001234");
+  await page.getByRole("combobox", { name: "Длина новых кодов" }).click();
+  await page.getByRole("option", { name: "Новые коды · 6 цифр" }).click();
   await page.getByRole("spinbutton", { name: "План класса A", exact: true }).fill("4");
   await page.getByRole("spinbutton", { name: "План класса N", exact: true }).fill("2");
   await page.getByRole("button", { name: "Догенерировать · 5" }).click();
   await expect(saved).toBeVisible({ timeout: 15_000 });
   const [first] = await readStages();
   expect(first.codes).toHaveLength(6);
-  expect(first.codes[0].value).toBe("DEPO1");
-  for (const { value } of first.codes.slice(1, 4)) expect(value).toMatch(/^[0-9FHKMNRVWXY]{5}$/);
+  expect(first.codes[0].value).toBe("0001234");
+  for (const { value } of first.codes.slice(1, 4)) expect(value).toMatch(/^[0-9]{6}$/);
   for (const { value, difficulty } of first.codes.slice(4)) {
     expect(difficulty).toBe("N");
-    expect(value).toMatch(/^[0-9]{5}$/);
+    expect(value).toMatch(/^[0-9]{6}$/);
   }
 
   await page.locator(".builder-mobile-top").getByRole("button", { name: "К этапам" }).click();
@@ -552,7 +556,7 @@ test("план кодов сохраняет выпущенное и выгру�
   expect(unchanged.codes).toEqual(first.codes);
   expect(second.codePlan).toEqual({ B: 7, G: 2, N: 3 });
   expect(second.codes.map((code: { difficulty: string }) => code.difficulty).sort()).toEqual([...Array(7).fill("B"), "G", "G", "N", "N", "N"]);
-  for (const { value, difficulty } of second.codes) expect(value).toMatch(difficulty === "N" ? /^[0-9]{5}$/ : /^[0-9FHKMNRVWXY]{5}$/);
+  for (const { value } of second.codes) expect(value).toMatch(/^[0-9]{5}$/);
   expect(new Set([...unchanged.codes, ...second.codes].map((code: { value: string }) => code.value)).size).toBe(18);
 
   await page.reload();
@@ -560,14 +564,14 @@ test("план кодов сохраняет выпущенное и выгру�
   const sheet = page.getByRole("dialog", { name: "Список кодов" });
   await expect(sheet.getByText("1. Депо")).toBeVisible();
   await sheet.getByText("1. Депо").click();
-  await expect(sheet.getByText("DEPO1", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("0001234", { exact: true })).toBeVisible();
   if (browserName === "chromium") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await sheet.getByRole("button", { name: "Скопировать" }).click();
     await expect(sheet.getByRole("status")).toHaveText("Список скопирован");
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboard).toContain("Депо");
-    expect(clipboard).toContain("DEPO1");
+    expect(clipboard).toContain("0001234");
     expect(clipboard).toContain("Водонапорная башня");
   }
   const download = page.waitForEvent("download");
@@ -579,7 +583,7 @@ test("план кодов сохраняет выпущенное и выгру�
   expect((await readFile(path)).subarray(0, 5).toString()).toBe("%PDF-");
   await sheet.getByRole("combobox", { name: "Локации в списке" }).click();
   await sheet.getByRole("option", { name: "2. Водонапорная башня" }).click();
-  await expect(sheet.getByText("DEPO1", { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText("0001234", { exact: true })).toHaveCount(0);
   await expect(sheet.getByText("Класс G", { exact: true })).toBeVisible();
 });
 
@@ -628,7 +632,7 @@ test("замечания ведут к полям, сверка уменьшае
   await plan.fill("20");
   await page.getByRole("button", { name: "Догенерировать · 17" }).click();
   await page.getByRole("button", { name: "Добавить код", exact: true }).click();
-  await page.getByRole("textbox", { name: "Код 21", exact: true }).fill("BON23");
+  await page.getByRole("textbox", { name: "Код 21", exact: true }).fill("0123");
   await page.getByRole("checkbox", { name: "Бонусный, код 21", exact: true }).check();
   await expect(page.locator(".builder-code-summary")).toHaveCount(21);
 
@@ -672,7 +676,7 @@ test("замечания ведут к полям, сверка уменьшае
   await page.getByRole("button", { name: "Сверить с планом" }).click();
   await reconcile.getByRole("button", { name: "Обновить коды" }).click();
   await expect(page.locator(".builder-code-summary")).toHaveCount(19);
-  await expect(page.getByText("BON23", { exact: true })).toBeVisible();
+  await expect(page.getByText("0123", { exact: true })).toBeVisible();
   for (const code of surplus) await expect(page.getByText(code, { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Прогон этапа" }).click();
   await expect(issues).toHaveCount(0);

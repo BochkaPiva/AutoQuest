@@ -13,19 +13,38 @@ test("приквел сохраняет свою связь после поте�
   const id = randomUUID().slice(0, 6);
   const mainTitle = `Чёрный ящик ${id}`;
   const prequelTitle = `Сигнал ${id}`;
+  const standaloneTitle = `Архив ${id}`;
   const prequel = page.getByRole("radio", { name: "Приквел" });
   const main = page.getByRole("radio", { name: "Основная игра" });
   const linked = page.getByRole("combobox", { name: "Связать с основной игрой" });
 
-  async function publish(title: string, days: number, asPrequel: boolean) {
+  async function publish(title: string, days: number, mode: "main" | "linked" | "standalone" | "reverse") {
+    const asPrequel = mode === "linked";
+    const prequelType = asPrequel || mode === "standalone";
     await page.goto("/operations/builder");
     await expect(main).toBeChecked();
-    if (asPrequel) await prequel.check();
+    if (prequelType) await prequel.check();
     await button(page, "Создать черновик").click();
     await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
     const draft = page.url().split("/").pop();
-    await expect(asPrequel ? prequel : main).toBeChecked();
+    await expect(prequelType ? prequel : main).toBeChecked();
     await page.getByLabel("Название игры", { exact: true }).fill(title);
+    if (mode === "reverse") {
+      const chooser = page.getByRole("combobox", { name: "Связать с приквелом" });
+      await chooser.click();
+      await expect(page.getByRole("option", { name: new RegExp(prequelTitle) })).toHaveCount(0);
+      await page.getByRole("option", { name: new RegExp(standaloneTitle) }).click();
+      await prequel.check();
+      await main.check();
+      await expect(chooser).toContainText("Без привязки");
+      await chooser.click();
+      await page.getByRole("option", { name: new RegExp(standaloneTitle) }).click();
+      await expect(page.locator(".builder-dock-status")).toContainText("Сохранено");
+      await page.reload();
+      await expect(chooser).toContainText(standaloneTitle);
+      await button(page, "Карточка").click();
+      await expect(page.locator("#builder-card-details")).toContainText(standaloneTitle);
+    }
     if (asPrequel) {
       await linked.click();
       await page.getByRole("option", { name: new RegExp(mainTitle) }).click();
@@ -83,6 +102,10 @@ test("приквел сохраняет свою связь после поте�
       await item.getByLabel(/Что откроет кнопка/).fill("Передатчик у старого моста.");
       const code = await item.getByLabel("Секретный код").inputValue();
       await button(page, "Прогон этапа").click();
+      const call = page.getByRole("dialog", { name: "ШУМ вызывает" });
+      await expect(call).toContainText("Второй канал");
+      await call.getByRole("button", { name: "Открыть канал" }).click();
+      await expect(page.getByRole("textbox", { name: "Ответ ШУМу" })).toBeVisible();
       await page.getByText("Подставить секретный код", { exact: true }).click();
       await button(page, code).click();
       await button(page, "Проверить код").click();
@@ -113,6 +136,9 @@ test("приквел сохраняет свою связь после поте�
     await expect(page.getByText("На согласовании", { exact: true }).first()).toBeAttached();
     await reviewer.goto(`/operations/admin?section=game_review&city=omsk&item=${draft}`);
     await expect(reviewer.getByText(asPrequel ? "Спринт" : "Классика", { exact: true })).toBeVisible();
+    if (mode === "reverse") {
+      await expect(reviewer.getByRole("link", { name: new RegExp("Приквел.*" + standaloneTitle) })).toBeVisible();
+    }
     if (asPrequel) {
       await expect(reviewer.getByRole("link", { name: /Пасхалка ШУМа/ })).toBeVisible();
       await expect(reviewer.getByRole("link", { name: new RegExp("Основная игра.*" + mainTitle) })).toBeVisible();
@@ -130,8 +156,8 @@ test("приквел сохраняет свою связь после поте�
   try {
     await signInFixture(context, baseURL!, "offline-room@example.test", "local-offline-room-only");
     await login(review, baseURL!, "reviewer", true);
-    const mainPath = await publish(mainTitle, 16, false);
-    const prequelPath = await publish(prequelTitle, 2, true);
+    const mainPath = await publish(mainTitle, 16, "main");
+    const prequelPath = await publish(prequelTitle, 2, "linked");
     expect(mainPath).not.toBe(prequelPath);
     await page.goto(prequelPath);
     await page.locator(`a[href="${mainPath}"]`).first().click();
@@ -155,6 +181,13 @@ test("приквел сохраняет свою связь после поте�
     await expect(page).toHaveURL(mainPath);
     await page.getByRole("link", { name: "Назад", exact: true }).click();
     await expect(page).toHaveURL("/games?city=omsk");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const standalone = await publish(standaloneTitle, 3, "standalone");
+    const sequel = await publish(`Продолжение ${id}`, 17, "reverse");
+    await page.goto(standalone);
+    await page.locator(`a[href="${sequel}"]`).first().click();
+    await expect(page).toHaveURL(sequel);
+    await expect(page.locator(`a[href="${standalone}"]`).first()).toBeVisible();
   } finally {
     await review.close();
   }

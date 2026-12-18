@@ -61,6 +61,7 @@ const reducedMotion = "(prefers-reduced-motion: reduce)";
 const slowMessage = "Пространство ещё загружается…";
 
 export function WorkspaceTransition({ children }: { children: ReactNode }) {
+  useEffect(() => { window.dispatchEvent(new Event("madzone:ready")); }, []);
   const router = useRouter();
   const pathname = usePathname();
   const [pending, beginNavigation] = useTransition();

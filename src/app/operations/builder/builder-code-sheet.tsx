@@ -6,7 +6,8 @@ import { SelectField } from "@/components/select-field";
 import { builderCodeSheet, builderCodeText, codeGroupLabel } from "@/lib/builder-code-plan";
 import type { BuilderStage } from "@/lib/game-builder";
 
-export function BuilderCodeSheet({ stages, initialStage, title, close }: {
+export function BuilderCodeSheet({ stages, initialStage, title, close, allowLegacy }: {
+  allowLegacy: boolean;
   stages: BuilderStage[]; initialStage?: string; title: string; close: () => void;
 }) {
   const [scope, setScope] = useState(initialStage ?? "all");
@@ -15,7 +16,7 @@ export function BuilderCodeSheet({ stages, initialStage, title, close }: {
   const [preparing, setPreparing] = useState(false);
   const copyField = useRef<HTMLTextAreaElement>(null);
   const [includeStory, setIncludeStory] = useState(false);
-  const sheet = useMemo(() => builderCodeSheet(stages, includeStory), [stages, includeStory]);
+  const sheet = useMemo(() => builderCodeSheet(stages, includeStory, allowLegacy), [stages, includeStory, allowLegacy]);
   const hasSecrets = stages.some(stage => (scope === "all" || stage.id === scope)
     && stage.story?.some(item => item.source === "secret"));
   const items = scope === "all" ? sheet : sheet.filter(stage => stage.id === scope);

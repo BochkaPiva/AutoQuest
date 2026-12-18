@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PlayerDialog } from "./player-dialog";
 import { GameMediaPlayer } from "./game-media-player";
 import { draftMediaUrl } from "@/lib/game-media";
 import { channelScript, type SavedChannel, type ChannelOperation, type ChannelState } from "@/lib/second-channel";
@@ -17,7 +18,8 @@ const feedback: Record<string, string> = {
   offline: "Нет подтверждения. Проверьте связь и состояние канала.",
 };
 
-export function SecondChannel({ state, send, disabled, draft, mediaUrl }: {
+export function SecondChannel({ state, send, disabled, draft, mediaUrl, invitation }: {
+  invitation?: string;
   state: ChannelState; send: Send; disabled: boolean; draft?: string; mediaUrl?: string;
 }) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -25,12 +27,37 @@ export function SecondChannel({ state, send, disabled, draft, mediaUrl }: {
   const [notice, setNotice] = useState<{ index: number; text: string }>();
   const [opened, setOpened] = useState(false);
   const panel = useRef<HTMLDetailsElement>(null);
+  const prompt = useRef<HTMLDialogElement>(null);
+  const shown = useRef(false);
   const { roles, ending, required } = state;
   const shared = state.mode === "shared";
   const mine = roles.filter(role => role.mine);
   const occupied = roles.filter(role => role.taken).length;
   const solved = roles.filter(role => role.solved).length;
   const allTaken = occupied === roles.length;
+  const invite = Boolean(invitation && !disabled && !ending && (draft || (!mine.length && !allTaken)));
+  useEffect(() => {
+    if (!invite || shown.current || !invitation) return;
+    const dialog = prompt.current;
+    if (!dialog) return;
+    const key = "madzone:channel-invite:" + invitation;
+    try { if (!draft && sessionStorage.getItem(key)) return; } catch { /* In-memory guard below. */ }
+    function show() {
+      if (!dialog?.isConnected || shown.current || document.hidden || document.querySelector("dialog[open]")) return;
+      if (panel.current?.open) { shown.current = true; return; }
+      dialog.showModal();
+      shown.current = true;
+      try { if (!draft) sessionStorage.setItem(key, "1"); } catch { /* Private browsing. */ }
+    }
+    const frame = requestAnimationFrame(show);
+    document.addEventListener("visibilitychange", show);
+    document.addEventListener("close", show, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", show);
+      document.removeEventListener("close", show, true);
+    };
+  }, [invite, invitation, draft]);
   const lastMine = roles.lastIndexOf(mine[mine.length - 1]);
   const blocked = !!pending || disabled;
   const progress = shared ? occupied : solved;
@@ -80,7 +107,28 @@ export function SecondChannel({ state, send, disabled, draft, mediaUrl }: {
     </form>;
   }
 
-  return <details className={styles.panel} ref={panel} onToggle={event => setOpened(event.currentTarget.open)}>
+  return <>
+    {invite && <PlayerDialog dialog={prompt} title="ШУМ вызывает">
+      <div className={styles.invitation}>
+        <div className={styles.signal}>
+          <Image src="/images/shum/curious.png" width={76} height={76} alt="" />
+          <div><strong>Второй канал</strong><small>Свободно ролей · {draft ? roles.length : roles.length - occupied} из {roles.length}</small></div>
+        </div>
+        <p>{state.intro}</p>
+        <small>{shared ? "Один ответ на всех." : "У каждой роли свой ответ."} {required
+          ? "Для сдачи локации нужно решить канал." : "Можно продолжить поиск кодов."}
+          {state.combine && " Роли можно совмещать."}</small>
+        <button type="button" className="button primary" onClick={() => {
+          prompt.current?.close();
+          if (!panel.current) return;
+          panel.current.open = true;
+          panel.current.querySelector("summary")?.focus({ preventScroll: true });
+          requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
+        }}>Открыть канал</button>
+        <button type="button" className="button secondary" onClick={() => prompt.current?.close()}>Позже</button>
+      </div>
+    </PlayerDialog>}
+    <details className={styles.panel} ref={panel} onToggle={event => setOpened(event.currentTarget.open)}>
     <summary>
       <Image src={`/images/shum/${ending ? "success" : mine.length && !draft ? "focused" : "curious"}.png`}
         width={52} height={52} alt="" />
@@ -151,17 +199,18 @@ export function SecondChannel({ state, send, disabled, draft, mediaUrl }: {
         Свернуть канал <ChevronUp aria-hidden="true" />
       </button>}
     </div>
-  </details>;
+  </details></>;
 }
 
-export function ChannelPreview({ script, draft, onSolved }: {
+export function ChannelPreview({ script, draft, onSolved, invite }: {
+  invite?: boolean;
   script: SavedChannel; draft: string; onSolved?: (done: boolean) => void;
 }) {
   const [solved, setSolved] = useState<number[]>([]);
   const data = channelScript(script);
   const shared = data.mode === "shared";
   const normalize = (s: string) => s.replace(/\s/g,"").toLowerCase();
-  return <SecondChannel draft={draft} disabled={false}
+  return <SecondChannel draft={draft} disabled={false} invitation={invite ? "preview" : undefined}
     state={{ intro: data.intro, mode: data.mode, required: data.required, version: 0, canJoin: false, combine: false,
       roles: data.roles.map((role,i) => ({ ...role, mine:true, taken:true, solved:solved.includes(i) })),
       ending: solved.length === (shared ? 1 : data.roles.length) ? data.ending : undefined }}

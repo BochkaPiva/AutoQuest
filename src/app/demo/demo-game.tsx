@@ -7,14 +7,14 @@ import { Icon } from "@/components/icons";
 import { CodeInput, GameProgress, GameTimer, MascotMessage, TaskCard } from "@/components/game-parts";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
 import { readDemoSession, storeDemoSession, useDemoSession } from "@/lib/demo-session";
-import { GAME_CODE_LENGTH, normalizeGameCode } from "@/lib/game-code";
+import { normalizeGameCode } from "@/lib/game-code";
 
 type Result = "idle" | "checking" | "format" | "incorrect" | "duplicate" | "offline" | "unavailable";
 
 const replies: Record<Result, string> = {
   idle: "",
   checking: "Проверяем код…",
-  format: `Введите ${GAME_CODE_LENGTH} символов из A–Z и 0–9.`,
+  format: "Введите от 3 до 7 цифр.",
   incorrect: "Код не подошёл. Попробуйте ещё раз.",
   duplicate: "Этот код уже зачтён на прошлом этапе.",
   offline: "Нет связи. Код сохранён. Повторите отправку, когда сеть появится.",
@@ -144,7 +144,7 @@ export function DemoGame() {
         <div className="game-panel" key={session.index}>
           <TaskCard title={stage.title}><p>{stage.task}</p></TaskCard>
           <form onSubmit={submit} className="code-form">
-            <CodeInput id="demo-code" feedbackId="code-feedback" invalid={invalidCode || result === "format"} codeLength={GAME_CODE_LENGTH}
+            <CodeInput id="demo-code" feedbackId="code-feedback" invalid={invalidCode || result === "format"} numeric
               readOnly={solved || checking || expired} value={session.draft}
               onChange={(draft) => { storeDemoSession({ ...session, draft }); setResult("idle"); }} />
             {solved ? (

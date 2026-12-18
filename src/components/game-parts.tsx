@@ -99,12 +99,13 @@ export function TaskCard({ title, children, photo, audio, coordinates }: {
   </section>;
 }
 
-export function CodeInput({ id, value, readOnly, invalid, feedbackId, codeLength, boxed, onChange }: {
+export function CodeInput({ id, value, readOnly, invalid, feedbackId, numeric, codeLength, boxed, onChange }: {
   id: string;
   value: string;
   readOnly: boolean;
   invalid: boolean;
   feedbackId: string;
+  numeric?: boolean;
   codeLength?: number;
   boxed?: boolean;
   onChange: (value: string) => void;
@@ -132,8 +133,9 @@ export function CodeInput({ id, value, readOnly, invalid, feedbackId, codeLength
       <div className="code-entry-field">
         <label className="visually-hidden" htmlFor={id}>Код</label>
         <input ref={field} id={id} name="code" className="field code-field"
-          placeholder={slots ? undefined : "Введите код"} data-spaced={exactFit}
-          autoComplete="off" autoCapitalize="characters" spellCheck={false} required
+          inputMode={numeric ? "numeric" : "text"}
+          placeholder={numeric ? "3–7 цифр" : slots ? undefined : "Введите код"} data-spaced={exactFit}
+          autoComplete="off" autoCapitalize={numeric ? "none" : "characters"} spellCheck={false} required
           aria-describedby={feedbackId} aria-invalid={invalid} readOnly={readOnly}
           value={value} onSelect={boxed ? (event) => setCaret(event.currentTarget.selectionStart ?? 0) : undefined}
           onChange={(event) => {

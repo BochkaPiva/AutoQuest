@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { authCookieOptions } from "@/lib/config";
 import { gameNoticeDeliveryReady, queueGameNoticeDelivery } from "@/lib/game-notice-delivery";
 import { gamePushDeviceCookie, gamePushPublicKey, gamePushSubscription } from "@/lib/game-web-push";
-import { normalizeGameCode } from "@/lib/game-code";
+import { normalizeRoomCode } from "@/lib/game-code";
 import { isGameId } from "@/lib/game-registration";
 import { validRiddleAnswer } from "@/lib/game-riddle";
 import { type RoomSubmissionReply } from "@/lib/live-game-room";
@@ -44,8 +44,9 @@ export async function GET(request: Request, context: RoomContext) {
   if (session.failure) return session.failure;
   const expected = request.headers.get("x-madzone-player");
   if (expected !== null && expected !== session.player) return reply({ error: "sign_in" }, 401);
-  const { data, error } = await session.rpc(new URL(request.url).searchParams.has("history")
-    ? "game_room_history" : "game_room", { game: session.game });
+  const query = new URL(request.url).searchParams;
+  const { data, error } = await session.rpc(query.has("standings") ? "game_results_workspace"
+    : query.has("history") ? "game_room_history" : "game_room", { game: session.game });
   if (error) return error.code === "42501" ? reply({ error: "forbidden" }, 403) : reply({ error: "unavailable" }, 503);
   return data ? reply(data) : reply({ error: "forbidden" }, 403);
 }
@@ -136,7 +137,7 @@ export async function POST(request: NextRequest, context: RoomContext) {
     if (!validRiddleAnswer(answer)) return reply({ result: "format", room: null });
     submission = await session.rpc("submit_game_room_riddle", { game: session.game, stage, answer });
   } else {
-    const code = typeof body?.code === "string" ? normalizeGameCode(body.code) : null;
+    const code = typeof body?.code === "string" ? normalizeRoomCode(body.code) : null;
     if (!code) return reply({ result: "format", room: null });
     submission = await session.rpc("submit_game_room_code", { game: session.game, stage, code });
   }

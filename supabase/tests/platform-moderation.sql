@@ -248,16 +248,16 @@ begin
         jsonb_build_object('id',search_hint,'phase','search','delaySeconds',0,'text','Ищи у указателя',
           'media',jsonb_build_object('id',hint_medium,'mime','image/png','bytes',52))),
       'completion',jsonb_build_object('threshold',2,'skipLimit',1,'skipPenaltyMinutes',3,'surrenderAfterMinutes',1),
-      'codes',jsonb_build_array(jsonb_build_object('value','AB123','difficulty','A'),
-        jsonb_build_object('value','AB124','difficulty','G'),jsonb_build_object('value','AB125','difficulty','ABG'),
-        jsonb_build_object('value','BN001','difficulty','A','isBonus',true),jsonb_build_object('value','BN002','difficulty','A','isBonus',true),
-        jsonb_build_object('value','BN004','difficulty','A','isBonus',true),jsonb_build_object('value','BN005','difficulty','A','isBonus',true))),
+      'codes',jsonb_build_array(jsonb_build_object('value','001','difficulty','A'),
+        jsonb_build_object('value','0041234','difficulty','G'),jsonb_build_object('value','05012','difficulty','ABG'),
+        jsonb_build_object('value','25001','difficulty','A','isBonus',true),jsonb_build_object('value','25002','difficulty','A','isBonus',true),
+        jsonb_build_object('value','25004','difficulty','A','isBonus',true),jsonb_build_object('value','25005','difficulty','A','isBonus',true))),
       jsonb_build_object('id',gen_random_uuid(),'title','Финиш','task','Найди последний код',
         'pointLabel','Последняя точка','yandexUrl','https://yandex.ru/maps/',
         'riddle','Загадка финала','answers',jsonb_build_array('Финиш'),
         'completion',jsonb_build_object('threshold',17,'skipLimit',3,'skipPenaltyMinutes',3,'surrenderAfterMinutes',60),
         'codes',(select jsonb_agg(jsonb_build_object('value',lpad(n::text,5,'0'),'difficulty','N') order by n)
-          from generate_series(1,20) n) || jsonb_build_array(jsonb_build_object('value','BN003','difficulty','A','isBonus',true))))
+          from generate_series(1,20) n) || jsonb_build_array(jsonb_build_object('value','25003','difficulty','A','isBonus',true))))
   );
   perform public.game_media_reserve(draft,reusable_task_medium,(payload->'stages'->0->>'id')::uuid,'task','image/png',50);
   update madzone.game_media set ready = true where id = reusable_task_medium;
@@ -503,14 +503,15 @@ begin
   assert public.open_sequenced_stage_hint(game,1,first_hint);
   assert public.open_sequenced_stage_hint(game,1,first_hint);
   assert public.game_sequenced_hint_media(game,1,search_hint,hint_medium) is null;
-  assert public.submit_game_room_code(game,1,'BN001')->>'result' = 'riddle_required';
+  assert public.game_room(game)->>'numericCodes' = 'true';
+  assert public.submit_game_room_code(game,1,'25001')->>'result' = 'riddle_required';
   assert public.game_stage_respond(game,1,'skip_code',gen_random_uuid())->>'result' = 'unavailable';
   assert public.submit_game_room_riddle(game,1,' жд  ВОКЗАЛ ')->>'result' = 'point_opened';
   assert public.game_room(game)->'stage'->'hints'->0->>'id' = search_hint::text;
   assert not public.open_sequenced_stage_hint(game,1,first_hint);
   assert public.open_sequenced_stage_hint(game,1,search_hint);
   assert public.game_sequenced_hint_media(game,1,search_hint,hint_medium)->>'id' = hint_medium::text;
-  assert public.submit_game_room_code(game,1,'AB123')->>'result' = 'accepted';
+  assert public.submit_game_room_code(game,1,'001')->>'result' = 'accepted';
   assert public.game_stage_respond(game,1,'complete',gen_random_uuid())->>'result' = 'threshold_required';
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_lead,'aal','aal1')::text,true);
@@ -524,8 +525,8 @@ begin
   assert public.game_stage_respond(game,1,'skip_code',skip_request)->>'result' = 'ok';
   assert public.game_stage_respond(game,1,'complete',skip_request)->>'result' = 'request_conflict';
   assert public.game_stage_respond(game,1,'skip_code',gen_random_uuid())->>'result' = 'threshold_met';
-  assert public.submit_game_room_code(game,1,'AB124')->>'result' = 'accepted';
-  assert public.submit_game_room_code(game,1,'AB125')->>'result' = 'accepted';
+  assert public.submit_game_room_code(game,1,'0041234')->>'result' = 'accepted';
+  assert public.submit_game_room_code(game,1,'05012')->>'result' = 'accepted';
   assert public.game_room(game)->'stage'->>'position' = '1';
   assert public.game_room(game)->'stage'->'completion'->>'skipped' = '1';
   -- The second starter spent a skip. The captain can finish despite the legacy lead id.
@@ -541,10 +542,10 @@ begin
   assert public.game_room_history(game)->'stages'->1->>'task' is null;
   assert public.game_sequenced_hint_media(game,1,search_hint,hint_medium) is null;
   assert public.game_room(game)->>'bonusEntryStage' = '2';
-  assert public.submit_game_room_code(game,2,'BN003')->>'result' = 'riddle_required';
-  assert public.submit_game_room_code(game,2,'BN001')->>'result' = 'bonus';
-  assert public.submit_game_room_code(game,1,'BN002')->>'result' = 'bonus';
-  assert public.submit_game_room_code(game,2,'BN002')->>'result' = 'duplicate';
+  assert public.submit_game_room_code(game,2,'25003')->>'result' = 'riddle_required';
+  assert public.submit_game_room_code(game,2,'25001')->>'result' = 'bonus';
+  assert public.submit_game_room_code(game,1,'25002')->>'result' = 'bonus';
+  assert public.submit_game_room_code(game,2,'25002')->>'result' = 'duplicate';
   assert public.submit_game_room_riddle(game,2,'Финиш')->>'result' = 'point_opened';
   assert public.game_room(game)->'stage'->'point'->>'label' = 'Последняя точка';
   assert public.game_room(game)->'stage'->'point'->'lat' = 'null'::jsonb;
@@ -577,8 +578,8 @@ begin
   assert public.game_room(game)->>'phase' = 'finished';
   assert public.game_room(game)->>'stagePenaltySeconds' = '1631';
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
-  assert public.submit_game_room_code(game,2,'BN004')->>'result' = 'bonus';
-  assert public.submit_game_room_code(game,2,'BN003')->>'result' = 'bonus';
+  assert public.submit_game_room_code(game,2,'25004')->>'result' = 'bonus';
+  assert public.submit_game_room_code(game,2,'25003')->>'result' = 'bonus';
   assert public.game_room(game)->>'bonuses' = '4';
 
   perform set_config('request.jwt.claims',player_claims,true);
@@ -591,7 +592,7 @@ begin
   assert output->>'surrenderPenaltySeconds' = '1271';
   assert (output->>'elapsedSeconds')::integer >= 5351;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',flow_captain,'aal','aal1')::text,true);
-  assert public.submit_game_room_code(game,2,'BN005')->>'result' = 'ended';
+  assert public.submit_game_room_code(game,2,'25005')->>'result' = 'ended';
   assert public.game_room(game)->>'bonusEntryStage' is null;
   raise sqlstate 'MZ002' using message = 'manual_flow_checked';
   exception when sqlstate 'MZ002' then null;

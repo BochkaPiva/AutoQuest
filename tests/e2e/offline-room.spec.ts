@@ -35,13 +35,25 @@ test("комната сохраняет коды без сети и подтве
   await page.goto("/demo");
   const demo = page.getByLabel("Код", { exact: true });
   await demo.focus();
-  await expect(demo).toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
+  await expect(demo).toHaveAttribute("inputmode", "numeric");
+  await expect(demo).not.toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
 
   await page.goto(`/games/${game}`);
   const poll = page.waitForRequest(request => request.url().endsWith(`/api/games/${game}/room`));
   await page.getByRole("link", { name: "Игровая комната" }).click();
   await expect(page.getByRole("heading", { name: "Проверка сигнала" })).toBeVisible();
   expect((await poll).headers()["x-madzone-player"]).toBe(player);
+  const call = page.getByRole("dialog", { name: "ШУМ вызывает" });
+  await expect(call).toContainText("Проверьте эфир");
+  await call.getByRole("button", { name: "Позже" }).click();
+  await expect(call).not.toBeVisible();
+  await expect(page.locator("summary").getByText("Второй канал", { exact: true })).toBeVisible();
+  const standingsRequest = page.waitForRequest(request => request.url().endsWith(`/api/games/${game}/room?standings=1`));
+  await page.getByRole("button", { name: "Рейтинг игры" }).click();
+  expect((await standingsRequest).headers()["x-madzone-player"]).toBe(player);
+  const dialog = page.getByRole("dialog", { name: "Рейтинг игры" });
+  await expect(dialog).toContainText("Связь · приёмка");
+  await dialog.getByRole("button", { name: "Закрыть" }).click();
   const historyRequest = page.waitForRequest(request => request.url().endsWith(`/api/games/${game}/room?history=1`));
   await page.getByText("Открытые задания", { exact: true }).click();
   expect((await historyRequest).headers()["x-madzone-player"]).toBe(player);
@@ -67,6 +79,7 @@ test("комната сохраняет коды без сети и подтве
   await context.setOffline(false);
   await expect(page.getByRole("heading", { name: "Проверка сигнала" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Коды этапа")).toContainText("2/3");
+  await expect(call).not.toBeVisible();
   await expect(page.getByText(/В очереди:/)).toHaveCount(0);
   await expect(page.getByText(/OF001 · Код зачтён/)).toBeVisible();
   await expect(page.getByText(/OF002 · Код зачтён/)).toBeVisible();
@@ -84,7 +97,7 @@ test("комната сохраняет коды без сети и подтве
   await expect(page.getByLabel("Вклад игроков")).toContainText("Коды 3");
   await page.getByRole("link", { name: "Итоги игры" }).click();
   await expect(page.getByText("Игра ещё продолжается.")).toBeVisible();
-  // This fixture is also the operator, so it sees the provisional standings.
+  // The participant sees the provisional standings before the game ends.
   await expect(page.getByRole("table", { name: "Места экипажей" })).toContainText("Связь · приёмка");
   await page.getByRole("link", { name: "Назад", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Маршрут пройден" })).toBeVisible();

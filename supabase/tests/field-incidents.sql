@@ -52,6 +52,58 @@ insert into madzone.game_operators values ('d1150000-0000-4000-8000-000000000020
 insert into madzone.telegram_connections (player_id, chat_id, label)
 values ('d1150000-0000-4000-8000-000000000002', 150001, 'Север · приёмка');
 
+savepoint live_board;
+do $$
+declare
+  run_id uuid := 'd1150000-0000-4000-8000-000000000020';
+  north uuid := 'd1150000-0000-4000-8000-000000000011';
+  player uuid := 'd1150000-0000-4000-8000-000000000002';
+  guest uuid := 'd1150000-0000-4000-8000-000000000003';
+  operator uuid := 'd1150000-0000-4000-8000-000000000001';
+  live jsonb;
+begin
+  perform set_config('request.jwt.claim.sub',player::text,true);
+  assert not public.game_results_workspace(run_id) ? 'onRoute';
+  perform set_config('request.jwt.claim.sub',operator::text,true);
+  insert into madzone.game_codes (game_id,stage_position,code) values (run_id,1,'08405');
+  assert public.operate_game(run_id,'start',0)='ok';
+  update madzone.game_run_control set started_at=statement_timestamp()-interval '1 minute' where game_id=run_id;
+  perform set_config('request.jwt.claim.sub',player::text,true);
+  live := public.game_results_workspace(run_id);
+  assert live->>'ownTeamId'=north::text and live->>'stageCount'='3' and live->>'state'='running';
+  assert jsonb_array_length(live->'onRoute')=2 and live#>>'{onRoute,1,place}'='1';
+  assert public.submit_game_room_riddle(run_id,1,'зелёный')->>'result'='point_opened';
+  assert public.submit_game_room_code(run_id,1,'08405')->>'result'='accepted';
+  live := public.game_results_workspace(run_id);
+  assert live#>>'{onRoute,0,found}'='1' and live#>>'{onRoute,0,completed}'='0';
+  assert live#>>'{onRoute,1,place}'='2' and live::text !~ '08405';
+  assert public.submit_game_room_code(run_id,1,'IN001')->>'result'='accepted';
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  live := public.game_results_workspace(run_id);
+  assert live#>>'{onRoute,0,teamId}'=north::text and live#>>'{onRoute,0,completed}'='1';
+  assert live#>>'{onRoute,1,place}'='2' and live::text !~ 'IN001|зелёный|Учебная точка';
+  perform set_config('request.jwt.claim.sub',player::text,true);
+  assert public.submit_game_room_code(run_id,3,'IN002')->>'result'='accepted';
+  assert public.submit_game_room_code(run_id,5,'IN003')->>'result'='accepted';
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  live := public.game_results_workspace(run_id);
+  assert live#>>'{standings,0,teamId}'=north::text and live#>>'{onRoute,0,place}'='2';
+  assert live->>'state'='running' and public.game_result_contribution(run_id) is null;
+  assert not exists (select 1 from madzone.game_result_snapshots where game_id=run_id);
+  perform set_config('request.jwt.claim.sub','',true);
+  live := public.telegram_mini_room(150001,player,run_id,'game_results_workspace','{}');
+  assert live->>'ownTeamId'=north::text and live#>>'{standings,0,place}'='1';
+  assert not live ?| array['disqualified','canOperate','canConfirm','reviewOpen'];
+  perform set_config('request.jwt.claim.sub',operator::text,true);
+  assert public.operate_game(run_id,'pause',1)='ok';
+  assert public.game_results_workspace(run_id)->>'paused'='true';
+  assert public.operate_game(run_id,'finish',2)='ok';
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  live := public.game_results_workspace(run_id);
+  assert live->>'state'='pending' and not (live#>'{onRoute,0}') ? 'place' and live#>>'{standings,0,place}'='1';
+end $$;
+rollback to live_board;
+
 savepoint second_channel;
 do $$
 declare
@@ -448,7 +500,9 @@ begin
   assert public.resolve_game_incident(run_id,correction,6,'time',north,null,'Задержка',null,null,-60) = 'ok';
   assert public.resolve_game_incident(run_id,gen_random_uuid(),10,'time',north,null,'Новая поправка',null,null,0) = 'disqualified';
   perform set_config('request.jwt.claim.sub', guest::text, true);
-  assert public.game_results_workspace(run_id)->'standings' = '[]';
+  board := public.game_results_workspace(run_id);
+  assert jsonb_array_length(board->'standings')=1 and board#>>'{standings,0,teamId}'=south::text;
+  assert board::text !~ 'Решение судьи' and board->'onRoute'='[]'::jsonb;
   assert public.game_result_contribution(run_id) is null;
   perform set_config('request.jwt.claim.sub', operator::text, true);
   assert public.confirm_game_results(run_id,10) = 'ok';

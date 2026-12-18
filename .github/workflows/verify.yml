@@ -20,6 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: node --test tests/media-origin.test.mjs
       - name: Start local Supabase
         run: |
           node --input-type=module <<'NODE'
@@ -78,6 +79,10 @@ jobs:
         env:
           TELEGRAM_MINI_APP_ENABLED: "true"
           TELEGRAM_BOT_TOKEN: synthetic-mini-launch-fixture
+      - name: Verify author JPG upload over HTTPS
+        run: npm run test:e2e -- tests/e2e/intro-media.spec.ts
+        env:
+          PLAYWRIGHT_BASE_URL: https://127.0.0.1:3464
       - run: npx playwright install --with-deps webkit
       - name: Verify account deletion on HTTPS in WebKit
         run: npm run test:e2e -- tests/e2e/password.spec.ts --grep 'удаление аккаунта' --browser=webkit
