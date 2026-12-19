@@ -43,6 +43,14 @@ const checks = {
     });
     if (response.status !== 400 || (await response.json()).error !== "format") throw new Error("Media origin check failed.");
   },
+  async regions() {
+    const response = await get("/regions.json");
+    const data = await response.json();
+    if (data.type !== "FeatureCollection" || data.features?.length !== 85)
+      throw new Error("The region map is incomplete.");
+    if (origin.hostname === "madzone-live.vercel.app" && response.headers.get("access-control-allow-origin") !== "*")
+      throw new Error("The public map cannot load on the primary domain.");
+  },
   async staticImage() {
     const response = await get("/images/shum-telegram-club.jpg");
     const bytes = new Uint8Array(await response.arrayBuffer());

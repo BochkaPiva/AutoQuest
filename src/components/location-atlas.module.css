@@ -66,6 +66,9 @@
 .results button[aria-pressed=true] {background:var(--panel); box-shadow:inset 4px 0 var(--color-accent);}
 .results strong {display:block; font-size:17px; margin:5px 0; overflow-wrap:anywhere;}
 .map {position:relative; isolation:isolate; overflow:hidden; min-height:0;}
+.fallback {display:grid; height:100%; place-items:center;}
+.fallback .info {background:var(--surface); width:min(340px,100%); border-radius:12px;}
+.map .retry {position:absolute; z-index:600; top:14px; left:12px; max-width:calc(100% - 86px);}
 .map .canvas {
   position:absolute; inset:0; background:light-dark(#dce5eb,#10151c); font:inherit;
   --land:light-dark(#f6f7f5,#242c35); --edge:light-dark(#98a3b1,#485461);
