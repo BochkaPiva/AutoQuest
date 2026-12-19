@@ -3,7 +3,7 @@ import type { FeatureCollection, Polygon, MultiPolygon, Position } from "geojson
 export type Regions = FeatureCollection<Polygon | MultiPolygon, { name: string }>;
 export type Point = { lat: number; lng: number };
 
-// Only the public outlines may leave the current origin. The catalogue always uses the session host.
+// Only public outlines and city names/centres can use the backup. The catalogue stays on the session host.
 export async function fetchRegions(signal: AbortSignal, backup?: string): Promise<Regions> {
   const load = async (path: string, timeout: number) => {
     const response = await fetch(path, {
