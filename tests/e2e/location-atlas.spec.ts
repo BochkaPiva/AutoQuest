@@ -32,9 +32,13 @@ test("комендант создаёт, меняет и архивирует л
   await page.setViewportSize({width:390,height:844});
   await page.addInitScript(()=>localStorage.setItem("madzone-theme","light"));
   await page.reload();
-  await expect(dialog.locator(".leaflet-marker-icon").filter({has:page.locator("i")}).first()).toBeVisible();
+  await dialog.getByRole("button",{name:/Список/}).click();
+  await dialog.getByRole("searchbox").fill(name);
+  await dialog.getByRole("button",{name:"Карта",exact:true}).click();
+  const marker = dialog.locator(`.leaflet-marker-icon[title="${name}"]`);
+  await expect(marker).toBeVisible();
   await page.screenshot({path:testInfo.outputPath("mobile-overview.png")});
-  await dialog.locator(".leaflet-marker-icon").filter({has:page.locator("i")}).first().tap();
+  await marker.tap();
   await expect(card).toContainText(name);
   await dialog.getByRole("button",{name:"Закрыть карточку"}).click();
   await dialog.getByRole("button",{name:/Список/}).click();

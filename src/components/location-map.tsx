@@ -172,7 +172,12 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
       .setLatLng(pos).setContent(popup).addTo(map);
     const observer = new ResizeObserver(() => card.update());
     observer.observe(popup);
-    return () => { observer.disconnect(); card.remove(); };
+    return () => {
+      observer.disconnect();
+      // Leaflet keeps a fading shell for 200 ms. The portal has already moved.
+      card.remove();
+      card.getElement()?.remove();
+    };
   }, [selected, editing, popup, focus]);
 
   return <>

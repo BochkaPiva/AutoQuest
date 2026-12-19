@@ -15,6 +15,7 @@ const options = Object.entries(sizes).map(([v,t]) => <option key={v} value={v}>{
 type Props = {onClose:()=>void; city?:string; onAdd?:(location:LocationRecord)=>void; addedIds?:string[]; addDisabledReason?:string};
 type Edit = {id:string; original?:LocationRecord; point:Point|null; source:string; center:boolean; region?:string; dirty:boolean};
 const emptyFilters = {city:"", region:"",size:"",bunker:false,query:""};
+const pageSize = 40;
 function summary(row:LocationRecord) {
   return [sizes[row.size],row.floors && row.floors+" эт.",row.bunker && "Бункер"].filter(Boolean).join(" · ");
 }
@@ -27,6 +28,8 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
   const [filters,setFilters] = useState({...emptyFilters,city:city ?? ""});
   const [more,setMore] = useState(false);
   const [list,setList] = useState(false);
+  const [offset,setOffset] = useState(0);
+  const sidebar = useRef<HTMLElement>(null);
   const [selectedId,setSelected] = useState("");
   const [focus,setFocus] = useState(0);
   const [edit,setEdit] = useState<Edit|null>(null);
@@ -90,6 +93,11 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
       && (!filters.bunker || l.bunker) && (!q || [l.title,l.address,l.region,l.description].join(" ").toLocaleLowerCase("ru").includes(q)));
   },[catalog,filters]);
   const selected = rows.find(r => r.id===selectedId);
+  const start = offset < rows.length ? offset : 0;
+  function turnPage(next:number) {
+    setOffset(next);
+    sidebar.current?.scrollTo({top:0});
+  }
   const managers = catalog?.cities.filter(c => c.canManage && (!city || c.slug===city)) ?? [];
   const canEdit = managers.some(c => c.slug===selected?.city);
   const added = selected && addedIds.includes(selected.id);
@@ -106,6 +114,7 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
   }
   function change(patch:Partial<typeof filters>) {
     setFilters({...filters,...patch});
+    setOffset(0);
     setSelected(""); pinned.current=false;
   }
   function open(original?:LocationRecord) {
@@ -173,7 +182,7 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
     {status && <div role="alert" className={s.warning}>{status}<button onClick={refresh}><RefreshCw/>Обновить</button></div>}
     {!catalog ? !status && <p role="status">Загружаем каталог…</p> :
     <div className={s.workspace} data-panel={edit ? !picking:list}>
-      <aside className={s.side}>
+      <aside className={s.side} ref={sidebar}>
         {edit ? <form key={edit.id+"-"+edit.original?.revision} onSubmit={submit} onChange={()=>{setEdit(old=>old && {...old,dirty:true});setIssue("");}}>
           <fieldset disabled={busy}>
             <div className={s.row}><h3>{edit.original?"Редактирование":"Новая локация"}</h3>
@@ -235,12 +244,17 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
               <button onClick={()=>change({...emptyFilters,city:city??""})}>Сбросить фильтры</button>}
           </div>
           <div className={s.results}>
-            {rows.map(l=><button key={l.id} aria-pressed={selectedId===l.id} onClick={()=>show(l.id,false,true)}>
+            {rows.slice(start,start+pageSize).map(l=><button key={l.id} aria-pressed={selectedId===l.id} onClick={()=>show(l.id,false,true)}>
               <div><small>{l.region}</small><strong>{l.title}</strong><small>{summary(l)}</small></div>
               {addedIds.includes(l.id)?<Check aria-label="В маршруте"/>:<ChevronRight/>}
             </button>)}
             {!rows.length && <p>{catalog.locations.length ? "По этим условиям точек нет." : "В каталоге пока нет локаций."}</p>}
           </div>
+          {rows.length>pageSize && <nav className={s.pages} aria-label="Страницы каталога">
+            <button disabled={!start} onClick={()=>turnPage(start-pageSize)}>Назад</button>
+            <small>{start+1}–{Math.min(start+pageSize,rows.length)} из {rows.length}</small>
+            <button disabled={start+pageSize>=rows.length} onClick={()=>turnPage(start+pageSize)}>Далее</button>
+          </nav>}
         </>}
       </aside>
       <section className={s.map}>
