@@ -100,7 +100,9 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
       onEachFeature: (feature, item:L.Polygon) => {
         if (picking) return;
         const name = feature.properties.name;
-        item.bindTooltip(name, {sticky:true, className:s.tooltip});
+        const label = document.createElement("span");
+        label.textContent = name;
+        item.bindTooltip(label, {sticky:true, className:s.tooltip});
         item.on("click", () => { select(""); map.fitBounds(item.getBounds(),{maxZoom:9}); });
         if (name === region) map.fitBounds(item.getBounds(), {maxZoom:9});
       },

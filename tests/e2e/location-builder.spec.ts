@@ -13,6 +13,7 @@ test("карта в конструкторе · просмотр, добавле
     revision: 1, updatedAt: new Date().toISOString(),
   };
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+  await page.route("**/regions.json", route => route.abort());
   await page.route("**/api/operations/locations*", route => {
     expect(route.request().method()).toBe("GET");
     return route.fulfill({ json: { cities: [{ slug: "omsk", name: "Омск", canManage: false }], locations: [place] } });

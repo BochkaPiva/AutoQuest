@@ -1,8 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { locationMapUrl, parseLocationCoordinates as parse } from "../src/lib/location-coordinates.ts";
-import { suggestRegion } from "../src/lib/location-regions.ts";
+import { fetchRegions, suggestRegion } from "../src/lib/location-regions.ts";
 import regions from "../public/regions.json" with { type: "json" };
+
+test("неполный файл границ повторно загружается без куки, адреса страницы и данных каталога", async t => {
+  const calls = [];
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    calls.push(url);
+    assert.equal(options.credentials,"omit");
+    assert.equal(options.referrerPolicy,"no-referrer");
+    assert.equal(options.redirect,"error");
+    assert.equal(options.body,undefined);
+    return calls.length === 1 ? new Response('{"type":') : Response.json(regions);
+  });
+  const data = await fetchRegions(new AbortController().signal,"https://backup.example");
+  assert.equal(data.features.length,85);
+  assert.deepEqual(calls,["/regions.json","https://backup.example/regions.json"]);
+});
+
+test("при закрытии карты повторный запрос не начинается",async t=>{
+  const controller = new AbortController();
+  const mock = t.mock.method(globalThis,"fetch",async ()=>{
+    controller.abort();
+    throw new Error("cancelled");
+  });
+  await assert.rejects(fetchRegions(controller.signal,"https://backup.example"),/cancelled/);
+  assert.equal(mock.mock.callCount(),1);
+});
 
 test("подсказка региона работает от Дагестана до восточной Чукотки", () => {
   for (const [lat,lng,name] of [[42.98,47.51,"Дагестан"],[54.99,73.37,"Омская область"],[55.75,37.61,"Москва"],

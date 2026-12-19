@@ -1,14 +1,17 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { productionOrigin, recoveryHosts } from "@/lib/config";
 import { Archive, Check, ChevronRight, ExternalLink, List, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { locationMapUrl, parseLocationCoordinates } from "@/lib/location-coordinates";
-import { suggestRegion, type Point, type Regions } from "@/lib/location-regions";
+import { fetchRegions, suggestRegion, type Point, type Regions } from "@/lib/location-regions";
 import type { LocationCatalog, LocationInput, LocationRecord } from "@/lib/locations";
 import s from "./location-atlas.module.css";
 
-const LocationMap = dynamic(() => import("./location-map"), {ssr:false, loading:() => <p>Открываем карту…</p>});
+function MapUnavailable({children}:{children:ReactNode}) {
+  return <div className={s.fallback}>{children || <p>Карта не загрузилась. Выберите локацию в списке или вставьте координаты в форму.</p>}</div>;
+}
+const LocationMap = lazy(() => import("./location-map").catch(()=>({default:MapUnavailable})));
 const api = "/api/operations/locations";
 const sizes = {small:"Малая",medium:"Средняя",large:"Большая"};
 const options = Object.entries(sizes).map(([v,t]) => <option key={v} value={v}>{t}</option>);
@@ -24,6 +27,8 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
   const dialog = useRef<HTMLDialogElement>(null);
   const [catalog,setCatalog] = useState<LocationCatalog|null>(null);
   const [regions,setRegions] = useState<Regions|null>(null);
+  const [regionError,setRegionError] = useState(false);
+  const regionRequest = useRef<AbortController|null>(null);
   const [status,setStatus] = useState("");
   const [filters,setFilters] = useState({...emptyFilters,city:city ?? ""});
   const [more,setMore] = useState(false);
@@ -65,13 +70,22 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
     }
   },[]);
 
+  const loadRegions = useCallback(() => {
+    regionRequest.current?.abort();
+    const controller = new AbortController();
+    regionRequest.current = controller;
+    const backup = [productionOrigin,"https://play.madzonegame.ru"].includes(window.location.origin)
+      ? "https://"+recoveryHosts[0] : undefined;
+    void fetchRegions(controller.signal,backup).then(data => {
+      if (!controller.signal.aborted) {setRegions(data);setRegionError(false);}
+    }).catch(() => {
+      if (!controller.signal.aborted) setRegionError(true);
+    });
+  },[]);
+
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
-    const controller = new AbortController();
-    function loadRegions() {
-      fetch("/regions.json",{signal:controller.signal}).then(r => r.json()).then(setRegions).catch(()=>{});
-    }
     loadRegions();
     const update = () => { if (!document.hidden) void refresh(); };
     const online = () => { update(); loadRegions(); };
@@ -80,11 +94,11 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
     document.addEventListener("visibilitychange",update);
     window.addEventListener("online",online);
     return () => {
-      clearInterval(timer); controller.abort(); request.current?.abort(); node.close();
+      clearInterval(timer); regionRequest.current?.abort(); request.current?.abort(); node.close();
       document.removeEventListener("visibilitychange",update);
       window.removeEventListener("online",online);
     };
-  },[refresh]);
+  },[refresh,loadRegions]);
 
   const rows = useMemo(() => {
     const q = filters.query.trim().toLocaleLowerCase("ru");
@@ -172,6 +186,18 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
       description:get("description"),bunker:data.has("bunker")});
   }
 
+  const card = !edit && selected && <article className={s.info}>
+    <div className={s.row}><small>{selected.region}</small><button aria-label="Закрыть карточку" onClick={()=>show("")}><X/></button></div>
+    <h3>{selected.title}</h3>
+    <small>{summary(selected)}</small>
+    <div className={s.details}>{selected.address && <strong>{selected.address}</strong>}{selected.description}</div>
+    <div className={s.row}><a href={selected.url} target="_blank" rel="noopener noreferrer">Открыть на карте<ExternalLink/></a>
+      {canEdit && <button onClick={()=>open(selected)} aria-label="Редактировать локацию"><Pencil/></button>}</div>
+    {onAdd && <button className={s.primary} disabled={added || !!addDisabledReason || !!status}
+      onClick={()=>onAdd(selected)}>{added?<><Check/>В маршруте</>:<><Plus/>Добавить в игру</>}</button>}
+    {onAdd && addDisabledReason && <small>{addDisabledReason}</small>}
+  </article>;
+
   return <dialog ref={dialog} aria-label="Карта локаций" className={s.atlas}
     onCancel={e=>{e.preventDefault();leave();}} onKeyDown={e=>e.stopPropagation()}>
     <header className={s.bar}>
@@ -258,20 +284,13 @@ export function LocationAtlas({onClose,city,onAdd,addedIds=[],addDisabledReason}
         </>}
       </aside>
       <section className={s.map}>
-        <LocationMap rows={rows} regions={regions} selected={selected} focus={focus} region={edit?"":filters.region}
-          point={edit?.point ?? null} editing={!!edit} picking={picking} onPick={pick} onSelect={show}>
-          {selected && <article className={s.info}>
-            <div className={s.row}><small>{selected.region}</small><button aria-label="Закрыть карточку" onClick={()=>show("")}><X/></button></div>
-            <h3>{selected.title}</h3>
-            <small>{summary(selected)}</small>
-            <div className={s.details}>{selected.address && <strong>{selected.address}</strong>}{selected.description}</div>
-            <div className={s.row}><a href={selected.url} target="_blank" rel="noopener noreferrer">Открыть на карте<ExternalLink/></a>
-              {canEdit && <button onClick={()=>open(selected)} aria-label="Редактировать локацию"><Pencil/></button>}</div>
-            {onAdd && <button className={s.primary} disabled={added || !!addDisabledReason || !!status}
-              onClick={()=>onAdd(selected)}>{added?<><Check/>В маршруте</>:<><Plus/>Добавить в игру</>}</button>}
-            {onAdd && addDisabledReason && <small>{addDisabledReason}</small>}
-          </article>}
-        </LocationMap>
+        <Suspense fallback={<div className={s.fallback}>{card || <p>Открываем карту…</p>}</div>}>
+          <LocationMap rows={rows} regions={regions} selected={selected} focus={focus} region={edit?"":filters.region}
+            point={edit?.point ?? null} editing={!!edit} picking={picking} onPick={pick} onSelect={show}>
+            {card}
+          </LocationMap>
+        </Suspense>
+        {regionError && !regions && !selected && <button className={s.retry} onClick={loadRegions}><RefreshCw/>Загрузить границы заново</button>}
         {picking && <div className={s.hint}>
           {edit?.center && edit.point ? <button className={s.primary} onClick={()=>pick(edit.point!)}>Подтвердить центр</button> : "Нажмите на место входа"}
           <button onClick={()=>setPicking(false)}>Отмена</button></div>}
