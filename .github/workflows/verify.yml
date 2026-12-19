@@ -20,7 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: node --test tests/media-origin.test.mjs
+      - run: node --test tests/media-origin.test.mjs tests/location-coordinates.test.mjs
       - name: Start local Supabase
         run: |
           node --input-type=module <<'NODE'
@@ -55,6 +55,7 @@ jobs:
       - name: Prepare Command and crew fixtures
         run: |
           docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/notification-fixture.sql
+          docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/location-atlas.sql
           docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/team-ui-fixture.sql
           docker exec -i supabase_db_madzone psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/telegram-mini-fixture.sql
       - name: Verify city invitations and recovery recipients

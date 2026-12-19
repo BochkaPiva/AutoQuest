@@ -9,7 +9,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Chevro
   LayoutGrid, MapPin, MoreHorizontal, Pause, Play, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, gameKindLabels, gameFormatLabels, generateBuilderCode, newBuilderStage, setShumSignal, validateBuilder,
+import { appendLocation, builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, gameKindLabels, gameFormatLabels, generateBuilderCode, newBuilderStage, setShumSignal, validateBuilder,
   type BuilderCity, type BuilderDraft, type BuilderIssue, type BuilderMediaAsset, type BuilderPayload, type BuilderStage, type ClockGate } from "@/lib/game-builder";
 import { codePlanSummary, fillCodePlan } from "@/lib/builder-code-plan";
 import { channelScript } from "@/lib/second-channel";
@@ -18,6 +18,7 @@ import { StoryEditor, StoryIndex } from "./story-editor";
 import { checkSavedRoute, sendCheckedRoute } from "./builder-review";
 import { AnnouncementFields, BuilderFeedback, StageFields } from "./builder-fields";
 import { BuilderCodeSheet } from "./builder-code-sheet";
+import { BuilderAtlas } from "./builder-atlas";
 import { announcementSteps, FlowHeading, FlowPrompt, FlowSteps, stageSteps, type AnnouncementStep, type StageTab } from "./builder-flow";
 import { GamePreparation } from "@/components/game-preparation";
 import { useDialogMotion } from "@/components/use-dialog-motion";
@@ -316,6 +317,13 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     setDialog("codes");
   }
 
+  function updateRoute(stages: BuilderStage[]) {
+    // Keep generated numbers in sync when inserting or moving stops. Preserve custom titles.
+    const previous = new Map(payload.stages.map((item, index) => [item.id, `Этап ${index + 1}`]));
+    update({ stages: stages.map((item, index) => item.locationId && item.title === previous.get(item.id)
+      ? { ...item, title: `Этап ${index + 1}` } : item) });
+  }
+
   function addStage(kind: "location" | "stop" | ClockGate) {
     if (payload.stages.length >= 99) return;
     const value = newBuilderStage();
@@ -338,7 +346,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       }
     }
     const firstStart = kind === "start" && !payload.stages.some(item => item.clockGate);
-    update({ stages: firstStart ? [value, ...payload.stages] : [...payload.stages, value] });
+    updateRoute(firstStart ? [value, ...payload.stages] : [...payload.stages, value]);
     openStage(value.id);
   }
 
@@ -350,7 +358,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     if (current < 0 || target < 0 || target >= stages.length || target === current) return;
     const [item] = stages.splice(current, 1);
     stages.splice(target, 0, item);
-    update({ stages });
+    updateRoute(stages);
     setAnnouncement(`Этап ${item.title || current + 1} перемещён на позицию ${target + 1}.`);
   }
 
@@ -369,7 +377,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     };
     const stages = [...payload.stages];
     stages.splice(stagePosition + 1, 0, copy);
-    update({ stages });
+    updateRoute(stages);
     openStage(copy.id);
     setAnnouncement(stage.story?.length ? "Этап скопирован без предметов. Коды обновлены." : "Этап продублирован. Для копии выпущены новые коды.");
   }
@@ -378,7 +386,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     if (!stage) return;
     const stages = payload.stages.filter(value => value.id !== stage.id);
     setUploadErrors(current => current.filter(key => !key.startsWith(`${stage.id}/`)));
-    update({ stages });
+    updateRoute(stages);
     modal.current?.close();
     navigate("route", stages[Math.min(stagePosition, stages.length - 1)]?.id);
   }
@@ -493,6 +501,11 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
         : saveMessages[draft.status];
   const canSend = nowOnline && !["conflict", "locked", "forbidden", "sign_in", "invalid", "invalid_media"].includes(draft.status);
   const canResolve = draft.status === "conflict" || draft.status === "locked";
+  const addDisabledReason = readOnly ? "Маршрут открыт только для просмотра."
+    : payload.stages.length >= 99 ? "В маршруте уже 99 этапов."
+      : busy ? "Дождись завершения операции в редакторе."
+        : !nowOnline ? "Нет связи. Добавить точку можно после подключения."
+          : !canSend || draft.status === "retry" ? saveMessages[draft.status] : undefined;
   const reviewNote = resolved ? resolved.reviewNote : scenario.reviewNote;
   const reviewPosition = Number(reviewNote?.match(/^Этап (\d{1,2})\. /)?.[1]);
   const reviewStage = routeStatus === "changes_requested" ? initial.stages[reviewPosition - 1] : undefined;
@@ -578,7 +591,16 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       <aside className="builder-sidebar" aria-labelledby="builder-stage-list">
         {panel === "route" && <FlowHeading id="builder-route-title" title="Собери маршрут" scene="route"
           tip="Добавь этапы в порядке прохождения. Порядок можно изменить в меню этапа или перетаскиванием на компьютере." />}
-        <div className="builder-section-row"><h2 id="builder-stage-list">Этапы</h2><span className="builder-muted">{count}</span></div>
+        <div className="builder-section-row">
+          <h2 id="builder-stage-list">Этапы</h2>
+          {panel === "route" ? <BuilderAtlas city={city.slug} addDisabledReason={addDisabledReason}
+            addedIds={payload.stages.flatMap(item => item.locationId ? [item.locationId] : [])}
+            onAdd={location => {
+              if (addDisabledReason || !navigator.onLine || location.city !== city.slug) return;
+              draft.edit(value => appendLocation(value, city.slug, location));
+              setIssues([]);
+            }} /> : <span className="builder-muted">{count}</span>}
+        </div>
         <ol className="builder-stage-list" id="stages" tabIndex={-1}>
           {payload.stages.map((value, index) => {
             const invalid = stageIssues.has(value.id) || uploadErrors.some(key => key.startsWith(`${value.id}/`));
@@ -600,6 +622,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
                 {!readOnly && <GripVertical className="builder-grip" aria-hidden="true" />}
                 <span className="builder-order">{String(index + 1).padStart(2, "0")}</span>
                 <span className="builder-stage-name"><strong>{value.title || "Без названия"}</strong>
+                  {value.locationId && value.pointLabel && <small className="builder-atlas-label">{value.pointLabel}</small>}
                   <small>{stageType(value)}{value.codes.length > 0 && ` · Кодов: ${value.codes.length}`}
                     {Boolean(value.story?.length) && ` · Предметов: ${value.story?.length}`}</small></span>
                 {invalid ? <AlertTriangle className="builder-stage-warning" size={15} aria-label="Есть замечания" />

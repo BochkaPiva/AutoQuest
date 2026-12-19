@@ -11,7 +11,7 @@
 }
 .builder-back:hover, .builder-text:hover { color: var(--accent); }
 .builder-back svg { width: 17px; height: 17px; }
-.builder-index > h1 { margin-block: 12px 31px; }
+.builder-index-heading { margin-block: 12px 31px; }
 .builder-index-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(30px, 6vw, 76px); }
 .builder-index-grid h2 { margin-bottom: 15px; }
 .builder-index-list, .builder-stage-list { padding: 0; margin: 0; list-style: none; }
@@ -230,6 +230,7 @@ body:has(.builder-app) > .bottom-nav, .app-content:has(.builder-app) > .site-hea
 .builder-app .builder-stage-name { color: var(--ink); }
 .builder-stage-name strong { display: block; font-size: 13px; }
 .builder-stage-name small { display: block; margin-top: 3px; font-size: 11px; color: var(--subtle); }
+.builder-stage-name .builder-atlas-label { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
 .builder-stage-warning { color: var(--color-warning); }
 .builder-add-button { width: 100%; min-height: 52px; margin-top: 16px; }
 .builder-empty { margin: 14px 0; }

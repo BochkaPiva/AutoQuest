@@ -80,6 +80,7 @@ export function ControlMenu() {
       <section><h2>Платформа</h2><div>{links(["cities", "players", "teams"])}</div></section>
       <section><h2>Игры и заявки</h2><div>
         <WorkspaceLink href="/operations/builder"><Route aria-hidden="true" /><strong>Конструктор игр</strong><ChevronRight aria-hidden="true" /></WorkspaceLink>
+        <Link href="/operations/admin?section=locations"><MapPin aria-hidden="true" /><strong>База локаций</strong><ChevronRight aria-hidden="true" /></Link>
         {links(["game_review", "requests"])}
       </div></section>
       <section><h2>Связь и журнал</h2><div>

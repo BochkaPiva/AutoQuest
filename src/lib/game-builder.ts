@@ -3,6 +3,7 @@ import { isGameId, type GameKind, type LinkedGame } from "./game-registration";
 import { validChannel, type SavedChannel } from "./second-channel";
 import { validateStory, type StoryItem } from "./story-builder";
 import type { GameMedia, GameMediaSlot } from "./game-media";
+import type { LocationRecord } from "./locations";
 import { maxRiddleVariants, riddleMatches, validRiddleAnswer } from "./game-riddle";
 
 export const codeClasses = ["A", "B", "G", "E", "N", "ABG"] as const;
@@ -44,6 +45,7 @@ export const clockGateLabels = { start: "Запуск часов экипажа"
 export type BuilderStage = {
   channel?: SavedChannel;
   story?: StoryItem[];
+  locationId?: string;
   id: string;
   title: string;
   task: string;
@@ -173,6 +175,20 @@ const mapFields = ["gisUrl", "yandexUrl"] as const;
 export function builderMapUrl(provider: (typeof mapFields)[number], value?: string) {
   const link = value?.trim();
   return link && link.length <= 2000 && !/[\s\\]/u.test(link) && mapPatterns[provider].test(link) ? link : null;
+}
+
+export function appendLocation(payload: BuilderPayload, city: string, location: LocationRecord): BuilderPayload {
+  const { stages } = payload;
+  if (city !== location.city || stages.length >= 99 || stages.some(stage => stage.locationId === location.id)) return payload;
+  const { id, title, address, lat, lng, url } = location;
+  const label = address && address !== title ? `${title} · ${address}` : title;
+  // The crew sees the stage title before solving a riddle. Keep the place in the gated point.
+  const stage: BuilderStage = {
+    ...newBuilderStage(), locationId: id, title: `Этап ${stages.length + 1}`,
+    pointLabel: label.length <= 220 ? label : address, latitude: lat, longitude: lng,
+    gisUrl: builderMapUrl("gisUrl", url) ?? undefined, yandexUrl: builderMapUrl("yandexUrl", url) ?? undefined,
+  };
+  return { ...payload, stages: [...stages, stage] };
 }
 
 export function stageCompletionLimits(required: number, threshold: number | null) {

@@ -7,6 +7,7 @@ import { secondFactorUrl } from "@/lib/auth-destination";
 import { builderCityTitle, builderHasQuota, builderStatus, draftBuilderPath, gameKindLabels, type BuilderWorkspace } from "@/lib/game-builder";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { createBuilderDraft } from "./actions";
+import { BuilderAtlas } from "./builder-atlas";
 import { CreateDraftButton } from "./create-draft-button";
 import { GameKindField } from "./game-kind-field";
 import "./builder.css";
@@ -25,7 +26,10 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
       <Brand linked={false} />
       <WorkspaceExit />
     </div>
-    <h1>Конструктор игр</h1>
+    <div className="builder-section-row builder-index-heading">
+      <h1>Конструктор игр</h1>
+      {!error && cities.some(city => !city.requiresMfa) && <BuilderAtlas />}
+    </div>
     {error ? <p className="builder-feedback" role="alert">Не удалось загрузить конструктор. <Link href="/operations/builder">Обновить</Link></p>
       : cities.length === 0 ? <p className="builder-feedback">Картографу требуется допуск хотя бы к одному городу.</p>
         : <div className="builder-index-grid">
