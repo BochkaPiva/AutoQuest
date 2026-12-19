@@ -20,7 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: node --test tests/media-origin.test.mjs tests/location-coordinates.test.mjs
+      - run: node --test tests/media-origin.test.mjs tests/location-coordinates.test.mjs tests/atlas-cities.test.mjs
       - name: Start local Supabase
         run: |
           node --input-type=module <<'NODE'

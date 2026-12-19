@@ -4,7 +4,9 @@ import L from "leaflet";
 import Supercluster from "supercluster";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { zoomCamera } from "./atlas-camera";
+import type { AtlasCity } from "@/lib/atlas-cities";
+import { Globe2, Minus, Plus, LocateFixed } from "lucide-react";
 import { atlasLongitude, type Regions, type Point } from "@/lib/location-regions";
 import type { LocationRecord } from "@/lib/locations";
 import "leaflet/dist/leaflet.css";
@@ -18,26 +20,60 @@ const cities: [number, number, string, number][] = [
   [48.48,135,"Хабаровск",4],[47.23,39.7,"Ростов-на-Дону",4],[64.73,177.51,"Анадырь",2],
 ];
 
+// Keep labels legible without fetching tiles for every scale of the country view.
+function cityLabels(map:L.Map, places:AtlasCity[], go:(point:L.LatLng)=>void) {
+  const size=map.getSize();
+  const taken: L.Bounds[]=[];
+  const labels=L.layerGroup();
+  const zoom=map.getZoom();
+  const direct = cities.filter(c=>c[3] <= zoom).map(([lat,lng,name])=>
+    places.find(city=>city.name===name) ?? {name,lat,lng});
+  const candidates = [...direct,...places.slice(0,zoom<2 ? 0 : zoom<3 ? 15 : zoom<4 ? 55 : zoom<5 ? 200 : undefined)];
+  const bounds = map.getBounds().pad(.1);
+  for (const city of candidates) {
+    const pos=latLng(city);
+    if (!bounds.contains(pos)) continue;
+    const {x,y}=map.latLngToContainerPoint(pos);
+    const width=city.name.length*7+18;
+    const left=x+width>size.x-74;
+    const start=left ? x-width : x;
+    const box=L.bounds([start-8,y-15],[start+width+8,y+15]);
+    if (taken.some(b=>b.intersects(box))) continue;
+    taken.push(box);
+    const name=document.createElement("span");
+    name.textContent=city.name;
+    const marker=L.marker(pos,{keyboard:true, title:"Приблизить · "+city.name, zIndexOffset:-500,
+      icon:L.divIcon({className:s.label,html:name,iconAnchor:[left?width-5:5,14],iconSize:[width,28]})})
+      .on("click",()=>go(pos)).addTo(labels);
+    if (left) marker.on("add",()=>{
+      const el=marker.getElement();
+      if (el) el.dataset.side="left";
+    });
+  }
+  return labels;
+}
+
 function latLng(point: Point) {
   return L.latLng(point.lat, atlasLongitude(point.lng));
 }
 
-function reset(map: L.Map) {
-  map.fitBounds([[41,19],[77,191]], { padding:[10,10], animate:false });
-}
 
 function pin(label?: number) {
   return L.divIcon({ className:label ? s.cluster : s.pin, html:label ? String(label) : "<i></i>",
     iconSize:[42,42], iconAnchor:[21,21] });
 }
 
-export default function LocationMap({ regions, rows, selected, editing, point, picking, onSelect, onPick, region, focus, children }: {
-  regions: Regions | null; rows: LocationRecord[]; selected: LocationRecord | undefined;
+export default function LocationMap({ regions, rows, selected, editing, point, picking, onSelect, onPick, region, focus, destination, places, children }: {
+  places:AtlasCity[]; destination:AtlasCity|null; regions: Regions | null; rows: LocationRecord[]; selected: LocationRecord | undefined;
   focus: number; region: string; editing: boolean; picking: boolean; point: Point | null;
   onSelect: (id: string, preview?: boolean) => void; onPick: (point:Point) => void; children:ReactNode;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const instance = useRef<L.Map | null>(null);
+  const camera = useRef<ReturnType<typeof zoomCamera>|null>(null);
+  const position = useRef<HTMLOutputElement>(null);
+  const areaName = useRef<HTMLElement>(null);
+  const [pending,setPending] = useState(false);
   const [tileError, setTileError] = useState(false);
   const [popup] = useState(() => document.createElement("div"));
   const select = useEffectEvent(onSelect);
@@ -51,38 +87,74 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
 
   useEffect(() => {
     const node = element.current!;
-    const map = L.map(node, {zoomControl:false, minZoom:1, maxZoom:19, zoomSnap:0.25,
-      maxBounds:[[-85,-140],[85,220]], maxBoundsViscosity:1, attributionControl:false });
+    const map = L.map(node, {zoomControl:false, minZoom:1, maxZoom:19, zoomSnap:0, scrollWheelZoom:false,
+      zoomAnimation:false, bounceAtZoomLimits:false, attributionControl:false});
     instance.current = map;
-    reset(map);
+    const nav = zoomCamera(map);
+    camera.current = nav;
+    nav.home(false);
     L.control.attribution({prefix:false}).addTo(map);
+    L.control.scale({imperial:false,maxWidth:92}).addTo(map);
+    let delay: ReturnType<typeof setTimeout>;
     const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      minZoom:6, maxZoom:19, referrerPolicy:"strict-origin-when-cross-origin",
+      minZoom:5, maxZoom:19, updateWhenIdle:true, updateWhenZooming:false,
+      referrerPolicy:"strict-origin-when-cross-origin",
       attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     }).addTo(map);
     let failed = false;
-    tiles.on("loading", () => { failed = false; });
+    tiles.on("loading", () => {
+      failed = false;
+      clearTimeout(delay);
+      delay=setTimeout(()=>{
+        if (map.getZoom()>=5 && tiles.isLoading()) {
+          node.dataset.loaded = "false";
+          setPending(true);
+        }
+      },420);
+    });
     tiles.on("tileerror", () => { failed = true; });
-    tiles.on("load", () => setTileError(failed));
-    const retry = () => tiles.redraw();
-    window.addEventListener("online", retry);
-    const labels = L.layerGroup().addTo(map);
-    function drawLabels() {
-      labels.clearLayers();
-      const zoom = Math.round(map.getZoom());
-      if (zoom >= 6) return;
-      setTileError(false);
-      for (const [lat,lng,name,min] of cities) if (zoom >= min && (map.getZoom() >= 2 || min===1)) {
-        L.marker([lat,lng], {interactive:false, keyboard:false, zIndexOffset:-500,
-          icon:L.divIcon({className:s.label,html:name,iconSize:[0,0]})}).addTo(labels);
+    tiles.on("load", () => {
+      clearTimeout(delay);
+      setPending(false);
+      setTileError(failed && map.getZoom() >= 5);
+      node.dataset.loaded = String(!failed && map.getZoom() >= 5);
+    });
+    function updateView() {
+      const zoom = map.getZoom();
+      node.dataset.zoom = zoom.toFixed(2);
+      node.dataset.overview = String(zoom<3);
+      node.dataset.streets = String(zoom>=5.6);
+      if (zoom<4.5) node.dataset.loaded = "false";
+      const pane = map.getPane("tilePane")!;
+      pane.style.opacity = String(Math.max(0, Math.min(1,(zoom-4.5)/1.2)));
+      if (position.current) {
+        const pos = map.containerPointToLatLng(map.getSize().divideBy(2).add([nav.inset()/2,0])).wrap();
+        position.current.value = pos.lat.toFixed(4)+"°   "+pos.lng.toFixed(4)+"°";
       }
     }
-    drawLabels();
-    map.on("zoomend", drawLabels);
+    function clearHover() {
+      if (areaName.current) areaName.current.textContent = "";
+      node.dataset.moving = "true";
+    }
+    map.on("movestart", clearHover);
+    map.on("moveend", () => {
+      node.dataset.moving="false";
+      const {lat,lng}=map.getCenter();
+      if (lng < -140.5 || lng > 220.5 || Math.abs(lat)>85.1) {
+        map.panTo([Math.max(-85,Math.min(85,lat)),Math.max(-140,Math.min(220,lng))],{animate:false});
+      }
+      if (map.getZoom()<4.5) {setTileError(false);setPending(false);}
+    });
+    map.on("move", updateView);
+    updateView();
+    const retry = () => tiles.redraw();
+    window.addEventListener("online", retry);
     map.on("click", e => pick(e.latlng));
-    const observer = new ResizeObserver(() => {map.invalidateSize(); drawLabels();});
+    const observer = new ResizeObserver(() => {map.invalidateSize(); updateView();});
     observer.observe(node);
     return () => {
+      clearTimeout(delay);
+      nav.destroy();
       observer.disconnect();
       window.removeEventListener("online", retry);
       map.remove();
@@ -91,31 +163,49 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
   }, []);
 
   useEffect(() => {
+    const map=instance.current!;
+    let labels:L.LayerGroup|undefined;
+    function drawLabels() {
+      labels?.remove();
+      labels=cityLabels(map,places,pos=>{select("");camera.current?.go(pos,12);}).addTo(map);
+    }
+    drawLabels();
+    map.on("moveend",drawLabels);
+    return ()=>{map.off("moveend",drawLabels);labels?.remove();};
+  },[places]);
+
+  useEffect(() => {
     if (!regions) return;
     const map = instance.current!;
+    // The local land layer remains under individual street tiles, including while requests are in flight.
     const layer = L.geoJSON(regions, {
       coordsToLatLng: ([lng,lat]) => latLng({lat,lng}),
       style: feature => ({className:feature?.properties.name === region ? s.highlight : s.area,
-        weight:1, fillOpacity:1, interactive:!picking, bubblingMouseEvents:false}),
+        weight:.85, fillOpacity:1, interactive:!picking, bubblingMouseEvents:false}),
       onEachFeature: (feature, item:L.Polygon) => {
-        if (picking) return;
         const name = feature.properties.name;
-        const label = document.createElement("span");
-        label.textContent = name;
-        item.bindTooltip(label, {sticky:true, className:s.tooltip});
-        item.on("click", () => { select(""); map.fitBounds(item.getBounds(),{maxZoom:9}); });
-        if (name === region) map.fitBounds(item.getBounds(), {maxZoom:9});
+        item.options.noClip = true;
+        item.options.smoothFactor = .45;
+        if (picking) return;
+        item.on("mouseover", () => { if (areaName.current) areaName.current.textContent=name; });
+        item.on("mouseout", () => { if (areaName.current) areaName.current.textContent=""; });
+        item.on("click", () => { select(""); camera.current?.fit(item.getBounds()); });
       },
-    });
-    function update() {
-      if (Math.round(map.getZoom()) < 6) layer.addTo(map);
-      else layer.remove();
-      map.getContainer().dataset.overview = String(map.getZoom() < 3);
-    }
-    update();
-    map.on("zoomend", update);
-    return () => { map.off("zoomend", update); layer.remove(); };
+    }).addTo(map);
+    return () => { layer.remove(); };
   }, [regions, region, picking]);
+
+  const lastRegion = useRef("");
+  useEffect(() => {
+    if (!regions || lastRegion.current===region) return;
+    lastRegion.current=region;
+    const feature=regions.features.find(f=>f.properties.name===region);
+    if (feature) camera.current?.fit(L.geoJSON(feature,{coordsToLatLng:([lng,lat])=>latLng({lat,lng})}).getBounds());
+  },[region,regions]);
+
+  useEffect(()=>{
+    if (destination) camera.current?.go(latLng(destination),12);
+  },[destination]);
 
   useEffect(() => {
     if (editing) return;
@@ -134,7 +224,7 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
         const p = f.properties;
         if ("cluster" in p) {
           L.marker(pos,{icon:pin(p.point_count), alt:"Приблизить группу",title:"Точек в группе · "+p.point_count})
-            .on("click", () => map.setView(pos, index.getClusterExpansionZoom(p.cluster_id))).addTo(markers);
+            .on("click", () => camera.current?.go(pos, index.getClusterExpansionZoom(p.cluster_id))).addTo(markers);
         } else {
           L.marker(pos,{icon:pin(), title:p.title, alt:p.title, riseOnHover:true})
             .on("click", () => { clearTimeout(timeout); select(p.id); })
@@ -156,7 +246,7 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
     const map = instance.current!;
     const pos = latLng({lat,lng});
     const marker = L.marker(pos,{icon:pin(),interactive:false}).addTo(map);
-    map.setView(pos, Math.max(map.getZoom(),16),{animate:false});
+    camera.current?.go(pos,Math.max(map.getZoom(),16),false);
     return () => { marker.remove(); };
   }, [editing,lat,lng]);
 
@@ -167,10 +257,10 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
     const pos = latLng(selected);
     if (focused.current !== focus || !map.getBounds().contains(pos)) {
       focused.current = focus;
-      map.setView(pos, 16, {animate:false});
+      camera.current?.go(pos,16,false);
     }
     const card = L.popup({className:s.card, closeButton:false, closeOnClick:false, autoClose:false,
-      closeOnEscapeKey:false, autoPanPadding:[12,12], minWidth:180, maxWidth:330, offset:[0,-10]})
+      closeOnEscapeKey:false, autoPanPaddingTopLeft:[(camera.current?.inset()??0)+12,74], autoPanPaddingBottomRight:[12,20], minWidth:180, maxWidth:330, offset:[0,-10]})
       .setLatLng(pos).setContent(popup).addTo(map);
     const observer = new ResizeObserver(() => card.update());
     observer.observe(popup);
@@ -186,15 +276,17 @@ export default function LocationMap({ regions, rows, selected, editing, point, p
     <div className={s.canvas} ref={element} aria-label="Интерактивная карта России" data-picking={picking}/>
     {selected && !editing && createPortal(children,popup)}
     <div className={s.zoom}>
-      <button aria-label="Вся Россия" onClick={selectReset}><Maximize/></button>
-      <button aria-label="Приблизить" onClick={() => instance.current?.zoomIn()}><Plus/></button>
-      <button aria-label="Отдалить" onClick={() => instance.current?.zoomOut()}><Minus/></button>
+      <button title="Вся Россия" aria-label="Вся Россия" onClick={selectReset}><Globe2/></button>
+      <button title="Приблизить" aria-label="Приблизить" onClick={() => camera.current?.step(1.5)}><Plus/></button>
+      <button title="Отдалить" aria-label="Отдалить" onClick={() => camera.current?.step(-1.5)}><Minus/></button>
     </div>
+    <div className={s.readout} aria-hidden="true"><LocateFixed/><strong ref={areaName}/><output ref={position}/></div>
+    {pending && !tileError && <small className={s.progress} role="status">Загружаем улицы…</small>}
     {tileError && <small className={s.tiles}>Часть карты не загрузилась. Проверьте сеть.</small>}
   </>;
 
   function selectReset() {
     onSelect("");
-    reset(instance.current!);
+    camera.current?.home();
   }
 }

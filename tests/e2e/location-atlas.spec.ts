@@ -61,3 +61,30 @@ test("комендант создаёт, меняет и архивирует л
   await dialog.getByRole("button",{name:"Закрыть карту"}).click();
   await expect(page.getByRole("link",{name:"База локаций"})).toBeVisible();
 });
+
+test("узкий экран · переход к городу без карточек и возврат к карте", async ({page,context,baseURL}, info) => {
+  await login(context,baseURL!,"reviewer",true);
+  await page.setViewportSize({width:320,height:690});
+  await page.route("https://tile.openstreetmap.org/**",route=>route.abort());
+  await page.goto("/operations/admin?section=locations");
+  const map=page.locator(".leaflet-container");
+  await expect(map.locator(".leaflet-overlay-pane path").first()).toBeVisible();
+  await page.screenshot({path:info.outputPath("narrow.png")});
+  await page.getByRole("button",{name:"Поиск города или локации"}).tap();
+  await page.getByRole("searchbox").fill("махач");
+  const city=page.getByRole("button",{name:"Махачкала Дагестан"});
+  await expect(city).toBeInViewport();
+  await page.screenshot({path:info.outputPath("narrow-search.png")});
+  await city.tap();
+  await expect(map).toBeVisible();
+  await expect(map).toHaveAttribute("data-zoom","12.00");
+  const warning=page.getByText("Часть карты не загрузилась.",{exact:false});
+  await expect(warning).toBeVisible();
+  const box=(await warning.boundingBox())!;
+  const drawer=(await page.getByRole("button",{name:/Список/}).boundingBox())!;
+  expect(box.y+box.height).toBeLessThan(drawer.y);
+  await page.screenshot({path:info.outputPath("narrow-error.png")});
+  await page.getByRole("button",{name:"Вся Россия"}).tap();
+  await expect(map).toHaveAttribute("data-overview","true");
+  await expect(page.getByText("Часть карты не загрузилась.",{exact:false})).toBeHidden();
+});

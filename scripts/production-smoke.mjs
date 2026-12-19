@@ -51,6 +51,14 @@ const checks = {
     if (origin.hostname === "madzone-live.vercel.app" && response.headers.get("access-control-allow-origin") !== "*")
       throw new Error("The public map cannot load on the primary domain.");
   },
+  async cities() {
+    const response = await get("/atlas-cities.json");
+    const data = await response.json();
+    if (data.cities?.length < 1117 || !Array.isArray(data.cities) || data.regions?.length !== 85)
+      throw new Error("The city index is incomplete.");
+    if (origin.hostname === "madzone-live.vercel.app" && response.headers.get("access-control-allow-origin") !== "*")
+      throw new Error("The public city index cannot load on the primary domain.");
+  },
   async staticImage() {
     const response = await get("/images/shum-telegram-club.jpg");
     const bytes = new Uint8Array(await response.arrayBuffer());
