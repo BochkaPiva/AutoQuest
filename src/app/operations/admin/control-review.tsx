@@ -34,10 +34,10 @@ async function PublishedGameLinks({ draft }: { draft: string }) {
   ]);
   const game = (workspace.data as BuilderWorkspace | null)?.drafts.find(item => item.id === draft)?.gameId;
   if (!game) return null;
-  const assigned = (assignments.data as OperatorGame[] | null)?.some(entry => entry.id === game);
+  const assigned = (assignments.data as OperatorGame[] | null)?.find(entry => entry.id === game);
   return <div className="control-actions">
     <Link className="control-button" href={`/games/${game}`}>Открыть анонс</Link>
-    {assigned && <WorkspaceLink className="control-button is-primary" href={`/operations/${game}`}>Пульт игры</WorkspaceLink>}
+    {assigned && <WorkspaceLink className="control-button is-primary" href={`/operations/${game}`}>{assigned.startOnly ? "Запуск игры" : "Пульт игры"}</WorkspaceLink>}
   </div>;
 }
 

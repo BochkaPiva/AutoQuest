@@ -1,5 +1,9 @@
 export type PlayerPortrait = { nickname: string; avatarVersion: string | null };
-export type PlayerHistory = { id: string; title: string; startsAt: string; timeZone: string; outcome: "finished" | "closed" | "expired" };
+export type PlayerHistory = {
+  id: string; title: string; startsAt: string; timeZone: string;
+  outcome: "finished" | "closed" | "expired" | "playing" | "disqualified";
+  xp?: number; codes?: number; riddles?: number;
+};
 export type PlayerExperienceData = { level: number } & (
   { xp: number; levelStartXp: number; nextLevelXp: number | null } |
   { xp?: never; levelStartXp?: never; nextLevelXp?: never }
@@ -43,6 +47,8 @@ export function historyDate(game: PlayerHistory) {
 }
 
 export const historyOutcomes: Record<PlayerHistory["outcome"], string> = {
+  playing: "В игре",
+  disqualified: "Дисквалификация",
   finished: "Финиш",
   closed: "Игра завершена",
   expired: "Время вышло",

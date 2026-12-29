@@ -15,6 +15,8 @@
 .city-access-directory details { border-block-start: 1px solid var(--line); }
 .city-access-directory summary { min-height: 44px; align-content: center; cursor: pointer; }
 .city-access-directory li { padding-block: 4px; overflow-wrap: anywhere; }
+.city-access-directory .city-game-item {display:flex; align-items:center; gap:8px; justify-content:space-between;}
+.city-game-item a {padding-block:10px; min-width:0;}
 @media (min-width: 780px) {
   .city-admin-layout:has(nav) { grid-template-columns: minmax(150px, 240px) minmax(0, 1fr); }
   .city-admin-layout nav { display: grid; overflow-x: visible; }

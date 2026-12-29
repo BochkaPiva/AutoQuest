@@ -10,6 +10,7 @@ import { roleTerm } from "./role-fields";
 import { controlUrl } from "./control-shell";
 import { eventTitle, handle, journalDate, journalZone, together, when, type ControlDetail, type ControlRow, type Decision } from "./control-data";
 import { ModerationForm } from "./moderation-form";
+import { RemoveGame } from "../remove-game";
 
 export function DetailLine({ icon: Icon, title, sub, children, href, workspace }: {
   icon?: typeof UserRound; title: string; sub?: string | null; children?: ReactNode; href?: string; workspace?: boolean;
@@ -128,9 +129,9 @@ export function CrewDetail({ row, detail }: { row: ControlRow; detail: ControlDe
 
 export function GameDetail({ row, detail, ownNickname, destination }: { row: ControlRow; detail: ControlDetail; ownNickname: string | null; destination: string }) {
   const published = row.status === "published";
-  const isDraft = row.status === "draft" || row.status === "changes_requested";
-  const archive = isDraft || published && row.kind === "test" && !row.entries && !detail.runExists &&
-    detail.phase !== "active" && detail.phase !== "paused";
+  const isDraft = ["draft","changes_requested","rejected","pending"].includes(row.status ?? "");
+  const launch = published && !detail.operator && detail.phase === "waiting";
+  const dispatch = published && (detail.operator || launch);
   const builder = row.draftId ? (row.status === "pending" ? controlUrl("game_review", { item: row.draftId })
     : row.nickname === ownNickname && row.status !== "archived" ? `/operations/builder/${row.draftId}` : undefined) : undefined;
   const finished = detail.phase === "stopped" || detail.phase === "expired";
@@ -143,16 +144,14 @@ export function GameDetail({ row, detail, ownNickname, destination }: { row: Con
     <section><h3>Рабочие экраны</h3>
       <DetailLine icon={Eye} title="Анонс" sub="Просмотр" href={published && row.gameId ? `/games/${row.gameId}` : undefined}>{published ? null : "Недоступен"}</DetailLine>
       <DetailLine icon={Flag} title="Конструктор" sub="Версия маршрута" href={builder}>{builder ? null : "Недоступен"}</DetailLine>
-      <DetailLine workspace icon={detail.operator ? LayoutGrid : LockKeyhole} title="Пульт диспетчера" href={row.gameId && detail.operator && published ? `/operations/${row.gameId}` : undefined}>
-        {detail.operator && published ? null : "Недоступен"}</DetailLine>
+      <DetailLine workspace icon={dispatch ? LayoutGrid : LockKeyhole} title={launch ? "Запуск игры" : "Пульт диспетчера"} href={row.gameId && dispatch ? `/operations/${row.gameId}` : undefined}>
+        {dispatch ? null : "Недоступен"}</DetailLine>
       <DetailLine icon={finished ? LayoutGrid : LockKeyhole} title="Итоги" sub="После завершения"
         href={row.gameId && finished && detail.operator ? `/operations/${row.gameId}/results` : undefined}>{finished && detail.operator ? null : "Недоступны"}</DetailLine>
     </section>
-    {archive && <section><h3>Архив</h3><Notice title={isDraft ? "Черновик" : "Незачётная игра без заявок"}>Можно убрать из рабочих списков.</Notice>
-      <ModerationForm request={randomUUID()} target={row.id} action={published ? "archive_game" : "archive_draft"} label="В архив"
-        title="Переместить в архив" reason destination={destination} context={together(row.name, row.city)}>
-        <Notice title="Игра исчезнет из рабочих списков">История действий сохранится.</Notice>
-      </ModerationForm></section>}
+    {(isDraft || published) && <section>
+      <RemoveGame target={row.id} title={row.name || "Игра без названия"} draft={isDraft} expanded destination={destination}/>
+    </section>}
   </>;
 }
 

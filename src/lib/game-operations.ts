@@ -64,6 +64,7 @@ export function operationDate(startsAt: string, timeZone: string) {
 export type OperatorGame = {
   id: string; title: string; city: string; startsAt: string; timeZone: string;
   phase?: GameOperationWorkspace["phase"]; crewCount?: number; coverPath?: string | null;
+  startOnly?: boolean;
 };
 export type TelegramDeliveryStatus = {
   version: number; message: string; sent: number; pending: number; unavailable: number; failed: number; uncertain: number;
@@ -80,6 +81,10 @@ export type GameOperationWorkspace = {
   snapshotAt?: number;
   remainingSeconds: number | null;
   registrationOpen: boolean;
+  adminStart?: boolean;
+  startOnly?: boolean;
+  crewCount?: number;
+  playerCount?: number;
   stageCount: number;
   teams: OperatorTeam[];
   stages: { position: number; title: string; riddle?: boolean; threshold?: number }[];

@@ -317,6 +317,9 @@ export type Database = {
 "remember_telegram_identity":
 { Args: { "p_chat": number,"p_player": string,"p_subject": string }; Returns: boolean
                            },
+"remove_game":
+{ Args: { "expected"?: Json,"is_draft": boolean,"target": string }; Returns: Json
+                           },
 "reopen_game_results":
 { Args: { "game": string,"reason": string,"request_id": string,"version": number }; Returns: string
                            },

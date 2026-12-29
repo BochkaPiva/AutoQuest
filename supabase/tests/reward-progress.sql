@@ -60,7 +60,7 @@ begin
   update madzone.game_audit_events set team_id = null, team_name = null
     where game_id = run and kind = 'incident_skip';
   insert into madzone.game_removed_stages values (run,1,'Global removal');
-  assert public.player_card()->'progression' @> '{"participations":0,"maxClasses":0,"maxBonusCodes":0,"cleanFinishes":1}';
+  assert public.player_card()->'progression' @> '{"participations":1,"maxClasses":1,"maxBonusCodes":1,"cleanFinishes":0}';
   delete from madzone.game_removed_stages where game_id = run;
 
   update madzone.game_codes set difficulty = 'E', is_bonus = true where game_id = run;
@@ -110,12 +110,12 @@ begin
     where game_id in (run,second_run,third_run);
   assert public.team_profile()->'seasonTitles' = '[]';
 
-  -- Reopening removes both the finish and personal contributions from that game.
+  -- The synthetic finish has no room event to back it. The real find remains.
   delete from madzone.game_result_teams where game_id in (second_run,third_run);
   delete from madzone.game_result_snapshots where game_id in (second_run,third_run);
-  assert public.player_card()->'progression' @> '{"eCodes":3,"eGames":1,"participations":1,"finishes":1}';
+  assert public.player_card()->'progression' @> '{"eCodes":4,"eGames":2,"participations":2,"finishes":1}';
   insert into madzone.game_disqualifications values (run,crew,'No result');
-  assert public.player_card()->'progression' @> '{"eCodes":0,"eGames":0,"maxECodes":0,"participations":0,"finishes":0}';
+  assert public.player_card()->'progression' @> '{"eCodes":1,"eGames":1,"maxECodes":1,"participations":1,"finishes":0}';
   assert public.team_profile() @> '{"finishes":0,"title":null,"seasonTitles":[]}';
 end;
 $$;

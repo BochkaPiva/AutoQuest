@@ -16,7 +16,7 @@ const messages: Record<string, string> = {
   invalid_state: "Это действие недоступно в текущем состоянии игры.",
   unavailable: "Сначала подготовьте и опубликуйте маршрут.",
   registration_open: "Старт доступен после завершения регистрации.",
-  too_early: "Игру можно запустить за час до планового старта.",
+  too_early: "Диспетчеру доступен запуск за час до старта. Для более раннего запуска проверьте роль и вход с 2FA.",
   no_teams: "Сначала нужен хотя бы один утверждённый состав.",
   incomplete_route: "Добавьте этапы и обязательные коды для каждого этапа.",
   invalid_message: "Введите сообщение длиной от 1 до 500 символов.",
@@ -69,7 +69,8 @@ export async function operateGame(game: string, _previous: Feedback, form: FormD
       : await supabase.rpc("send_game_notice", notice)
     : await supabase.rpc("operate_game", { game, action, version, message });
   if (error) return { error: "Пульт временно недоступен. Проверьте состояние игры перед повтором." };
-  refresh();
+  // The launch-only session loses access on kickoff. Keep its confirmation visible.
+  if (action !== "start" || !form.has("launch-only")) refresh();
   if (data === "ok") {
     queueGameNoticeDelivery();
     return { notice: wantsTelegram ? "В комнате. ШУМ поставил сообщение в очередь." : success[action], sent: action === "announce" };

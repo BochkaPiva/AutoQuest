@@ -1,5 +1,5 @@
 :is(body:has(.site-header[data-profile]), .bottom-nav-v2, .player-dialog) {
-  --v2-canvas: light-dark(#f4f5f7, #101114);
+  --v2-canvas: var(--page);
   --v2-surface: light-dark(#fff, #1a1c20);
   --v2-raised: light-dark(#e9ebef, #25282e);
   --v2-text: light-dark(#17191d, #f4f4f2);

@@ -10,6 +10,7 @@ import { createBuilderDraft } from "./actions";
 import { BuilderAtlas } from "./builder-atlas";
 import { CreateDraftButton } from "./create-draft-button";
 import { GameKindField } from "./game-kind-field";
+import { RemoveGame } from "../remove-game";
 import "./builder.css";
 
 export const metadata = { title: "Конструктор игр" };
@@ -46,6 +47,8 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
                     <span className="builder-state" data-published={game.status === "published"}>{builderStatus[game.status]}</span>
                     <ArrowRight aria-hidden="true" />
                   </Link>
+                  {game.status !== "archived" && <RemoveGame target={game.gameId ?? game.id}
+                    title={game.title.trim() || "Игра без названия"} draft={!game.gameId}/>}
                 </li>)}
               </ul>}
           </section>

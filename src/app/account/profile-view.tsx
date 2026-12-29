@@ -79,11 +79,22 @@ function ProfileShum({ preferences, available }: ShumProps) {
   </Link>;
 }
 
+function historyDetail(item: PlayerHistory) {
+  const date = `${historyOutcomes[item.outcome]} · ${historyDate(item)}`;
+  if (item.codes === undefined || item.riddles === undefined) return date;
+  return `${date} · Коды ${item.codes} · Загадки ${item.riddles}`;
+}
+
+function historyXp(item: PlayerHistory) {
+  return item.xp ? `+${item.xp} XP` : undefined;
+}
+
 function HistoryRows({ history, own }: { history: PlayerHistory[]; own: boolean }) {
   return <ul className="dossier-history-list">
     {history.map((item) => <li key={item.id}>
       {own ? <Link href={`/games/${item.id}/room`}>
-        <span><strong>{item.title}</strong><small>{historyOutcomes[item.outcome]} · {historyDate(item)}</small></span><ChevronRight aria-hidden="true" />
+        <span><strong>{item.title}</strong><small>{historyDetail(item)}</small></span>
+        <span className="player-row-end">{historyXp(item)}<ChevronRight aria-hidden="true" /></span>
       </Link> : <span><strong>{item.title}</strong><small>{historyOutcomes[item.outcome]} · {historyDate(item)}</small></span>}
     </li>)}
   </ul>;
@@ -122,7 +133,7 @@ export function ProfileHistory({ data }: { data: PlayerCardData }) {
     : <Link className="player-text-action" href="/games">К афише<ChevronRight aria-hidden="true" /></Link>;
   return <PlayerSection title="История игр" action={action} className={latest ? "player-profile-history" : "player-profile-history player-history-empty"}>
     {latest ? <PlayerRow href={data.own ? `/games/${latest.id}/room` : undefined} icon={Trophy} title={latest.title}
-      detail={`${historyOutcomes[latest.outcome]} · ${historyDate(latest)}`} />
+      detail={historyDetail(latest)} action={historyXp(latest)} />
       : <div className="player-panel"><CalendarDays aria-hidden="true" /><div>
         <strong>Твоя история ещё впереди</strong><p>Здесь появятся сыгранные маршруты и результаты.</p>
       </div></div>}

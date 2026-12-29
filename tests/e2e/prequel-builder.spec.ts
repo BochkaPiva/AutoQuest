@@ -159,6 +159,14 @@ test("приквел сохраняет свою связь после поте�
     const mainPath = await publish(mainTitle, 16, "main");
     const prequelPath = await publish(prequelTitle, 2, "linked");
     expect(mainPath).not.toBe(prequelPath);
+    const launchPath = prequelPath.replace("/games/", "/operations/");
+    await page.goto(launchPath);
+    await expect(page.getByText(/Запуск доступен с/)).toBeVisible();
+    await expect(button(page, "Старт")).toBeDisabled();
+    await reviewer.goto(launchPath);
+    await expect(reviewer.getByText("Можно запустить в любое время")).toBeVisible();
+    await expect(reviewer.getByText("Нет утверждённых экипажей")).toBeVisible();
+    await expect(button(reviewer, "Старт")).toBeDisabled();
     await page.goto(prequelPath);
     await page.locator(`a[href="${mainPath}"]`).first().click();
     await expect(page).toHaveURL(mainPath);

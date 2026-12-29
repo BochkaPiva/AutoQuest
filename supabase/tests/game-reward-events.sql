@@ -89,7 +89,7 @@ begin
     insert into madzone.room_finds(game_id,team_id,code,player_id,found_at)
       values(game,crew,'9081726',player,now()),(game,crew,'9081726',guest,now()),(game,crew,'80023',guest,now())
       on conflict do nothing;
-    if mode = 'sprint' then assert madzone.player_medal_progress(player)->'shumSignals' = '0'; end if;
+    if mode = 'sprint' then assert madzone.player_medal_progress(player)->'shumSignals' = '1'; end if;
     insert into madzone.game_result_snapshots(game_id,city_slug,title,started_at,season_start,ranked,version,confirmed_at)
       values(game,'notice-test','Контроль наград',now(),'2025-12-01',false,0,now());
     assert madzone.player_medal_progress(player)->'shumSignals' = '1';
