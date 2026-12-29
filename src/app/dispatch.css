@@ -289,6 +289,8 @@ body:has(.dispatch-shell) .bottom-nav { display: none; }
 .dispatch-detail-actions .button { flex: 1 1 90px; }
 .dispatch-detail-actions:empty { display: none; }
 .dispatch-readiness-card { padding: 16px; margin-top: 9px; }
+.dispatch-shell .ops-console[data-view="start"] > .dispatch-readiness,
+.dispatch-shell .ops-console[data-view="start"] > .dispatch-gate-note { max-width: 580px; margin: 18px auto 0; width: 100%; }
 .dispatch-readiness-card > strong { display: block; margin-top: 4px; font: 680 26px/1.2 var(--font-display); }
 .dispatch-readiness-card > p:nth-child(3) { color: var(--subtle); margin-top: 7px; font-size: 12px; }
 .dispatch-readiness-card ul { margin: 11px 0 0; padding: 0; list-style: none; }

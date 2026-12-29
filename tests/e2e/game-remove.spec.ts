@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { signInFixture } from "./fixture-session";
+
+test("автор отменяет удаление черновика и затем удаляет его из конструктора", async ({ page, context, baseURL }, info) => {
+  await signInFixture(context, baseURL!, "offline-room@example.test", "local-offline-room-only");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/operations/builder");
+  await page.getByRole("button", { name: "Создать черновик" }).click();
+  await page.waitForURL(/\/operations\/builder\/[\da-f-]+$/);
+  const endpoint = `/api${new URL(page.url()).pathname}`;
+  const name = "Тест удаления " + Date.now();
+  await page.getByLabel("Название игры", { exact: true }).fill(name);
+  await expect(page.locator(".builder-dock-status")).toContainText("Сохранено");
+  await page.goto("/operations/builder");
+  const button = page.getByRole("button", { name: "Удалить черновик «" + name + "»" });
+  const dialog = page.getByRole("dialog", { name: "Удалить черновик?" });
+  await button.click();
+  await expect(dialog.getByText(name)).toBeVisible();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  await expect(dialog).toBeHidden();
+  expect((await page.request.get(endpoint)).status()).toBe(200);
+  await button.click();
+  const confirm = dialog.getByRole("button", { name: "Удалить", exact: true });
+  await expect(confirm).toBeEnabled();
+  await page.screenshot({path:info.outputPath("remove-draft.png")});
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(button).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Мои игры" })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  expect((await page.request.get(endpoint)).status()).toBe(403);
+});

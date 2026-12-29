@@ -25,7 +25,7 @@ export default async function OperationsPage() {
   return (
     <DispatchShell builder={canBuild}>
       <header className="dispatch-catalog-header">
-        <div><p className="dispatch-eyebrow">Рабочее пространство</p><h1>Диспетчерская</h1><p>Назначенные запуски</p></div>
+        <div><p className="dispatch-eyebrow">Рабочее пространство</p><h1>Диспетчерская</h1><p>Доступные запуски</p></div>
         {canBuild && !error && Boolean(games?.length) && <WorkspaceLink className="button secondary dispatch-outline" href="/operations/builder">
           <ArrowRight size={17} />Конструктор
         </WorkspaceLink>}

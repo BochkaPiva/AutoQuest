@@ -520,7 +520,8 @@ begin
   request_id := gen_random_uuid();
   assert public.reopen_game_results(run_id,10,request_id,'Пересмотр') = 'ok';
   assert public.reopen_game_results(run_id,10,request_id,'Пересмотр') = 'ok';
-  assert (select xp from madzone.player_lifetime_progress(guest)) = 0;
+  -- A reopened protocol temporarily removes places, not accepted finds or a real finish.
+  assert (select xp from madzone.player_lifetime_progress(guest)) = 60;
   assert public.game_results_workspace(run_id)->>'reviewOpen' = 'true';
   assert public.resolve_game_incident(run_id,gen_random_uuid(),11,'reinstate',north,null,'Решение отменено') = 'ok';
   assert public.confirm_game_results(run_id,12) = 'ok';
@@ -528,7 +529,8 @@ begin
     and elapsed_seconds = 650 and place = 1 and points = 10) = 2;
   assert (select snapshot->'protocol'->'disqualified'->0->>'reason' from madzone.game_result_revisions
     where game_id = run_id) = 'Решение судьи';
-  assert (select xp from madzone.player_lifetime_progress(player)) = 80;
+  -- The withdrawn first stage retains one personal riddle and find (40 XP).
+  assert (select xp from madzone.player_lifetime_progress(player)) = 120;
   assert (select xp from madzone.player_lifetime_progress(guest)) = 60;
   delete from madzone.game_operators where game_id = run_id and user_id = operator;
   assert public.game_results_workspace(run_id) is null;

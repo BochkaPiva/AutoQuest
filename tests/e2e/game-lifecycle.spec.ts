@@ -34,8 +34,8 @@ test("от пустого маршрута через независимую п�
     await expect(covers.getByRole("button", { name: "Набережная" })).toHaveAttribute("aria-pressed", "true");
     await page.screenshot({ path: info.outputPath("covers.png"), animations: "disabled" });
     await button(page, "Старт").click();
-    // Omsk fixture, UTC+6. Leave between 60 and 120 seconds for real registration.
-    const start = new Date(Date.now() + (6 * 60 + 2) * 60_000).toISOString().slice(0, 16);
+    // Omsk fixture, UTC+6. Exercise an early launch with open registration.
+    const start = new Date(Date.now() + (6 * 60 + 30) * 60_000).toISOString().slice(0, 16);
     await page.getByLabel("Начало игры").fill(start);
     await page.getByLabel("Точка сбора", { exact: true }).fill("Парковка");
     await button(page, "Маршрут · 0").click();
@@ -124,12 +124,25 @@ test("от пустого маршрута через независимую п�
     await second.setViewportSize({ width: 390, height: 844 });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("link", { name: "Пульт игры" }).click();
-    await expect(page.getByText("Регистрация ещё открыта")).toBeVisible();
-    await expect(button(page, "Старт")).toBeDisabled();
+    await expect(page.getByText("Регистрация закроется при запуске")).toBeVisible();
     await expect(page.getByText("Утверждённые экипажи · 1")).toBeVisible();
-    await expect(button(page, "Старт")).toBeEnabled({ timeout: 130_000 });
+    await expect(button(page, "Старт")).toBeEnabled();
+    await reviewer.goto("/operations");
+    const launch = reviewer.getByRole("link").filter({hasText:title});
+    await expect(launch).toContainText("Запуск игры");
+    await launch.click();
+    await expect(reviewer.getByText("Можно запустить в любое время")).toBeVisible();
+    await expect(reviewer.getByRole("navigation", {name:"Разделы пульта"})).toHaveCount(0);
+    await expect(button(reviewer, "Старт")).toBeEnabled();
+    await reviewer.setViewportSize({width:320,height:690});
+    await button(reviewer, "Старт").click();
+    await expect(reviewer.getByRole("dialog")).toContainText("Регистрация закроется");
+    await reviewer.screenshot({path:info.outputPath("admin-start.png")});
+    await button(reviewer, "Отмена").click();
     await button(page, "Старт").click();
+    await button(page, "Запустить").click();
     await expect(button(page, "Пауза")).toBeVisible();
+    await expect(reviewer.getByRole("link", {name:"Открыть игру"})).toBeVisible({timeout:12_000});
     await player.goto(path);
     await player.locator(`a[href="${path}/room"]`).click();
     await player.getByLabel("Код заглушки").fill("007");
@@ -163,6 +176,13 @@ test("от пустого маршрута через независимую п�
     const submitStage = (await button(player, "Сдать локацию").boundingBox())!;
     expect(submitStage.y - checkCode.y - checkCode.height).toBeGreaterThan(32);
     await player.screenshot({ path: info.outputPath("room.png"), fullPage: true });
+    const profile = await crew.newPage();
+    await profile.goto("/account");
+    const latest = profile.locator(".player-profile-history a.player-row");
+    await expect(latest).toContainText(title);
+    await expect(latest).toContainText("Коды 3 · Загадки 1");
+    await expect(latest).toContainText("+60 XP");
+    await expect(profile.getByRole("link", { name: "Первый след" })).toBeVisible();
     await expect(button(player, "Сдать локацию")).toBeEnabled();
     await expect(second.locator(".start-room")).toHaveCount(0);
     await button(second, "К поиску кодов").click();
@@ -170,6 +190,11 @@ test("от пустого маршрута через независимую п�
     await button(second, "Сдать локацию").click();
     await button(second, "Подтвердить").click();
     await expect(second.getByText("Маршрут пройден").first()).toBeVisible();
+    await profile.reload();
+    await expect(latest).toBeVisible();
+    await expect(latest).toContainText("+110 XP");
+    await profile.evaluate(async () => { await document.fonts.ready; });
+    await profile.screenshot({ path: info.outputPath("xp-before-protocol.png"), fullPage: true });
     await expect(page.locator(".ops-monitor-list").getByText("Финиш", { exact: true })).toBeVisible({ timeout: 12_000 });
     await button(page, "Завершить игру").click();
     await button(page, "Завершить").click();
@@ -196,6 +221,12 @@ test("от пустого маршрута через независимую п�
     await button(page, "Утвердить итоги").click();
     await button(page, "Подтвердить").click();
     await expect(page.getByText("Результаты утверждены")).toBeVisible();
+    await profile.reload();
+    await expect(latest).toBeVisible();
+    await expect(latest).toContainText("+110 XP");
+    await profile.goto("/team");
+    await expect(profile.getByRole("heading", { name: "Контур", exact: true })).toBeVisible();
+    await expect(profile.locator(".crew-next").filter({ hasText: title })).toHaveCount(0);
     await expect(player.getByText("Результаты утверждены")).toBeVisible({ timeout: 18_000 });
     await expect(player.locator("tbody tr")).toContainText(time);
     await expect(player.locator("tbody tr")).toContainText("+00:02:00");

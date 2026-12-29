@@ -15,7 +15,7 @@
 .builder-index-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(30px, 6vw, 76px); }
 .builder-index-grid h2 { margin-bottom: 15px; }
 .builder-index-list, .builder-stage-list { padding: 0; margin: 0; list-style: none; }
-.builder-index-list li { border-top: 1px solid var(--line); }
+.builder-index-list li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; border-top:1px solid var(--line); }
 .builder-index-list li:last-child { border-bottom: 1px solid var(--line); }
 .builder-index-list a {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
@@ -24,6 +24,11 @@
 .builder-index-list a:hover strong { color: var(--accent); }
 .builder-index-list small { display: block; color: var(--subtle); }
 .builder-index-list svg { width: 16px; height: 16px; }
+@media (max-width:540px) {
+  .builder-index-list a {grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding-block:14px;}
+  .builder-index-list a > svg {grid-column:2; grid-row:1 / 3;}
+  .builder-index-list .builder-state {grid-row:2;}
+}
 .builder-create { align-self: start; display: grid; gap: 10px; padding: 22px; background: var(--surface); border-inline-start: 2px solid var(--line); }
 .builder-create h2 { margin: 0 0 5px; }
 .builder-create .builder-primary { margin-top: 5px; }

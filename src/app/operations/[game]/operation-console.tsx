@@ -277,10 +277,12 @@ function RecipientPicker({ title, options, selected, close, select }: {
 
 function GameControl({ game, workspace, connected }: { game: string; workspace: GameOperationWorkspace; connected: boolean }) {
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
     try {
       const result = await operateGame(game, previous, form);
       if (!result.error && form.get("action") === "finish") setConfirmFinish(false);
+      if (!result.error && form.get("action") === "start") setConfirmStart(false);
       return result;
     } catch {
       return { error: "Нет подтверждения действия. Когда связь вернётся, проверьте состояние игры перед повтором." };
@@ -288,8 +290,11 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
   }, {});
   const { phase, version, teams, stageCount, remainingSeconds, registrationOpen } = workspace;
   const inGame = phase === "active" || phase === "paused";
-  const canStart = phase === "waiting" && !registrationOpen && !earlyStartLimit(workspace)
-    && teams.length > 0 && (workspace.routeReady ?? stageCount > 0);
+  const crewCount = workspace.crewCount ?? teams.length;
+  const canStart = phase === "waiting" && !earlyStartLimit(workspace)
+    && crewCount > 0 && (workspace.routeReady ?? stageCount > 0);
+  const askStart = phase === "waiting" && (registrationOpen || workspace.startOnly ||
+    (workspace.adminStart && !!workspace.startsAt && Date.parse(workspace.startsAt) > (workspace.snapshotAt ?? 0)));
   const control = phase === "paused" ? "resume" : phase === "active" ? "pause" : "start";
   const label = control === "pause" ? "Пауза" : control === "resume" ? "Продолжить" : "Старт";
   const last = workspace.snapshotAt ? new Intl.DateTimeFormat("ru-RU", {
@@ -310,6 +315,7 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
         </div>
         <div className="dispatch-clock-actions">
           {(inGame || phase === "waiting") && <button className={control === "pause" ? "button secondary dispatch-outline" : "button primary"}
+            type={askStart ? "button" : "submit"} onClick={askStart ? () => setConfirmStart(true) : undefined}
             name="action" value={control} disabled={!connected || pending || (!inGame && !canStart)}>
             <Icon name={control === "pause" ? "pause" : "play"} />{label}
           </button>}
@@ -319,6 +325,17 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
             href={`/operations/${game}/results`}><Flag size={16} />Протокол</Link>}
         </div>
       </div>
+      {confirmStart && phase === "waiting" && <DispatchDialog title="Запустить игру сейчас?" centered close={() => setConfirmStart(false)} pending={pending}>
+        <p>«{workspace.title}» начнётся сразу для всех утверждённых экипажей ({crewCount}).
+          {registrationOpen && " Регистрация закроется. Экипажи с неподтверждённым составом не смогут присоединиться."}</p>
+        {workspace.startsAt && <p>Плановый старт · {operationDate(workspace.startsAt, workspace.timeZone)}</p>}
+        {!connected && <p className="form-note error" role="alert">Нет связи. Проверьте состояние игры после подключения.</p>}
+        {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
+        <div className="dispatch-dialog-actions">
+          <button className="button secondary" type="button" disabled={pending} onClick={() => setConfirmStart(false)}>Отмена</button>
+          <button className="button primary" name="action" value="start" disabled={!connected || pending || !canStart}>Запустить</button>
+        </div>
+      </DispatchDialog>}
       {confirmFinish && inGame && <DispatchDialog title="Завершить игру?" centered close={() => setConfirmFinish(false)} pending={pending}>
         <p>Остановить игру для всех экипажей ({teams.length})? Уже зачтённые коды сохранятся.</p>
         {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
@@ -332,12 +349,12 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
       <div className="dispatch-connection"><span className="dispatch-dot" role="status" data-phase={connected ? "active" : "paused"}>{connected ? "Связь" : "Нет связи"}</span>
         {last && <span>{connected ? "Обновлено" : "Данные"} {last}</span>}</div>
       <dl className="ops-counts">
-        <div><dt><span>Команд</span></dt><dd>{teams.length}</dd></div>
-        <div><dt><span>Игроков</span></dt><dd>{teams.reduce((total, team) => total + team.players, 0)}</dd></div>
+        <div><dt><span>Команд</span></dt><dd>{crewCount}</dd></div>
+        <div><dt><span>Игроков</span></dt><dd>{workspace.playerCount ?? teams.reduce((total, team) => total + team.players, 0)}</dd></div>
         <div><dt><span>На финише</span></dt><dd>{teams.filter(team => team.finished).length}</dd></div>
       </dl>
     </div>
-    {!confirmFinish && feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
+    {!confirmFinish && !confirmStart && feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
     {feedback.notice && <p className="visually-hidden" role="status">{feedback.notice}</p>}
   </aside>;
 }
@@ -347,23 +364,24 @@ function stageNoun(count: number) {
   return form === "one" ? "этап" : form === "few" ? "этапа" : "этапов";
 }
 
-function earlyStartLimit({ startsAt, snapshotAt }: GameOperationWorkspace) {
-  if (!startsAt || !snapshotAt) return null;
+function earlyStartLimit({ startsAt, snapshotAt, adminStart }: GameOperationWorkspace) {
+  if (adminStart || !startsAt || !snapshotAt) return null;
   const earliest = Date.parse(startsAt) - 3_600_000;
   return snapshotAt < earliest ? new Date(earliest).toISOString() : null;
 }
 
 function Readiness({ workspace, connected }: { workspace: GameOperationWorkspace; connected: boolean }) {
-  const count = workspace.teams.length;
+  const count = workspace.crewCount ?? workspace.teams.length;
   const routeReady = workspace.routeReady ?? workspace.stageCount > 0;
   const checklist: [boolean, string][] = [
-    [!workspace.registrationOpen, workspace.registrationOpen ? "Регистрация ещё открыта" : "Регистрация закрыта"],
+    [true, workspace.registrationOpen ? "Регистрация закроется при запуске" : "Регистрация закрыта"],
     [count > 0, count === 0 ? "Нет утверждённых экипажей" : `Утверждённые экипажи · ${count}`],
     [routeReady, routeReady ? `Маршрут опубликован · ${workspace.stageCount} ${stageNoun(workspace.stageCount)}` : "Маршрут ещё не готов"],
     [connected, connected ? "Связь установлена" : "Нет связи"],
   ];
   const earliest = earlyStartLimit(workspace);
   if (earliest) checklist.push([false, `Запуск доступен с ${operationDate(earliest, workspace.timeZone)}`]);
+  if (workspace.adminStart) checklist.push([true, "Можно запустить в любое время"]);
   return <section className="dispatch-readiness">
     <h2>Готовность к запуску</h2>
     <div className="dispatch-readiness-card">
@@ -488,6 +506,19 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
   }, [game]);
 
   if (denied) return <><DispatchBack /><DispatchProblem denied /></>;
+
+  if (workspace.startOnly) return <div className="ops-console" data-view="start">
+    <div className="dispatch-game-back"><DispatchBack href="/operations" label="Запуски" title={workspace.title} /></div>
+    {phase === "waiting" ? <>
+      <GameControl game={game} workspace={workspace} connected={connected} />
+      <Readiness workspace={workspace} connected={connected} />
+    </> : <div className="dispatch-empty" role="status">
+      <h1>{workspace.title}</h1>
+      <p>{phases[phase]}</p>
+      <Link href={`/games/${game}`} className="button primary">Открыть игру</Link>
+    </div>}
+    <p className="dispatch-gate-note">Доступен только запуск. Управление игрой остаётся у назначенного диспетчера.</p>
+  </div>;
 
   const canMessage = phase === "active" || phase === "paused";
   const routeActions = canMessage && !workspace.resultsConfirmed;

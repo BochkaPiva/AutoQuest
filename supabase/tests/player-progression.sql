@@ -31,7 +31,8 @@ begin
 
   insert into madzone.game_removed_stages values (rated_game, 1, 'Excluded for all crews');
   assert public.season_player_ranking(null,'2025-12-01')->'standings' = '[]';
-  assert (select xp from madzone.player_lifetime_progress(player)) = 50;
+  -- The stage is void for the season, but genuine actions remain in the player's history.
+  assert (select xp from madzone.player_lifetime_progress(player)) = 80;
   delete from madzone.game_removed_stages where game_id = rated_game;
 
   insert into madzone.game_disqualifications values (rated_game, rated_crew, 'Does not count');

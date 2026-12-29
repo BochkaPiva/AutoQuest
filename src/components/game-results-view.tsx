@@ -53,7 +53,7 @@ export function GameResultsView({ game, player, results, back, children, contrib
     {(results.state !== "confirmed" || contributionError) && <div className="results-refresh">
       {results.state !== "confirmed" && <StandingsWatcher game={game} player={player} snapshot={results} />}
       {(results.state === "running" || results.state === "pending") &&
-        <p className="form-note">Места предварительные. Личный вклад и очки появятся после утверждения итогов.</p>}
+        <p className="form-note">Места предварительные. Опыт уже в профиле. Личный зачёт и очки сезона появятся после утверждения итогов.</p>}
       <button className="button secondary" type="button" disabled={refreshing}
         onClick={() => startRefresh(() => router.refresh())}><RefreshCw aria-hidden="true" />{refreshing ? "Обновляем…" : "Обновить итоги"}</button>
     </div>}

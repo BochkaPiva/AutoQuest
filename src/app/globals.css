@@ -65,11 +65,16 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 680; }
   padding-top: calc(var(--header-height) + env(safe-area-inset-top));
 }
 html:has(.site-header) { scroll-padding-top: calc(var(--header-height) + env(safe-area-inset-top)); }
+/* The document scrolls on desktop. Reserve the same gutter on short and long player pages. */
+@media (width > 899px) {
+  html:has(.site-header):not(:has(.mini-app-surface)) { scrollbar-gutter: stable; }
+}
 .site-header {
   position: fixed;
   inset: 0 0 auto;
   z-index: var(--layer-nav);
   background: var(--page);
+  color: var(--ink);
   padding-top: env(safe-area-inset-top);
   justify-content: space-between;
   min-height: calc(var(--header-height) + env(safe-area-inset-top));

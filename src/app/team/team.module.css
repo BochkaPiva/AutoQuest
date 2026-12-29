@@ -268,9 +268,6 @@ span.memberXp > small { display: inline; }
 .removeEmblem svg { width: 18px; }
 .fileName { margin-top: 6px; overflow-wrap: anywhere; }
 
-@media (min-width: 900px) {
-  :global(html):has(.workspace, .editor) { scrollbar-gutter: stable; }
-}
 @media (max-width: 480px) {
   .editorActions > button { flex: 1; }
   .editorActions :is(a, button) { padding-inline: 10px; }

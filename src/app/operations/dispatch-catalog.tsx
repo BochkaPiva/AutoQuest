@@ -47,7 +47,7 @@ export function DispatchCatalog({ games, builder }: { games: OperatorGame[]; bui
             <h2>{game.title}</h2>
             <p>{game.city} · <time dateTime={game.startsAt}>{operationDate(game.startsAt, game.timeZone)}</time></p>
             <div className="dispatch-game-open"><span>{game.phase === "active" && game.crewCount !== undefined
-              ? countLabel(game.crewCount, "экипаж", "экипажа", "экипажей") : "Открыть пульт"}</span><ArrowRight size={18} /></div>
+              ? countLabel(game.crewCount, "экипаж", "экипажа", "экипажей") : game.startOnly ? "Запуск игры" : "Открыть пульт"}</span><ArrowRight size={18} /></div>
           </div>
         </Link>
       </li>)}

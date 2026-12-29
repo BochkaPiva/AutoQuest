@@ -16,6 +16,7 @@ import { auditLabel, journalDate, when } from "./control-data";
 import { RoleFields, roleTerm } from "./role-fields";
 import { ControlDialog } from "./control-interactions";
 import { AdminFactor } from "./admin-factor";
+import { RemoveGame } from "../remove-game";
 
 const destination = "/operations/admin";
 type City = CityAdministration["cities"][number];
@@ -126,6 +127,7 @@ export function CityAccess({ city, owner, view, history, request }: {
     </section>
     <nav className="city-shortcuts" aria-label="Действия города">
       <WorkspaceLink href="/operations/builder"><LayoutGrid size={18} aria-hidden="true" />Конструктор игр<ChevronRight size={17} aria-hidden="true" /></WorkspaceLink>
+      <WorkspaceLink href="/operations"><LayoutGrid size={18} aria-hidden="true" />Диспетчерская<ChevronRight size={17} aria-hidden="true" /></WorkspaceLink>
       <Link href={`?section=game_review&city=${city.slug}`}><ClipboardCheck size={18} />Модерация игр<ChevronRight size={17} /></Link>
       <Link href={commandNotificationsPath}><Bell size={18} aria-hidden="true" />Уведомления<ChevronRight size={17} aria-hidden="true" /></Link>
       <Link href={`?city=${city.slug}&view=history`}><ShieldCheck size={18} />Журнал назначений<ChevronRight size={17} /></Link>
@@ -167,6 +169,12 @@ export function CityAccess({ city, owner, view, history, request }: {
         action === "invite" ? "Отправить приглашение" : cityActions[action]}</button>}
     </form>}
     <div className="city-access-directory">
+      {city.games.length>0 && <details><summary>Игры города</summary><ul>
+        {city.games.map(game=><li key={game.id} className="city-game-item">
+          <Link href={`/games/${game.id}`}>{game.title}</Link>
+          <RemoveGame target={game.id} title={game.title} destination={`/operations/admin?city=${city.slug}`}/>
+        </li>)}
+      </ul></details>}
       {city.teams.length > 0 && <details><summary>Команды</summary><ul>{city.teams.map(team => <li key={team}>{team}</li>)}</ul></details>}
       {city.authors.length > 0 && <details><summary>Организаторы</summary><ul>{city.authors.map(author => {
         const grant = city.authorGrants?.find(entry => entry.nickname === author);

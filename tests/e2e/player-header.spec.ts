@@ -76,6 +76,50 @@ async function header(page: Page, profile: boolean) {
   return Promise.all([bar.boundingBox(), logo.boundingBox(), bell.boundingBox()]);
 }
 
+test.describe("общая навигация игрока", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  for (const theme of ["dark", "light"]) {
+    test(`шапка и фон при смене разделов · ${theme}`, async ({ page, context, baseURL }, info) => {
+      await signInFixture(context, baseURL!, captain, password);
+      await page.addInitScript(value => localStorage.setItem("madzone-theme", value), theme);
+      await page.goto("/games");
+      const bar = page.locator(".site-header");
+      const reference = new Map<number, unknown>();
+      for (const path of ["games", "team", "account", "rating", "how-to-play"]) {
+        if (path !== "games") await bar.locator(`a[href="/${path}"]`).click();
+        await expect(page).toHaveURL("/" + path);
+        await expect(bar.locator(`a[href="/${path}"][aria-current=page]`)).toBeVisible();
+        await expect(page.locator(".loading-skeleton")).toHaveCount(0);
+        await bar.locator(".brand img").evaluate(image => (image as HTMLImageElement).decode());
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [320, 390, 701, 821, 900, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          const layout = await bar.evaluate(element => {
+            const root = document.documentElement;
+            const items = element.querySelectorAll(".brand img, .nav-guide, button[aria-label=Уведомления], .header-profile");
+            return {
+              theme: root.dataset.theme,
+              gutter: getComputedStyle(root).scrollbarGutter,
+              page: getComputedStyle(document.body).backgroundColor,
+              bar: getComputedStyle(element).backgroundColor,
+              overflow: element.scrollWidth - element.clientWidth,
+              rects: [element, ...items].map(item => item.getBoundingClientRect().toJSON()),
+            };
+          });
+          expect(layout.theme).toBe(theme);
+          expect(layout.page).toBe(layout.bar);
+          expect(layout.overflow).toBeLessThanOrEqual(1);
+          // Headless Chromium uses overlay scrollbars even on systems with classic scrollbars.
+          if (width >= 900) expect(layout.gutter).toBe("stable");
+          if (path === "games") reference.set(width, layout);
+          else expect(layout, `${path}, ${width}px`).toEqual(reference.get(width));
+        }
+        await page.screenshot({path: info.outputPath(`${theme}-${path}.png`), animations: "disabled"});
+      }
+    });
+  }
+});
+
 test("шапка не сдвигается при переключении разделов и открытии настроек", async ({ page, context, baseURL }, info) => {
   await signInFixture(context, baseURL!, captain, password);
   await page.setViewportSize({ width: 390, height: 844 });
