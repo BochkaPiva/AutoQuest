@@ -58,7 +58,7 @@ begin
         ) as ready
         from madzone.game_stages s where s.game_id = g.id
       ) route_data
-      where g.id = game
+      where g.id = game and clock.phase = 'waiting'
     );
   end if;
   snapshot := madzone.game_operation_workspace(game);

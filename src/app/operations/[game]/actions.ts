@@ -69,7 +69,8 @@ export async function operateGame(game: string, _previous: Feedback, form: FormD
       : await supabase.rpc("send_game_notice", notice)
     : await supabase.rpc("operate_game", { game, action, version, message });
   if (error) return { error: "Пульт временно недоступен. Проверьте состояние игры перед повтором." };
-  refresh();
+  // The launch-only session loses access on kickoff. Keep its confirmation visible.
+  if (action !== "start" || !form.has("launch-only")) refresh();
   if (data === "ok") {
     queueGameNoticeDelivery();
     return { notice: wantsTelegram ? "В комнате. ШУМ поставил сообщение в очередь." : success[action], sent: action === "announce" };

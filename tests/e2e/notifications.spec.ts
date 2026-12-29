@@ -4,7 +4,7 @@ import { login, testTotp } from "./fixture-session";
 
 const composer = "/operations/admin/notifications";
 const playerCard = "/operations/admin?section=players&item=e1200000-0000-4000-8000-000000000003";
-test("главный администратор открывает пустую диспетчерскую из черновика и настроек", async ({ context, page, baseURL }) => {
+test("главный администратор видит предстоящий запуск, но не чужой активный пульт", async ({ context, page, baseURL }) => {
   await login(context, baseURL!, "owner", true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/operations/builder");
@@ -20,7 +20,11 @@ test("главный администратор открывает пустую 
   await link.click();
   await expect(page).toHaveURL(/\/operations$/);
   await expect(page.getByRole("heading", { name: "Диспетчерская" })).toBeVisible();
-  await expect(page.getByText("Пульт появится здесь после публикации твоей игры или назначения диспетчером.")).toBeVisible();
+  const upcoming = page.getByRole("link").filter({ hasText: "Следующий выход" });
+  await expect(upcoming).toContainText("Запуск игры");
+  await upcoming.click();
+  await expect(page.getByText("Можно запустить в любое время")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Разделы пульта" })).toHaveCount(0);
 
   const game = "d1150000-0000-4000-8000-000000000203";
   const gameAccess = await page.request.get(`/api/workspace-access?path=/operations/${game}`);

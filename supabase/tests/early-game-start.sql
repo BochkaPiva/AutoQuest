@@ -97,7 +97,7 @@ do $$
 declare city_run uuid := current_setting('test.city_run')::uuid;
 begin
   assert not (public.operator_games() @> jsonb_build_array(jsonb_build_object('id',city_run)));
-  assert public.game_operation_workspace(city_run)->>'phase' = 'active';
+  assert public.game_operation_workspace(city_run) is null;
 end;
 $$;
 rollback;

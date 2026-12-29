@@ -275,14 +275,19 @@ function RecipientPicker({ title, options, selected, close, select }: {
   </DispatchDialog>;
 }
 
-function GameControl({ game, workspace, connected }: { game: string; workspace: GameOperationWorkspace; connected: boolean }) {
+function GameControl({ game, workspace, connected, onLaunched }: {
+  game: string; workspace: GameOperationWorkspace; connected: boolean; onLaunched?: () => void;
+}) {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
   const [feedback, submit, pending] = useActionState(async (previous: Parameters<typeof operateGame>[1], form: FormData) => {
     try {
       const result = await operateGame(game, previous, form);
       if (!result.error && form.get("action") === "finish") setConfirmFinish(false);
-      if (!result.error && form.get("action") === "start") setConfirmStart(false);
+      if (!result.error && form.get("action") === "start") {
+        setConfirmStart(false);
+        onLaunched?.();
+      }
       return result;
     } catch {
       return { error: "Нет подтверждения действия. Когда связь вернётся, проверьте состояние игры перед повтором." };
@@ -306,6 +311,7 @@ function GameControl({ game, workspace, connected }: { game: string; workspace: 
         <span>{workspace.city} · {stageCount} {stageNoun(stageCount)}</span></div>
     </header>
     <form className="ops-control-form" action={submit} aria-busy={pending}>
+      {workspace.startOnly && <input type="hidden" name="launch-only" value="true" />}
       <input type="hidden" name="version" value={version} />
       <div className="ops-clock">
         <div>
@@ -419,6 +425,7 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
   const [teamFilter, setTeamFilter] = useState("all");
   const [connected, setConnected] = useState(true);
   const [denied, setDenied] = useState(false);
+  const [launched, setLaunched] = useState(false);
   const crewListScroll = useRef(0);
   const previousView = useRef<string | null>(null);
   const selected = teams.find(team => team.id === query.get("team"));
@@ -456,6 +463,7 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
     (phase === "stopped" || phase === "expired") && !telegramDelivery.some(item => item.pending > 0) ? 15_000 : 5_000,
   );
   useEffect(() => {
+    if (launched) return;
     const lifetime = new AbortController();
     let active = false;
     let revoked = false;
@@ -503,22 +511,22 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
       window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [game]);
-
-  if (denied) return <><DispatchBack /><DispatchProblem denied /></>;
+  }, [game, launched]);
 
   if (workspace.startOnly) return <div className="ops-console" data-view="start">
     <div className="dispatch-game-back"><DispatchBack href="/operations" label="Запуски" title={workspace.title} /></div>
-    {phase === "waiting" ? <>
-      <GameControl game={game} workspace={workspace} connected={connected} />
+    {!denied && !launched && phase === "waiting" ? <>
+      <GameControl game={game} workspace={workspace} connected={connected} onLaunched={() => setLaunched(true)} />
       <Readiness workspace={workspace} connected={connected} />
     </> : <div className="dispatch-empty" role="status">
       <h1>{workspace.title}</h1>
-      <p>{phases[phase]}</p>
+      <p>{launched ? "Игра началась." : "Запуск больше недоступен. Проверьте статус игры."}</p>
       <Link href={`/games/${game}`} className="button primary">Открыть игру</Link>
     </div>}
-    <p className="dispatch-gate-note">Доступен только запуск. Управление игрой остаётся у назначенного диспетчера.</p>
+    <p className="dispatch-gate-note">Управление игрой остаётся у назначенного диспетчера.</p>
   </div>;
+
+  if (denied) return <><DispatchBack /><DispatchProblem denied /></>;
 
   const canMessage = phase === "active" || phase === "paused";
   const routeActions = canMessage && !workspace.resultsConfirmed;
