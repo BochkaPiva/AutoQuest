@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
 import { Check, LockKeyhole } from "lucide-react";
@@ -33,7 +34,7 @@ function RewardImage({ item, size }: { item: RewardRow; size: number }) {
   </span>;
 }
 
-export function RewardCollection({ rows, tab, team }: { rows: RewardRow[]; tab: "titles" | "medals"; team?: string }) {
+export function RewardCollection({ rows, tab, team, pinned }: { pinned?: string[]; rows: RewardRow[]; tab: "titles" | "medals"; team?: string }) {
   const requested = useSearchParams().get("reward");
   const isMedal = tab === "medals";
   const selected = rows.find(item => item.id === requested)
@@ -81,6 +82,10 @@ export function RewardCollection({ rows, tab, team }: { rows: RewardRow[]; tab: 
         <h2>{selected.name}</h2>
         <p>{selected.detail}</p>
         {!selected.earned && <p className={styles.progress}>{selected.status.replace("\n", " · ")}</p>}
+        {isMedal && selected.earned && <Link className={styles.pin}
+          href={`/account/arsenal?tab=backgrounds&panel=medals&pin=${selected.id}`}>
+          {pinned?.includes(selected.id) ? "На витрине" : "На витрину"} <span aria-hidden="true">→</span>
+        </Link>}
         {selected.season && <p className={styles.progress}>{selected.season}</p>}
       </div>
     </div>

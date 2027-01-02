@@ -1,13 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BellOff, CalendarDays, Check, ChevronRight, CircleHelp, MapPin, Medal, Pencil, Trophy, UsersRound } from "lucide-react";
+import { BellOff, CalendarDays, Check, ChevronRight, CircleHelp, Medal, Palette, UsersRound } from "lucide-react";
 import type { NoticePreferences } from "@/lib/command-notifications";
 import { BackLink } from "@/components/back-link";
-import { PlayerAvatar } from "@/components/player-card";
+import { Portrait } from "./portrait";
+import { accentStyle, defaultLook } from "@/lib/profile-look";
+import { gameCover } from "@/lib/game-covers";
+import ui from "./look.module.css";
 import { PlayerRow, PlayerSection } from "@/components/player-ui";
-import { historyDate, historyOutcomes, profileBanner, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
+import { historyDate, historyOutcomes, type PlayerCardData, type PlayerHistory } from "@/lib/player-card";
 import { playerHandle } from "@/lib/player-identity";
-import { earnedMedals, playerTitle } from "@/lib/player-rewards";
+import { playerTitle } from "@/lib/player-rewards";
 import { CopyHandle, OpenProfileSheet } from "./profile-overlays";
 
 export function ProfileTop({ back, title, action }: { back?: string; title?: string; action?: React.ReactNode }) {
@@ -23,40 +26,25 @@ export function ProfileTop({ back, title, action }: { back?: string; title?: str
 
 type ShumProps = { preferences: NoticePreferences | null; available: boolean };
 
-export function ProfileBanner({ data, shum, preview = false, children }: {
-  data: PlayerCardData; shum?: ShumProps; preview?: boolean; children?: React.ReactNode;
+export function ProfileBanner({ data, shum, children }: {
+  data: PlayerCardData; shum?: ShumProps; children?: React.ReactNode;
 }) {
   const handle = playerHandle(data.nickname);
-  const manage = data.own && !preview && shum;
-  const portrait = <OpenProfileSheet label="Аватар игрока" triggerClass="dossier-portrait-button"
-    trigger={<PlayerAvatar player={data} size={128} className="dossier-portrait" />}>
-    <PlayerAvatar player={data} size={320} className="dossier-large-avatar" />
-  </OpenProfileSheet>;
-  return <section className={`dossier-hero${manage ? " dossier-hero-own" : ""}`} aria-label="Игровая карточка">
-    <Image className="dossier-cover" src={profileBanner} alt="" fill
-      sizes={preview ? "680px" : "(min-width: 1370px) 1060px, (min-width: 900px) calc(100vw - 294px), calc(100vw - 40px)"} priority />
-    <div className="dossier-identity">
-      {manage ? <div className="profile-portrait-tools">
-        {portrait}
-        <Link className="profile-edit-shortcut" href="/account/edit" aria-label="Изменить профиль" title="Изменить профиль">
-          <Pencil aria-hidden="true" />
-        </Link>
-      </div> : portrait}
-      <div className="dossier-person">
-        <div className="dossier-handle">
-          {preview ? <h2>{handle}</h2> : <>
-            <h1 data-long={handle.length > 13}>{handle}</h1>
-            <CopyHandle handle={handle} />
-          </>}
-        </div>
-        <p><MapPin aria-hidden="true" />{data.name && <span>{data.name} · </span>}<span>{data.city}</span></p>
-      </div>
-      {manage && <ProfileShum {...shum} />}
-    </div>
-    {manage && <div className="player-hero-actions">
-      <Link className="player-button player-button-primary profile-rewards-link" href="/account/arsenal">
-        <Medal aria-hidden="true" />Награды<ChevronRight aria-hidden="true" />
-      </Link>
+  const look = data.look ?? defaultLook;
+  return <section className={ui.hero} data-profile-hero="" aria-label="Игровая карточка" data-backdrop={look.backdrop} style={accentStyle(look.accent)}>
+    <Portrait player={{ nickname: data.nickname, avatarVersion: data.avatarVersion }}
+      experience={data.experience} pins={look.pins} mode={data.own ? "own" : "public"}
+      identity={<>
+        <div className={ui.handle}><h1>{handle}</h1><CopyHandle handle={handle} /></div>
+        <p>{data.name && <>{data.name} · </>}{data.city}
+          {data.team && <> · {data.own ? <Link href="/team">{data.team.name}</Link> : data.team.name}</>}
+        </p>
+      </>} />
+    {shum && <ProfileShum {...shum} />}
+    <ProfileStats data={data} />
+    {data.own && <div className={ui.buttons}>
+      <Link href="/account/arsenal"><Medal aria-hidden="true" />Награды</Link>
+      <Link href="/account/arsenal?tab=backgrounds"><Palette aria-hidden="true" />Оформление</Link>
     </div>}
     {children}
   </section>;
@@ -101,27 +89,12 @@ function HistoryRows({ history, own }: { history: PlayerHistory[]; own: boolean 
 }
 
 export function ProfileStats({ data }: { data: PlayerCardData }) {
-  const stats = [{ title: "Игр", value: data.games }, { title: "Побед", value: data.wins }, { title: "Кодов", value: data.codes }];
+  const stats = [{ title: "Игры", value: data.games }, { title: "Победы", value: data.wins }, { title: "Коды", value: data.codes }];
   const format = new Intl.NumberFormat("ru");
   const cells = stats.map(({ title, value }) => <span className="dossier-stat" key={title}>
     <strong>{value === null ? "—" : format.format(value)}</strong><small>{title}</small>
   </span>);
   return <div className="player-profile-stats" aria-label="Статистика игрока">{cells}</div>;
-}
-
-export function ProfileProgress({ experience }: { experience: PlayerCardData["experience"] }) {
-  if (!experience) return null;
-  const { level, xp, levelStartXp, nextLevelXp } = experience;
-  return <div className="player-profile-progress">
-    <span className="player-profile-level"><strong>{String(level).padStart(2, "0")}</strong><small>Уровень</small></span>
-    {xp !== undefined && nextLevelXp === null && <div className="player-profile-xp">
-      <div><span>Максимальный уровень</span><span>{xp} XP</span></div>
-    </div>}
-    {xp !== undefined && nextLevelXp !== null && <div className="player-profile-xp">
-      <div><span>До уровня {level + 1}</span><span>{xp} / {nextLevelXp} XP</span></div>
-      <progress value={xp - levelStartXp} max={nextLevelXp - levelStartXp} aria-label="Опыт до следующего уровня" />
-    </div>}
-  </div>;
 }
 
 export function ProfileHistory({ data }: { data: PlayerCardData }) {
@@ -132,8 +105,13 @@ export function ProfileHistory({ data }: { data: PlayerCardData }) {
       trigger={<>Все<ChevronRight aria-hidden="true" /></>}><HistoryRows history={data.history} own={data.own} /></OpenProfileSheet>
     : <Link className="player-text-action" href="/games">К афише<ChevronRight aria-hidden="true" /></Link>;
   return <PlayerSection title="История игр" action={action} className={latest ? "player-profile-history" : "player-profile-history player-history-empty"}>
-    {latest ? <PlayerRow href={data.own ? `/games/${latest.id}/room` : undefined} icon={Trophy} title={latest.title}
-      detail={historyDetail(latest)} action={historyXp(latest)} />
+    {latest ? <div className={ui.recent}>
+      {data.history.slice(0, 2).map(item => <div key={item.id}>
+        <Image src={gameCover(item).src} alt="" width={68} height={54} />
+        <PlayerRow href={data.own ? `/games/${item.id}/room` : undefined} title={item.title}
+          detail={historyDetail(item)} action={historyXp(item)} />
+      </div>)}
+    </div>
       : <div className="player-panel"><CalendarDays aria-hidden="true" /><div>
         <strong>Твоя история ещё впереди</strong><p>Здесь появятся сыгранные маршруты и результаты.</p>
       </div></div>}
@@ -153,7 +131,6 @@ export function ProfileCrew({ data }: { data: PlayerCardData }) {
 }
 
 export function ProfileAchievements({ data }: { data: PlayerCardData }) {
-  const medals = earnedMedals(data.progression);
   const title = data.experience && playerTitle(data.experience.level);
   const badge = title && <>
     <Image src={title.image} width={44} height={44} unoptimized alt="" />
@@ -162,19 +139,9 @@ export function ProfileAchievements({ data }: { data: PlayerCardData }) {
   if (!data.own) return title ? <PlayerSection className="player-profile-achievements" title="Титул">
     <div className="profile-title-badge">{badge}</div>
   </PlayerSection> : null;
-  return <PlayerSection className="player-profile-achievements" title="Достижения"
-    action={<Link className="player-text-action" href="/account/arsenal?tab=medals">Медали<ChevronRight aria-hidden="true" /></Link>}>
-    <div className="profile-rewards">
-      {title && <Link className="profile-title-badge" href={`/account/arsenal?tab=titles&reward=${title.id}`}>
-        {badge}<ChevronRight aria-hidden="true" />
-      </Link>}
-      {medals.length ? <ul aria-label="Полученные медали">
-        {medals.map(item => <li key={item.id}>
-          <Link href={`/account/arsenal?tab=medals&reward=${item.id}`} title={item.name} prefetch={false}>
-            <Image src={item.image} alt={item.name} width={48} height={48} unoptimized />
-          </Link>
-        </li>)}
-      </ul> : <p>{data.progression ? "Здесь появятся твои первые медали." : "Прогресс пока недоступен."}</p>}
-    </div>
+  return title && <PlayerSection className="player-profile-achievements" title="Титул">
+    <Link className="profile-title-badge" href={`/account/arsenal?tab=titles&reward=${title.id}`}>
+      {badge}<ChevronRight aria-hidden="true" />
+    </Link>
   </PlayerSection>;
 }

@@ -1,14 +1,12 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { LookEditor } from "./look-editor";
 import { ThemeControl } from "@/components/theme-control";
 import { seasonLabel } from "@/lib/game-results";
-import { profileBanner, type PlayerCardData } from "@/lib/player-card";
+import type { PlayerCardData } from "@/lib/player-card";
 import {
   competitiveTitles, crewTitle, crewTitles, medalProgress, playerMedals, playerTitle, playerTitles, seasonTitle, tierNames,
 } from "@/lib/player-rewards";
 import { requirePlayer } from "@/lib/supabase/profile-session";
-import { ProfileBanner } from "../profile-view";
 import { RewardCollection, type RewardRow } from "./reward-collection";
 import styles from "./rewards.module.css";
 
@@ -53,34 +51,26 @@ function titles({ experience, team }: PlayerCardData): RewardRow[] {
   ];
 }
 
-export default async function Arsenal({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function Arsenal({ searchParams }: { searchParams: Promise<{ tab?: string; panel?: string; pin?: string }> }) {
   const [session, query] = await Promise.all([requirePlayer("/account/arsenal"), searchParams]);
   const result = await session.supabase.rpc("player_card");
   const card = result.data as PlayerCardData | null;
   const active = query.tab === "backgrounds" || query.tab === "titles" ? query.tab : "medals";
   return <main id="main" className={`player-page ${styles.arsenal}`}>
     <div className={styles.theme}><ThemeControl /></div>
-    <h1>Награды</h1>
-    <nav className={`${styles.tabs} mz-choices`} aria-label="Награды">
+    <h1>{active === "backgrounds" ? "Оформление" : "Награды"}</h1>
+    {active !== "backgrounds" && <nav className={`${styles.tabs} mz-choices`} aria-label="Награды">
       {options.map(([value, name]) => <Link key={value} href={`/account/arsenal?tab=${value}`}
         scroll={false} aria-current={active === value ? "page" : undefined}><span>{name}</span></Link>)}
-    </nav>
+    </nav>}
     {!card?.own || result.error || (active === "medals" && !card.progression) || (active === "titles" && !card.experience)
       ? <div className="player-panel" role="alert">
         <p>Не удалось открыть коллекцию. Проверь связь и попробуй ещё раз.</p>
         <a className="player-button player-button-secondary" href={`/account/arsenal?tab=${active}`}>Повторить</a>
       </div>
-      : active === "backgrounds" ? <div className={styles.layout}>
-        <div className="player-profile-grid"><ProfileBanner data={card} preview /></div>
-        <section className="dossier-section" aria-labelledby="backgrounds-title">
-          <h2 id="backgrounds-title">Коллекция фонов</h2>
-          <div className="dossier-collection">
-            <figure className="dossier-item">
-              <Image src={profileBanner} width={110} height={142} alt="" />
-              <figcaption><Check aria-hidden="true" /><span className="visually-hidden">Активный фон. </span>Ночной город</figcaption>
-            </figure>
-          </div>
-        </section>
-      </div> : <RewardCollection tab={active} rows={active === "medals" ? medals(card) : titles(card)} team={card.team?.name} />}
+      : active === "backgrounds" ? <LookEditor medals={query.panel === "medals"} pinId={query.pin}
+        card={{ nickname: card.nickname, avatarVersion: card.avatarVersion, progression: card.progression,
+          experience: card.experience, look: card.look, lookRevision: card.lookRevision }} />
+        : <RewardCollection pinned={card.look?.pins} tab={active} rows={active === "medals" ? medals(card) : titles(card)} team={card.team?.name} />}
   </main>;
 }

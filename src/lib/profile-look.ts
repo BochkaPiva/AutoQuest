@@ -1,0 +1,33 @@
+import type { CSSProperties } from "react";
+import type { PlayerProgression } from "./player-card";
+
+export const accents = {
+  lime: ["Лайм", "#d9ff43", "#52690a"],
+  ice: ["Лёд", "#79e9ff", "#006879"],
+  iris: ["Ирис", "#cca5ff", "#7141aa"],
+  rose: ["Сакура", "#ffa5bf", "#a0315d"],
+  amber: ["Янтарь", "#ffc080", "#904413"],
+  pearl: ["Перламутр", "#e7dff9", "#604c7f"],
+} as const;
+
+export const backdrops = { plain: "Сияние", city: "Ночной город", radio: "Эфир", track: "Трасса" };
+export type Accent = keyof typeof accents;
+export type Backdrop = keyof typeof backdrops;
+export type ProfileLook = { accent: Accent; backdrop: Backdrop; pins: string[] };
+export const defaultLook: ProfileLook = { accent: "lime", backdrop: "plain", pins: [] };
+export const accentKeys = Object.keys(accents) as Accent[];
+export const backdropKeys = Object.keys(backdrops) as Backdrop[];
+
+export function accentStyle(key: Accent = "lime") {
+  const [, fill, ink] = accents[key] ?? accents.lime;
+  return { "--look": fill, "--look-ink": `light-dark(${ink}, ${fill})` } as CSSProperties;
+}
+
+export function requirement(look: ProfileLook, progress?: PlayerProgression | null) {
+  if (look.accent === "pearl") {
+    if (!progress?.cleanFinishes) return "Получи медаль «Чистый маршрут»";
+  } else if (look.accent !== "lime" && !progress?.finishes) return "Откроется после первого финиша";
+  if (look.backdrop === "radio" && !progress?.riddles) return "Реши первую загадку";
+  if (look.backdrop === "track" && !progress?.codes) return "Зачти первый код";
+  return null;
+}

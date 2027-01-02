@@ -178,11 +178,14 @@ test("от пустого маршрута через независимую п�
     await player.screenshot({ path: info.outputPath("room.png"), fullPage: true });
     const profile = await crew.newPage();
     await profile.goto("/account");
-    const latest = profile.locator(".player-profile-history a.player-row");
+    const latest = profile.locator(".player-profile-history a.player-row").first();
     await expect(latest).toContainText(title);
     await expect(latest).toContainText("Коды 3 · Загадки 1");
     await expect(latest).toContainText("+60 XP");
-    await expect(profile.getByRole("link", { name: "Первый след" })).toBeVisible();
+    await profile.getByRole("link", { name: "Награды", exact: true }).click();
+    await profile.getByRole("button", { name: /^Первый след/ }).click();
+    await expect(profile.locator("#reward-preview").getByRole("link", { name: /На витрин/ })).toBeVisible();
+    await profile.goto("/account");
     await expect(button(player, "Сдать локацию")).toBeEnabled();
     await expect(second.locator(".start-room")).toHaveCount(0);
     await button(second, "К поиску кодов").click();

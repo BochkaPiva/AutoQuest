@@ -1,7 +1,10 @@
+import type { ProfileLook } from "./profile-look";
+
 export type PlayerPortrait = { nickname: string; avatarVersion: string | null };
 export type PlayerHistory = {
   id: string; title: string; startsAt: string; timeZone: string;
   outcome: "finished" | "closed" | "expired" | "playing" | "disqualified";
+  coverPath?: string | null;
   xp?: number; codes?: number; riddles?: number;
 };
 export type PlayerExperienceData = { level: number } & (
@@ -18,6 +21,8 @@ export type PlayerProgression = {
 export type CrewSeason = { city: string; startsOn: string; place: number };
 export type PlayerCardData = PlayerPortrait & {
   own: boolean;
+  look?: ProfileLook;
+  lookRevision?: number;
   name: string | null;
   showName?: boolean;
   city: string;

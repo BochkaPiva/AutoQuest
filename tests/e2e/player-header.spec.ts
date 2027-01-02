@@ -18,9 +18,13 @@ test("личная обложка · редактирование, ШУМ и Н�
     await page.emulateMedia({ colorScheme: width === 320 ? "light" : "dark", reducedMotion: "reduce" });
     await page.evaluate(() => document.fonts.ready);
     await shum.locator("img").evaluate((image: HTMLImageElement) => image.decode());
-    const identity = await hero.locator(".dossier-identity").boundingBox();
+    const identity = await hero.locator("h1").boundingBox();
+    const customize = hero.getByRole("link", { name: "Оформление" });
+    const adjacent = await customize.boundingBox();
     const button = await arsenal.boundingBox();
-    expect(button!.width).toBeCloseTo(identity!.width, 0);
+    expect(adjacent!.x).toBeGreaterThan(button!.x + button!.width);
+    expect(adjacent!.y).toBeCloseTo(button!.y, 0);
+    expect(adjacent!.height).toBeGreaterThanOrEqual(44);
     expect(button!.y).toBeGreaterThan(identity!.y + identity!.height);
     for (const link of [edit, shum, arsenal]) {
       await link.click({ trial: true });
@@ -133,8 +137,8 @@ test("шапка не сдвигается при переключении ра�
     await expect(page.locator(".loading-skeleton")).toHaveCount(0);
     expect(await header(page, path === "/account")).toEqual(reference);
     if (path === "/team") {
-      await expect(page.locator(".crew-hero").getByRole("button", { name: "Настройки экипажа" })).toBeVisible();
-      await expect(page.locator(".crew-hero").getByRole("button", { name: "Уведомления" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Ваш экипаж" }).getByRole("button", { name: "Настройки экипажа" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Ваш экипаж" }).getByRole("button", { name: "Уведомления" })).toHaveCount(0);
     }
     await page.screenshot({ path: info.outputPath(path.slice(1) + "-ready.png"), scale: "css", animations: "disabled" });
   }
@@ -188,7 +192,7 @@ test("загрузка разделов · размеры до и после п�
   try {
     for (const [path, selectors] of Object.entries({
       team: [".crew-hero", ".crew-identity", ".crew-roster li:first-child"],
-      account: [".dossier-hero", ".player-profile-stats"],
+      account: ["[data-profile-hero]", ".player-profile-stats"],
       "account/settings": ["main h1", ".account-menu .player-section", ".account-menu .player-row"],
       rating: ["main h1"],
       games: [".games-toolbar"],

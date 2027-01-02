@@ -149,3 +149,6 @@
   .collection button:active .mark { transform: scale(.91) rotate(-4deg); }
   @keyframes details-in { from { opacity: .4; translate: 0 4px; } }
 }
+
+.pin { color:var(--v2-accent-text);display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:650;font-size:13px; }
+.pin:hover { text-decoration:underline; }

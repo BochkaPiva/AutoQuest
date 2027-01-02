@@ -1,5 +1,6 @@
 "use client";
 
+import ui from "./look.module.css";
 import LoadingSettings from "./settings/loading";
 import { usePathname } from "next/navigation";
 import { Bone, LoadingSkeleton } from "@/components/loading-skeleton";
@@ -17,21 +18,16 @@ export default function LoadingProfile() {
   </main>;
   return <main className="player-page" id="main">
     <LoadingSkeleton label="Загрузка профиля">
-      <div className="player-profile-grid player-profile-own">
-        <div className="dossier-hero dossier-hero-own player-panel player-hero-loading">
-          <div className="dossier-identity"><Bone className="dossier-portrait-button" /><div className="skeleton-stack">
-            <Bone className="skeleton-title" width={60} /><Bone width={38} />
-          </div><Bone className="profile-shum" /></div>
-          <div className="player-hero-actions"><Bone className="skeleton-button" /></div>
-        </div>
-        <div className="player-profile-main">
-          <div className="player-profile-progress skeleton-progress"><Bone width={17} /><Bone width={83} /></div>
-          <div className="player-profile-stats">{[1, 2, 3].map(key =>
-            <div key={key} className="skeleton-stack"><Bone width={22} className="skeleton-title" /><Bone width={42} /></div>)}
+      <div className={ui.grid}>
+        <div className={ui.hero} data-profile-hero="">
+          <div className={ui.identity}>
+            <div className={ui.orbit}><Bone className={ui.center} /></div>
+            <div className={ui.reveal}><Bone width={48} className="skeleton-title" /><Bone width={28} /></div>
           </div>
+          <div className="player-profile-stats">{[1,2,3].map(key => <Bone key={key} width={32} />)}</div>
+          <div className={ui.buttons}><Bone /><Bone /></div>
         </div>
-        <div className="player-section skeleton-section"><Bone width={24} className="skeleton-title" /><Bone className="skeleton-button" /></div>
-        <div className="player-section skeleton-section"><Bone width={24} className="skeleton-title" /><Bone className="skeleton-button" /></div>
+        <div className="skeleton-stack skeleton-section"><Bone width={35} /><Bone className="skeleton-button" /></div>
       </div>
     </LoadingSkeleton>
   </main>;

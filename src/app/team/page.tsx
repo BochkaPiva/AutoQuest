@@ -11,6 +11,8 @@ import { requirePlayer } from "@/lib/supabase/profile-session";
 import { countLabel } from "@/lib/count-label";
 import { playerHandle } from "@/lib/player-identity";
 import { teamCovers, teamPictureUrl, type TeamCreation, type TeamProfile } from "@/lib/team-moderation";
+import { accentStyle } from "@/lib/profile-look";
+import { gameCover } from "@/lib/game-covers";
 import { crewTitle, seasonTitle } from "@/lib/player-rewards";
 import { seasonLabel } from "@/lib/game-results";
 import { ApplyToTeamForm, InviteResponseForm, TeamNameForm, TeamRoleForm } from "./team-forms";
@@ -39,7 +41,7 @@ type TeamApplications = {
 };
 type CrewDetails = {
   city: string | null;
-  upcoming: { id: string; title: string; startsAt: string; timeZone: string } | null;
+  upcoming: { id: string; title: string; coverPath?: string | null; startsAt: string; timeZone: string } | null;
   outgoing: { id: string; nickname: string | null }[];
 };
 type TeamPlayerWorkspace = {
@@ -62,19 +64,20 @@ function CrewSheet({ team, details, profile, saved, players }: {
   const canManage = team.isCaptain || profile?.canManage;
   const crewRole = team.isCaptain ? "Ты капитан" : canManage ? "Ты заместитель" : "Твой экипаж";
   const crest = <span className="crew-crest" aria-hidden="true">{profile?.hasPicture
-    ? <Image src={teamPictureUrl(profile.id)} alt="" width={60} height={60} unoptimized />
+    ? <Image src={teamPictureUrl(profile.id)} alt="" width={144} height={144} unoptimized />
     : team.name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>;
   return (
-    <div className="crew-workspace">
+    <div className={`crew-workspace ${styles.club}`} style={accentStyle(profile?.accent)}>
       <div className="crew-hero">
         <Image src={cover.src} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 94vw, 1190px" preload />
         <div className={`crew-cover-heading ${styles.coverHeading}`}>
           <div className={styles.coverCrest}>{crest}</div>
           <div className={styles.coverText}>
-            <p className={styles.crewTitle}>{title ? <Link href={`/account/arsenal?tab=titles&reward=${title.id}`}>
-              <Image src={title.image} width={32} height={32} alt="" unoptimized />{title.name}
-            </Link> : "Основной экипаж"}{details?.city ? ` · ${details.city}` : ""}</p>
-            <h1>{team.name}</h1><p className="crew-cover-role">{crewRole} · {team.members.length} в составе</p>
+            <h1>{team.name}</h1>
+            <p className={styles.location}>{details?.city && <>{details.city} · </>}{crewRole}</p>
+            {title && <Link className={styles.distinction} href={`/account/arsenal?tab=titles&reward=${title.id}`}>
+              <Image src={title.image} width={30} height={30} unoptimized alt="" />{title.name}
+            </Link>}
             {profile?.motto && <p className={styles.coverMotto}>{profile.motto}</p>}
             {prize && season && <Link className={styles.seasonPrize} href={`/account/arsenal?tab=titles&reward=${prize.id}`}>
               <Image src={prize.image} width={32} height={32} alt="" unoptimized />
@@ -82,21 +85,16 @@ function CrewSheet({ team, details, profile, saved, players }: {
             </Link>}
           </div>
         </div>
-        <div className={styles.coverTools}>
-          {canManage && <TeamManagement editable={!!profile} invite={<TeamInviteSearch />}
+      </div>
+      <section className={`crew-identity ${styles.tools}`} aria-label="Ваш экипаж">
+          {canManage && <TeamManagement teamId={profile?.id} color={profile?.accent} editable={!!profile} invite={<TeamInviteSearch />}
             guest={players ? <TeamGuestInvite games={players.games} /> :
               <p className="form-note" role="alert">Не удалось загрузить список игр. <a href="/team">Повторить</a></p>}
             roles={team.isCaptain && profile && team.members.some(member => !member.isCaptain) &&
               <TeamRoleForm id={profile.id} request={randomUUID()} members={team.members.filter(member => !member.isCaptain)
                 .map(member => ({ id: member.id, nickname: member.nickname, deputy: deputies.has(member.id) }))} />}
           />}
-        </div>
-      </div>
-      <section className="crew-identity" aria-label="Ваш экипаж">
-        {crest}
-        <div><strong>{crewRole}</strong>
-          {profile?.motto && <p className="crew-motto">{profile.motto}</p>}</div>
-        <div className="crew-size"><strong>{team.members.length}</strong><span>В составе</span></div>
+          {!canManage && <Link className={styles.gamesLink} href="/games">К афише<ChevronRight size={17} /></Link>}
       </section>
       <section className="crew-section" aria-labelledby="crew-roster">
         <h2 id="crew-roster">Состав <small>{countLabel(team.members.length, "участник", "участника", "участников")}</small></h2>
@@ -123,11 +121,12 @@ function CrewSheet({ team, details, profile, saved, players }: {
             <Icon name="team" /><strong>{playerHandle(invite.nickname)}</strong><small>Ожидает</small>
           </li>)}</ul> : <p className="form-note">Приглашения недоступны.</p>}
         </>}
-        {upcoming && <><h2>Ближайшая игра</h2><Link className="crew-next" href={`/games/${upcoming.id}`}>
-          <Icon name="calendar" /><span><strong>{upcoming.title}</strong><small>{new Intl.DateTimeFormat("ru", {
+        {upcoming && <Link className={`crew-next ${styles.next}`} href={`/games/${upcoming.id}`}>
+          <Image alt="" fill sizes="(max-width: 700px) 100vw, 550px" src={gameCover(upcoming).src} />
+          <span><small>Ближайшая игра</small><strong>{upcoming.title}</strong><small>{new Intl.DateTimeFormat("ru", {
             day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: upcoming.timeZone,
           }).format(new Date(upcoming.startsAt))}</small></span><Icon name="forward" />
-        </Link></>}
+        </Link>}
       </aside>}
     </div>
   );

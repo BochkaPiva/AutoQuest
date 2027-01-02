@@ -1,0 +1,147 @@
+import { expect, test, type BrowserContext } from "@playwright/test";
+import sharp from "sharp";
+import { signInFixture } from "./fixture-session";
+
+const crew = (context: BrowserContext, url: string, role: "member" | "captain" | "deputy") =>
+  signInFixture(context, url, `crew_ui_${role}@example.test`, "local-crew-editor-only");
+
+test("Уровень · точные XP на месте имени, не сдвигают кнопки", async ({ page, context, baseURL }) => {
+  await crew(context, baseURL!, "captain");
+  await page.goto("/account");
+  const level = page.getByRole("button", { name: /^Уровень / });
+  const hero = page.getByRole("region", { name: "Игровая карточка" });
+  const details = hero.locator("[aria-hidden][id]").filter({ hasText: /Всего .* XP/ });
+  const look = hero.getByRole("link", { name: "Оформление" });
+  await expect(level).toHaveAttribute("aria-expanded", "false");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const pos = await look.boundingBox();
+    await level.click();
+    await expect(details).toHaveAttribute("aria-hidden", "false");
+    await expect(details).toHaveCSS("opacity", "1");
+    await expect(hero.getByRole("heading")).toHaveCount(0);
+    expect(await look.boundingBox()).toEqual(pos);
+    await page.keyboard.press("Escape");
+    await expect(level).toBeFocused();
+    await expect(details).toHaveAttribute("aria-hidden", "true");
+    await expect(hero.getByRole("heading")).toBeVisible();
+    await level.click();
+    await level.click();
+    await expect(level).toHaveAttribute("aria-expanded", "false");
+    await level.click();
+    await hero.getByText("Игры", { exact: true }).click();
+    await expect(level).toHaveAttribute("aria-expanded", "false");
+  }
+});
+
+test("Примерка · замок, отмена, обрыв при сохранении, повтор и просмотр со второго аккаунта", async ({ page, context, baseURL }) => {
+  await crew(context, baseURL!, "member");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const edit = "/account/arsenal?tab=backgrounds";
+  const hero = page.getByRole("region", { name: "Игровая карточка" });
+  await page.goto("/account");
+  const initial = await hero.getAttribute("data-backdrop");
+  const next = initial === "city" ? "plain" : "city";
+  await page.getByRole("link", { name: "Оформление" }).click();
+  await btn("Ирис").click();
+  await expect(btn("Сохранить")).toBeDisabled();
+  await expect(page.getByText("Откроется после первого финиша")).toBeVisible();
+  await btn("Отменить изменения").click();
+  await btn("Фон").click();
+  const scene = (id: string) => btn(id === "city" ? "Ночной город" : "Сияние");
+  await scene(next).click();
+  await context.setOffline(true);
+  try {
+    await btn("Сохранить").click();
+    await expect(page.getByText(/Нет связи|Проверь связь/)).toBeVisible();
+    await expect(scene(next)).toHaveAttribute("aria-pressed", "true");
+  } finally { await context.setOffline(false); }
+  try {
+    await btn("Сохранить").click();
+    await expect(hero).toHaveAttribute("data-backdrop", next);
+    await page.reload();
+    await expect(hero).toHaveAttribute("data-backdrop", next);
+    await context.clearCookies();
+    await crew(context, baseURL!, "captain");
+    await page.goto("/players/crew_ui_member");
+    await expect(hero).toHaveAttribute("data-backdrop", next);
+    await expect(hero).not.toContainText("XP");
+    await expect(hero.getByRole("button", { name: /^Уровень/ })).toHaveCount(0);
+    await expect(hero.getByRole("link", { name: "Оформление" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  } finally {
+    await context.clearCookies();
+    await crew(context, baseURL!, "member");
+    await page.goto(edit);
+    await btn("Фон").click();
+    await scene(initial!).click();
+    await btn("Сохранить").click();
+    await expect(hero).toHaveAttribute("data-backdrop", initial!);
+  }
+});
+
+test("Экипаж · приглашение в одно нажатие, цвет заместителю, участнику только просмотр", async ({ page, context, baseURL }) => {
+  await crew(context, baseURL!, "deputy");
+  await page.goto("/team");
+  const invite = page.getByRole("button", { name: "Пригласить", exact: true });
+  const gear = page.getByRole("button", { name: "Настройки экипажа" });
+  await invite.click();
+  await expect(page.getByRole("dialog", { name: "Пригласить игрока" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(invite).toBeFocused();
+  await gear.click();
+  await page.getByRole("button", { name: "Цвет экипажа" }).click();
+  const sheet = page.getByRole("dialog", { name: "Цвет экипажа" });
+  await expect(sheet.locator("button[aria-pressed]")).toHaveCount(5);
+  await sheet.getByRole("button", { name: "Сакура" }).click();
+  await page.keyboard.press("Escape");
+  await expect(gear).toBeFocused();
+  await context.clearCookies();
+  await crew(context, baseURL!, "member");
+  await page.goto("/team");
+  await expect(page.getByRole("heading", { name: /Состав/ })).toBeVisible();
+  await expect(gear).toHaveCount(0);
+  await expect(invite).toHaveCount(0);
+});
+
+test("Оформление требует входа", async ({ page }) => {
+  await page.goto("/account/arsenal?tab=backgrounds");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Farsenal/);
+  await expect(page.getByRole("button", { name: "Сохранить" })).toHaveCount(0);
+});
+
+test("ПК · шапка по центру над лентой, фон затухает до верхней границы", async ({ page, context, baseURL }) => {
+  await crew(context, baseURL!, "captain");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [url, portrait, feed] of [
+    ["/account", "[data-profile-hero]", ".player-profile-history"],
+    ["/team", ".crew-hero", ".crew-section"],
+  ]) {
+    await page.goto(url);
+    await expect(page.locator(".loading-skeleton")).toHaveCount(0);
+    const top = page.locator(portrait);
+    await expect(top.locator("h1")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const head = (await top.boundingBox())!;
+    const content = (await page.locator(feed).boundingBox())!;
+    expect(content.y).toBeGreaterThan(head.y + head.height);
+    expect(head.width).toBeGreaterThan(content.width);
+    expect(head.x + head.width / 2).toBeCloseTo(content.x + content.width / 2, 0);
+    const title = (await top.locator("h1").boundingBox())!;
+    expect(Math.abs(title.x + title.width / 2 - head.x - head.width / 2)).toBeLessThan(12);
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+      const { data, info } = await sharp(await top.screenshot({ scale: "css", animations: "disabled" }))
+        .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      // Sample across the top edge, including the brightest part of the halo.
+      for (let x = 1; x < info.width; x += 8) {
+        for (let ch = 0; ch < 3; ch++) {
+          expect(Math.abs(data[x * info.channels + ch] - data[ch])).toBeLessThanOrEqual(3);
+        }
+      }
+    }
+  }
+});

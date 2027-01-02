@@ -341,8 +341,14 @@ export type Database = {
 "revoke_city_commander":
 { Args: { "assigned_at": string,"city": string,"commander": string,"reason": string,"request_id": string }; Returns: string
                            },
+"save_player_look":
+{ Args: { "p_accent": string,"p_backdrop": string,"p_pins": (string)[],"p_revision": number }; Returns: number
+                           },
 "save_player_profile":
 { Args: { "p_city": string,"p_edit_name"?: boolean,"p_name"?: string,"p_nickname": string }; Returns: undefined
+                           },
+"save_team_accent":
+{ Args: { "p_accent": string,"p_previous": string,"p_team": string }; Returns: string
                            },
 "season_player_ranking":
 { Args: { "city"?: string,"season_start"?: string }; Returns: Json
