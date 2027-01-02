@@ -11,9 +11,8 @@ import { avatarUrl, defaultPortrait, type PlayerCardData } from "@/lib/player-ca
 import { normalizeHandle, type PlayerCity } from "@/lib/player-identity";
 import { CityPicker } from "../setup/city-picker";
 import { savePlayerCard, type EditFeedback } from "./actions";
+import { AvatarCrop, centered, cropPicture, previewStyle, type Picture } from "./avatar-crop";
 
-type Crop = { url: string; width: number; height: number };
-type Point = { x: number; y: number };
 type SubmittedFeedback = EditFeedback & { submittedHandle?: string | null };
 
 function loadedPicture(url: string) {
@@ -25,35 +24,22 @@ function loadedPicture(url: string) {
   });
 }
 
-async function cropPicture(picture: Crop, scale: number, position: Point) {
-  const source = await loadedPicture(picture.url);
-  const side = Math.min(source.naturalWidth, source.naturalHeight) / scale;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 320;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error();
-  context.drawImage(source, (source.naturalWidth - side) * position.x, (source.naturalHeight - side) * position.y,
-    side, side, 0, 0, 320, 320);
-  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error()), "image/webp", .9));
-}
-
 export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardData; cities: PlayerCity[]; homeCity: string }) {
   const [nickname, setNickname] = useState(card.nickname);
   const [name, setName] = useState(card.name ?? "");
   const [showName, setShowName] = useState(Boolean(card.showName));
   const [city, setCity] = useState(homeCity);
   const [picker, setPicker] = useState(false);
-  const [picture, setPicture] = useState<Crop | null>(null);
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const [draft, setDraft] = useState<Picture | null>(null);
+  const uploads = useRef({ token: 0, urls: new Set<string>() });
   const [removed, setRemoved] = useState(false);
-  const [scale, setScale] = useState(1);
-  const [position, setPosition] = useState<Point>({ x: .5, y: .5 });
   const [photoError, setPhotoError] = useState("");
   const [lookup, setLookup] = useState<{ handle: string; state: "available" | "taken" | "error" }>();
   const [retry, setRetry] = useState(0);
   const cityButton = useRef<HTMLButtonElement>(null);
   const photoSheet = useRef<HTMLDialogElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
-  const drag = useRef<{ start: Point; focus: Point } | null>(null);
   const handle = normalizeHandle(nickname);
   const changing = handle !== card.nickname;
   const status = !handle ? "invalid" : !changing ? "same" : lookup?.handle === handle ? lookup.state : "waiting";
@@ -63,17 +49,32 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
 
   const [feedback, action, pending] = useActionState(async (previous: SubmittedFeedback, form: FormData): Promise<SubmittedFeedback> => {
     if (picture) {
-      try { form.set("photo", await cropPicture(picture, scale, position), "avatar.webp"); }
+      try { form.set("photo", await cropPicture(picture), "avatar.webp"); }
       catch { return { field: "avatar", error: "Не удалось обрезать фото. Выбери другое изображение." }; }
     }
     try { return { ...await savePlayerCard(previous, form), submittedHandle: normalizeHandle(form.get("nickname")) }; }
     catch (error) { unstable_rethrow(error); return { error: "Связь пропала. Изменения остались на экране." }; }
   }, {});
 
+  const sourceUrl = draft?.url !== picture?.url ? draft?.url : undefined;
+  const acceptedUrl = picture?.url;
   useEffect(() => {
-    if (!picture) return;
-    return () => URL.revokeObjectURL(picture.url);
-  }, [picture]);
+    const active = uploads.current.urls;
+    for (const url of active) {
+      if (url !== acceptedUrl && url !== sourceUrl) {
+        URL.revokeObjectURL(url);
+        active.delete(url);
+      }
+    }
+  }, [acceptedUrl, sourceUrl]);
+  useEffect(() => {
+    const state = uploads.current;
+    return () => {
+      state.token++;
+      state.urls.forEach(url => URL.revokeObjectURL(url));
+      state.urls.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!handle || !changing) return;
@@ -91,20 +92,21 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
     return () => { window.clearTimeout(timer); request.abort(); };
   }, [handle, changing, retry]);
 
-  async function choosePhoto(file: File | undefined) {
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) { setPhotoError("Выбери изображение до 8 МБ."); return; }
+  async function choosePhoto(file?: File) {
+    const token = ++uploads.current.token;
+    if (file && file.size > 8 * 1024 * 1024) { setPhotoError("Выбери изображение до 8 МБ."); return; }
     setPhotoError("");
-    const url = URL.createObjectURL(file);
+    if (!file && picture) { setDraft(picture); return; }
+    const url = file ? URL.createObjectURL(file) : avatarUrl(card);
     try {
       const image = await loadedPicture(url);
-      setPicture({ url, width: image.naturalWidth, height: image.naturalHeight });
-      setRemoved(false);
-      setScale(1);
-      setPosition({ x: .5, y: .5 });
+      if (uploads.current.token !== token) { if (file) URL.revokeObjectURL(url); return; }
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error();
+      if (file) uploads.current.urls.add(url);
+      setDraft({ url, width: image.naturalWidth, height: image.naturalHeight, frame: centered });
     } catch {
-      URL.revokeObjectURL(url);
-      setPhotoError("Не удалось открыть фото. Попробуй JPEG, PNG или WebP.");
+      if (file) URL.revokeObjectURL(url);
+      if (uploads.current.token === token) setPhotoError("Не удалось открыть фото. Попробуй JPEG, PNG или WebP.");
     }
   }
 
@@ -115,43 +117,16 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
     error: "Не удалось проверить ник", waiting: "Проверяем никнейм…",
   }[status];
   const nickError = Boolean(fieldError) || status === "taken" || status === "error" || status === "invalid";
-  const ratio = picture ? picture.width / picture.height : 1;
-  const wide = Math.max(ratio, 1) * scale;
-  const tall = Math.max(1 / ratio, 1) * scale;
 
   return <div className={ui.personal}>
     <form action={action} aria-busy={pending} className="player-panel player-form" onReset={(event) => event.preventDefault()}>
       <div className="dossier-editor-photo">
-        <div className="dossier-crop" data-active={Boolean(picture)} tabIndex={picture ? 0 : undefined}
-          aria-label={picture ? "Кадрирование фото, положение меняется стрелками" : undefined}
-          onKeyDown={(event) => {
-            if (!picture || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-            event.preventDefault();
-            const dx = event.key === "ArrowLeft" ? .05 : event.key === "ArrowRight" ? -.05 : 0;
-            const dy = event.key === "ArrowUp" ? .05 : event.key === "ArrowDown" ? -.05 : 0;
-            const clamp = (value: number) => Math.min(1, Math.max(0, value));
-            setPosition((previous) => ({ x: wide > 1 ? clamp(previous.x + dx) : .5, y: tall > 1 ? clamp(previous.y + dy) : .5 }));
-          }}
-          onPointerDown={(event) => {
-            if (!picture) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            drag.current = { start: { x: event.clientX, y: event.clientY }, focus: position };
-          }}
-          onPointerMove={(event) => {
-            if (!drag.current) return;
-            const edge = event.currentTarget.clientWidth;
-            const clamp = (x: number) => Math.min(1, Math.max(0, x));
-            const { start, focus } = drag.current;
-            setPosition({
-              x: wide > 1 ? clamp(focus.x - (event.clientX - start.x) / (edge * (wide - 1))) : .5,
-              y: tall > 1 ? clamp(focus.y - (event.clientY - start.y) / (edge * (tall - 1))) : .5,
-            });
-          }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+        <button className="dossier-crop" type="button" aria-label="Открыть меню фото"
+          aria-haspopup="dialog" disabled={pending} onClick={() => photoSheet.current?.showModal()}>
           <Image unoptimized draggable={false} src={photoUrl} width={160} height={160} alt="Предпросмотр фото"
-            style={picture ? { width: `${100 * wide}%`, height: `${100 * tall}%`,
-              left: `${-100 * (wide - 1) * position.x}%`, top: `${-100 * (tall - 1) * position.y}%` } : undefined} />
-        </div>
-        <button className="player-button player-button-secondary" type="button" aria-haspopup="dialog"
+            style={picture ? previewStyle(picture) : undefined} />
+        </button>
+        <button disabled={pending} className="player-button player-button-secondary" type="button" aria-haspopup="dialog"
           onClick={() => photoSheet.current?.showModal()}>Изменить фото</button>
         <input ref={photoInput} hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif"
           onChange={(event) => {
@@ -162,9 +137,6 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
             event.target.value = "";
           }} />
       </div>
-      {picture && <label className="dossier-zoom">Приближение
-        <input type="range" min="1" max="3" step=".05" value={scale} onChange={(event) => setScale(Number(event.target.value))} />
-      </label>}
       {photoError && <p className="form-note error" role="alert">{photoError}</p>}
       <input type="hidden" name="avatar-mode" value={picture ? "replace" : removed ? "remove" : "keep"} />
       <input type="hidden" name="city" value={city} />
@@ -196,12 +168,18 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
         {pending ? "Сохраняем…" : "Сохранить изменения"}
       </button>
     </form>
+    {draft && <AvatarCrop source={draft} cancel={() => setDraft(null)} accept={value => {
+      setPicture(value); setRemoved(false); setDraft(null); setPhotoError("");
+    }} />}
     <PlayerDialog title="Фотография" dialog={photoSheet}>
       <button type="button" className="player-button player-button-primary player-button-wide"
         onClick={() => photoInput.current?.click()}>Выбрать фото</button>
+      {(picture || (card.avatarVersion && !removed)) && <button type="button"
+        className="player-button player-button-secondary player-button-wide"
+        onClick={() => { photoSheet.current?.close(); void choosePhoto(); }}>Изменить кадр</button>}
       {(picture || (card.avatarVersion && !removed)) && <button type="button" className="player-button player-button-danger player-button-wide"
         onClick={() => {
-          setPicture(null); setRemoved(Boolean(card.avatarVersion)); setPhotoError("");
+          uploads.current.token++; setPicture(null); setRemoved(Boolean(card.avatarVersion)); setPhotoError("");
           photoSheet.current?.close();
         }}>Удалить фото</button>}
     </PlayerDialog>

@@ -62,7 +62,6 @@
     @keyframes menu-in { from {opacity:0;transform:translateY(var(--enter)) scale(.86);} }
   }
 }
-.saved { margin-top: 12px; }
 .memberXp { justify-self: end; white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }
 span.memberXp > small { display: inline; }
 .guestGames { list-style: none; margin: 0; padding: 0; }
@@ -348,7 +347,7 @@ span.memberXp > small { display: inline; }
 .tools > :global(.skeleton-bone) { width:50%;height:48px; }
 .sheetBody .tintLabel { text-align:center; margin:10px 0 20px; }
 .tintSave { width:100%; }
-.sheetBody [data-crew-colors] { grid-template-columns:repeat(5,1fr); }
+.sheetBody [data-crew-colors] { grid-template-columns:repeat(auto-fit,minmax(44px,1fr));row-gap:8px; }
 .club :global(.crew-side) { grid-area:auto; grid-row:3; padding:0;background:none;margin:0; }
 .club :global(.crew-section) { grid-area:auto;margin:4px 0 0;min-width:0; }
 .club :global(.crew-section) h2 { margin:0 0 6px; }

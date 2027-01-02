@@ -88,6 +88,7 @@ export function Portrait({ player, experience, pins, mode, identity }: PortraitP
 
   const photo = <PlayerAvatar player={player} size={160} className={ui.photo} />;
   return <div className={ui.identity} data-open={open || undefined}>
+    <div aria-hidden="true" className={ui.scene} data-portrait-scene="" />
     <div className={ui.orbit} data-count={pins.length}>
       <div className={ui.center}>
         <svg className={ui.ring} viewBox="0 0 128 128" aria-hidden="true">
@@ -107,7 +108,7 @@ export function Portrait({ player, experience, pins, mode, identity }: PortraitP
         const medal = playerMedals.find(item => item.id === id);
         if (!medal) return null;
         const icon = <Image width={72} height={72} alt="" src={medal.image} unoptimized />;
-        return <div className={ui.charm} key={id}>
+        return <div className={ui.charm} key={id} data-medal={id}>
           {mode === "preview" ? icon :
             <MedalViewer medal={medal} triggerClass={ui.charmPress} label={medal.name}
               material={tierNames[medal.tier]} action={mode === "own" &&

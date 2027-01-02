@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { SelectField } from "@/components/select-field";
 
 import Image from "next/image";
@@ -223,7 +224,7 @@ function MessageComposer({ game, workspace, initial, initialRecipient, hint, can
             onChange={event => setSendToTelegram(event.target.checked)} />
         </label>}
         {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
-        {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
+        {feedback.notice && <SuccessToast message={feedback.notice} event={feedback} />}
         <button type="submit" className="button primary" name="action" value="announce"
           disabled={!connected || pending || !message.trim() || (audience !== "all" && !target) || (audience !== "stage" && !recipients)}>
           <Icon name={isHint ? "light" : "message"} />{pending ? "Отправляем…" : "Отправить"}
@@ -361,7 +362,7 @@ function GameControl({ game, workspace, connected, onLaunched }: {
       </dl>
     </div>
     {!confirmFinish && !confirmStart && feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
-    {feedback.notice && <p className="visually-hidden" role="status">{feedback.notice}</p>}
+    {feedback.notice && <SuccessToast message={feedback.notice} event={feedback} />}
   </aside>;
 }
 

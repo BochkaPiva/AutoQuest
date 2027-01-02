@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { useEffect, useState } from "react";
 import { Check, Search } from "lucide-react";
 import { PlayerMark } from "@/components/player-mark";
@@ -107,7 +108,7 @@ export function TeamInviteSearch() {
     </div>
     <div className={styles.inviteFooter}>
       {feedback.error && <p className="form-note error" role="alert">{feedback.error}</p>}
-      {feedback.notice && <p className="form-note success" role="status">{feedback.notice}</p>}
+      {feedback.notice && <SuccessToast message={feedback.notice} event={feedback} />}
       <button className="button primary" disabled={!selected || sending}>{sending ? "Отправляем…" : "Отправить приглашение"}</button>
     </div>
   </form>;

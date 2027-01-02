@@ -1,5 +1,5 @@
 import { ProfileSettings } from "../profile-settings";
-import { accentStyle, backdropKeys, rewardScenes } from "@/lib/profile-look";
+import { accentStyle, adminBackdrops, backdropKeys, rewardScenes } from "@/lib/profile-look";
 import Link from "next/link";
 import { LookEditor } from "./look-editor";
 import { ThemeControl } from "@/components/theme-control";
@@ -63,7 +63,7 @@ export default async function Arsenal({ searchParams }: { searchParams: Promise<
   const active = query.tab === "backgrounds" || query.tab === "titles" ? query.tab : "medals";
   if (active === "backgrounds") return <ProfileSettings appearance accent={card?.look?.accent}>
     {card?.own && !result.error ? <LookEditor medals={query.panel === "medals"} pinId={query.pin}
-      scene={backdropKeys.find(key => key === query.scene && rewardScenes[key])}
+      scene={backdropKeys.find(key => key === query.scene && (!adminBackdrops.includes(key) || card.progression?.adminThemes === 1))}
       card={{ nickname: card.nickname, avatarVersion: card.avatarVersion, progression: card.progression,
         experience: card.experience, look: card.look, lookRevision: card.lookRevision }} />
       : <div className="player-panel" role="alert">Оформление пока недоступно.

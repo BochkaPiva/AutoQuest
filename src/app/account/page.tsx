@@ -1,3 +1,4 @@
+import { SuccessToast } from "@/components/success-toast";
 import { accentStyle } from "@/lib/profile-look";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -35,7 +36,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     {data && !card?.error ? <div className={`player-profile-own ${ui.grid}`} style={accentStyle(data.look?.accent)}>
       <ProfileBanner data={data} shum={{ preferences: notices, available: telegramBotReady() }} />
       <div className={ui.summary}>
-        {query.saved === "1" && <p className="player-saved" role="status">Профиль сохранён</p>}
+        {query.saved === "1" && <SuccessToast consume="saved" message="Профиль сохранён" />}
         <ProfileHighlights data={data} />
         <ProfileHistory data={data} />
       </div>

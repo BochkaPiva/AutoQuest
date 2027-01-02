@@ -227,8 +227,6 @@ a.dossier-tile:hover { background: var(--color-surface-hover); }
 .dossier-photo-options { display: grid; gap: 6px; }
 .dossier-photo-label { cursor: pointer; }
 .dossier-photo-label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-.dossier-zoom { display: grid; font-size: .85rem; gap: 2px; max-width: 320px; }
-.dossier-zoom input { width: 100%; min-height: 37px; accent-color: var(--accent); }
 .dossier-editor .entry-input, .dossier-editor .entry-control { color: var(--ink); }
 .dossier-option { display: flex; gap: 8px; align-items: center; min-height: 44px; color: var(--subtle); }
 .dossier-option input { width: 17px; height: 17px; accent-color: var(--accent); }

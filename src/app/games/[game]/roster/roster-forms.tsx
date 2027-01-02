@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { useDialogMotion } from "@/components/use-dialog-motion";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
@@ -13,7 +14,7 @@ import { answerGuest, inviteGuestToGame, saveRoster, type RosterFeedback } from 
 
 function Feedback({ state }: { state: RosterFeedback }) {
   if (state.error) return <p className="form-note error" role="alert">{state.error}</p>;
-  if (state.notice) return <p className="form-note success" role="status">{state.notice}</p>;
+  if (state.notice) return <SuccessToast message={state.notice} event={state} />;
   return null;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { AdminFactor } from "./admin-factor";
 import { ControlDialog } from "./control-interactions";
@@ -39,6 +40,6 @@ export function ModerationForm({ request, target, action, label, title = label, 
             disabled={pending || reason && text.trim().length < 3}>{pending ? "Сохраняем…" : confirm}</button></div>
       </form>
     </ControlDialog>
-    {state.notice && <span className="sr-only" role="status">{state.notice}</span>}
+    {state.notice && <SuccessToast message={state.notice} event={state} />}
   </>;
 }

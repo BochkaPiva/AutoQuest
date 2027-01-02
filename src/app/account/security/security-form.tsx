@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { AuthenticatorCode } from "@/components/authenticator-code";
 import { SelectField } from "@/components/select-field";
 import { useDialogMotion } from "@/components/use-dialog-motion";
@@ -52,11 +53,13 @@ export function SecurityForm({ factors, next, arrival }: { factors: { id: string
             <code className="security-key">{showKey ? enrollment.secret : "•••• •••• •••• ••••"}</code>
           </button>
           <button type="button" className="icon-button" aria-label="Скопировать ключ" onClick={async () => {
+            setCopyStatus("");
             try { await navigator.clipboard.writeText(enrollment.secret); setCopyStatus("Ключ скопирован."); }
             catch { setCopyStatus("Покажите ключ и скопируйте вручную."); }
           }}><Copy size={17} /></button>
         </div>
-        {copyStatus && <p className="form-note" role="status">{copyStatus}</p>}
+        {copyStatus === "Ключ скопирован." ? <SuccessToast message={copyStatus} onDismiss={() => setCopyStatus("")} /> :
+          copyStatus && <p className="form-note" role="status">{copyStatus}</p>}
       </div>
       <input type="hidden" name="factor" value={enrollment.id} />
     </> : factors.length > 1 ? <SelectField label="Аутентификатор" name="factor" required

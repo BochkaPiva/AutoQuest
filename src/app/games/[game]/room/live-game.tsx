@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { useDialogMotion } from "@/components/use-dialog-motion";
 import { StoryInventory } from "@/components/story-inventory";
 import { RoomStandings } from "@/components/live-standings";
@@ -152,6 +153,7 @@ function StageResponseForm({ draftKey, numeric, kind, pending, expired, offline,
 function PointCard({ point, heading, expanded, continueToCodes }: {
   point: StagePoint; heading: Ref<HTMLHeadingElement>; expanded: boolean; continueToCodes: () => void;
 }) {
+  const [insideMap, setInsideMap] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const coordinates = point.lat !== null && point.lng !== null
     ? { latitude: point.lat.toFixed(6), longitude: point.lng.toFixed(6) } : null;
@@ -167,6 +169,8 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
 
   async function copyCoordinates() {
     if (!display) return;
+    setInsideMap(!!mapDialog.current?.open);
+    setCopyStatus("");
     try {
       await navigator.clipboard.writeText(display);
       setCopyStatus("Координаты скопированы.");
@@ -193,7 +197,9 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
       <Icon name="paste" />Координаты
     </button>}
     {!expanded && !hasMapLinks && !display && <p className="form-note">{point.label}</p>}
-    <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
+    {copyStatus === "Координаты скопированы." ?
+      !insideMap && <SuccessToast message={copyStatus} onDismiss={() => setCopyStatus("")} /> :
+      copyStatus && <p className="form-note" role="status">{copyStatus}</p>}
     {expanded && <p className="form-note">Перед движением передайте телефон штурману.</p>}
     {expanded && <button className="button secondary room-point-continue" type="button" onClick={continueToCodes}>
       <Icon name="arrow" />К поиску кодов</button>}
@@ -211,7 +217,9 @@ function PointCard({ point, heading, expanded, continueToCodes }: {
       </a>}
       </div>
       {display && <button type="button" className="button secondary" onClick={copyCoordinates}><Icon name="paste" />Скопировать координаты</button>}
-      <p className={copyStatus ? "form-note" : "visually-hidden"} role="status">{copyStatus}</p>
+      {copyStatus === "Координаты скопированы." ?
+      insideMap && <SuccessToast message={copyStatus} onDismiss={() => setCopyStatus("")} /> :
+      copyStatus && <p className="form-note" role="status">{copyStatus}</p>}
       <button type="button" className="button secondary" onClick={() => mapDialog.current?.close()}>Закрыть</button>
     </dialog>
   </section>;

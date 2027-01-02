@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import Link from "next/link";
 import { SelectField } from "@/components/select-field";
 import { WorkspaceLink } from "@/components/workspace-transition";
@@ -26,7 +27,7 @@ const teamActions: CityAction[] = ["grant_author", "revoke_author", "grant_opera
 function Feedback({ state, onVerified }: { state: Awaited<ReturnType<typeof changeCityAccess>>; onVerified?: () => void }) {
   return state.mfa ? <AdminFactor destination={destination} automatic onVerified={onVerified} />
     : state.error ? <p className="form-note error" role="alert">{state.error}</p>
-    : state.notice ? <p className="form-note success" role="status">{state.notice}</p> : null;
+    : state.notice ? <SuccessToast message={state.notice} event={state} /> : null;
 }
 
 export function CityList({ cities, selected }: { cities: City[]; selected?: string }) {

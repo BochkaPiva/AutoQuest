@@ -1,3 +1,4 @@
+import { SuccessToast } from "@/components/success-toast";
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -112,7 +113,7 @@ function CrewSheet({ team, details, profile, saved, players }: {
             ))}
           </ul>
         </div>
-        {canManage && saved && <p className={`form-note success ${styles.saved}`} role="status">Карточка сохранена.</p>}
+        {canManage && saved && <SuccessToast consume="card" message="Карточка сохранена." />}
       </section>
       {(upcoming || (team.isCaptain && (!details || details.outgoing.length > 0))) && <aside className="crew-side">
         {team.isCaptain && (!details || details.outgoing.length > 0) && <>
