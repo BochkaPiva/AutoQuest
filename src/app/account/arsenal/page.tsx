@@ -61,7 +61,7 @@ export default async function Arsenal({ searchParams }: { searchParams: Promise<
   return <main id="main" className={`player-page ${styles.arsenal}`}>
     <div className={styles.theme}><ThemeControl /></div>
     <h1>Награды</h1>
-    <nav className={`${styles.tabs} mz-segments`} aria-label="Награды">
+    <nav className={`${styles.tabs} mz-choices`} aria-label="Награды">
       {options.map(([value, name]) => <Link key={value} href={`/account/arsenal?tab=${value}`}
         scroll={false} aria-current={active === value ? "page" : undefined}><span>{name}</span></Link>)}
     </nav>

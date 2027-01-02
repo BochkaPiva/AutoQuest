@@ -30,7 +30,7 @@ export default async function Settings() {
           {Boolean(workspace?.cities.length) &&
             <PlayerRow workspace href="/operations/builder" icon={CalendarDays} title="Конструктор игр" detail="Черновики и маршруты" />}
           {canDispatch &&
-            <PlayerRow workspace href="/operations" icon={Flag} title="Диспетчерская" detail="Запуски, связь и журнал" />}
+            <PlayerRow workspace href="/operations" icon={Flag} title="Диспетчерская" detail="Управление текущими играми" />}
           {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
             <PlayerRow workspace href="/operations/admin" icon={SettingsIcon}
               title={administration?.owner ? "Командование" : "Управление городами"} detail="Города и права доступа" />}

@@ -48,12 +48,17 @@ test("афиша · фильтры без движения, экономия т�
   }));
   await page.goto("/games");
   await expect(page.locator("html")).toHaveAttribute("data-economy", "");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => Array.from(document.fonts).filter(face => face.status === "loaded")
+    .map(face => face.family))).not.toContain("Inter Variable");
   const filters = page.locator(".game-filters");
   await filters.getByRole("button", { name: "Активные" }).click();
   await expect(page).toHaveURL(/status=live/);
   await filters.getByRole("button", { name: "Ближайшие" }).click();
   await expect(page).toHaveURL(/status=upcoming/);
-  expect(await filters.evaluate(el => getComputedStyle(el, "::before").transitionDuration)).toBe("0s");
+  const selected = filters.locator('button[aria-pressed="true"] span');
+  await expect(selected).toHaveCSS("transition-duration", "0s");
+  await expect(selected).toHaveCSS("background-color", "rgb(217, 255, 67)");
   const poster = page.locator(".game-card").first();
   const href = await poster.locator("a").getAttribute("href");
   await poster.click({ position: { x: 42, y: 80 } });
@@ -70,4 +75,41 @@ test("уведомления · пояснение открывается с к�
   await summary.press("Space");
   await expect(details).toHaveJSProperty("open", false);
   await expect(page.locator("#notice-settings").getByRole("switch").first()).toBeVisible();
+});
+
+test("конструктор · поиск с клавиатуры, возврат к списку и фокусу", async ({ page }) => {
+  await page.goto("/operations/builder");
+  const rows = page.locator(".builder-index-list li");
+  const trigger = page.getByRole("button", { name: "Поиск по играм" });
+  await expect(trigger).toBeVisible();
+  const total = await rows.count();
+  const input = page.getByRole("searchbox", { name: "Найти игру" });
+  await page.keyboard.press("/");
+  await expect(input).toBeFocused();
+  await input.fill("АбвгдНетТакогоНазвания");
+  await expect(page.getByText(/Совпадений нет/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(rows).toHaveCount(total);
+  await trigger.click();
+  await expect(input).toHaveValue("");
+  await input.fill("оМсК");
+  await expect(rows.first()).toContainText("Омск");
+  await page.getByRole("button", { name: "Закрыть поиск" }).click();
+  await expect(rows).toHaveCount(total);
+});
+
+test("награды · повторный выбор меняет описание и сохраняется после перезагрузки", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/arsenal?tab=medals&reward=first-trace");
+  const podium = page.getByRole("button", { name: /^Подиум/ });
+  const title = page.locator("#reward-preview h2");
+  await podium.click();
+  await expect(title).toHaveText("Подиум");
+  await page.getByRole("button", { name: /^Первое место/ }).click();
+  await podium.click();
+  await expect(podium).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(title).toHaveText("Подиум");
+  await expect(title).toBeInViewport();
 });

@@ -16,7 +16,7 @@ body:has(.dispatch-shell) .bottom-nav { display: none; }
   --ink: light-dark(#14161b, #f4f4f2);
   --subtle: light-dark(#4a505b, #a2a5ab);
   --control: light-dark(#e4e6ea, #222428);
-  --font-interface: "Inter Variable", Arial, sans-serif;
+  --font-interface: var(--font-player);
   --font-display: var(--font-interface);
   min-height: 100dvh;
   background: light-dark(#f4f5f7, #101113);

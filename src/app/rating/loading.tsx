@@ -5,8 +5,10 @@ export default function LoadingRating() {
   return <main className={`frame inner ${styles.rating}`} id="main">
     <header className={styles.title}><h1>Рейтинг</h1><Bone width={30} /></header>
     <LoadingSkeleton label="Загрузка рейтинга">
-      <div className={styles.tabs}><Bone width={22} /><Bone width={20} /></div>
-      <div className={styles.scope}><Bone width={30} /><Bone width={6} /></div>
+      <div className={styles.filters}>
+        <div className={styles.tabs}><Bone width={22} /><Bone width={20} /></div>
+        <div className={styles.scope}><Bone width={30} /><Bone width={6} /></div>
+      </div>
       <div className={styles.board}>
         <div className={styles.heading}><Bone width={38} className="skeleton-title" /></div>
         <div className={styles.skeletonRows}>

@@ -687,18 +687,52 @@ button.builder-file-open { cursor: pointer; }
   font-variant-numeric: tabular-nums;
   color: var(--subtle);
 }
+.draft-library header { position: relative; min-height: 48px; margin-bottom: 6px; }
+.draft-library header[data-searching] :is(h2,[role=status]) { opacity: 0; }
 .draft-search {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding-inline: 14px 4px;
-  background: var(--surface);
+  gap: 8px;
+  padding-inline: 0;
   color: var(--subtle);
-  border-radius: 13px;
-  box-shadow: inset 0 0 0 1px var(--edge-light);
-  margin-bottom: 12px;
+  border-radius: 14px;
 }
-.draft-search:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+.draft-search > svg, .draft-search input { opacity: 0; pointer-events: none; }
+.draft-search > svg { flex: none; }
+.draft-search .builder-icon {
+  position: absolute;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  outline-offset: -3px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.draft-search button svg { grid-area: 1 / 1; }
+.draft-search button svg:last-child, [data-searching] .draft-search button svg:first-child { scale: .64; opacity: 0; rotate: -35deg; }
+[data-searching] .draft-search button svg:last-child { scale: 1; opacity: 1; rotate: 0deg; }
+[data-searching] .draft-search {
+  width: 100%;
+  padding-inline: 12px 44px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-searching] .draft-search > svg, [data-searching] .draft-search input { opacity: 1; pointer-events: auto; }
+[data-searching] .draft-search:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+@media (prefers-reduced-motion:no-preference) {
+  .draft-library header :is(h2,[role=status]) { transition: opacity 115ms 85ms; }
+  .draft-library header[data-searching] :is(h2,[role=status]) { transition-delay: 0ms; }
+  .draft-search { transition: width 245ms var(--ease-settle), padding 245ms var(--ease-settle), background 150ms; }
+  .draft-search input, .draft-search > svg { transition: opacity 80ms; }
+  [data-searching] .draft-search input, [data-searching] .draft-search > svg { transition: opacity 130ms 95ms; }
+  .draft-search button svg { transition: rotate 200ms var(--ease-settle), opacity 120ms, scale 200ms var(--ease-release); }
+}
 .builder-index .draft-search input[type=search] {
   min-width: 0;
   flex: 1;
@@ -720,25 +754,6 @@ button.builder-file-open { cursor: pointer; }
 .builder-index-list small { font-size: .82rem; margin-top: 3px; }
 .builder-index-list a > svg { color: var(--subtle); }
 .builder-index .builder-state { font-size: 12px; }
-.builder-game-kind > div {
-  position: relative;
-  isolation: isolate;
-  border-radius: 14px;
-  background: light-dark(#e8ebef,#0e0f12);
-}
-.builder-game-kind > div::before {
-  content: "";
-  position: absolute;
-  inset: 4px auto 4px 4px;
-  width: calc(50% - 6px);
-  border-radius: 10px;
-  background: light-dark(white,#2b2e34);
-  box-shadow: 0 1px 5px #0001, inset 0 1px var(--edge-light);
-}
-.builder-game-kind > div:has([value="prequel"]:checked)::before { translate: calc(100% + 4px); }
-.builder-game-kind input:checked + span { background: transparent; color: var(--accent); }
-.builder-game-kind span { font-size: 14px; }
-
 .builder-app .builder-stage-list li { position: relative; }
 .builder-app .builder-stage-list [data-dragging] { opacity: .48; }
 .builder-app .builder-stage-list [data-insert]::after {
@@ -828,8 +843,7 @@ button.builder-file-open { cursor: pointer; }
 @media (prefers-reduced-motion:no-preference) {
   .builder-rail { transition: width 240ms var(--ease-settle), box-shadow 230ms; }
   .builder-rail > a, .builder-index-list li, .builder-stage-open { transition: background-color 140ms, color 140ms; }
-  .builder-game-kind > div::before { transition: translate 260ms var(--ease-release); }
-  .builder-game-kind span { transition: color 175ms; }
+  .builder-game-kind span { transition: color 145ms, background-color 145ms; }
   .builder-index-list svg { transition: translate 180ms var(--ease-standard), color 140ms; }
   .builder-shum[open] > p { animation: mz-tip 205ms var(--ease-settle); transform-origin: right top; }
   @keyframes mz-tip { from { opacity: 0; scale: .94; translate: 0 -4px; } }

@@ -12,17 +12,27 @@ function clockText(seconds: number) {
   ].map((part) => String(part).padStart(2, "0")).join(":");
 }
 
+export function VerificationMark({ state }: { state: "pending" | "confirmed" }) {
+  return <svg className="verification-mark" data-state={state} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5" pathLength="1" />
+    {state === "confirmed" && <path d="m7.75 12.25 2.75 2.75 5.75-6" pathLength="1" />}
+  </svg>;
+}
+
 export function GameTimer({ seconds, duration }: { seconds: number | null; duration?: number }) {
   return <section className="game-timer" aria-label="Таймер игры">
     <span>До конца игры</span>
-    <div role="timer" aria-label={seconds === null ? "Синхронизация таймера" : undefined}>{seconds === null ? "–:–:–" : clockText(seconds)}</div>
+    <div role="timer" aria-label={seconds === null ? "Синхронизация таймера" : undefined}>{seconds === null ? "–:–:–" : !duration ? clockText(seconds) :
+      clockText(seconds).split("").map((digit, position) => digit === ":" ? ":" :
+        <span className="time-place" key={position}><span key={digit}>{digit}</span></span>)}</div>
     {duration && seconds !== null && <svg className="game-dial" aria-hidden="true" viewBox="0 0 64 64" fill="none">
       <circle cx="32" cy="32" r="28" stroke="var(--line)" strokeWidth="4" />
       <circle cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="4" pathLength="100"
         strokeDasharray="100" strokeDashoffset={100 * (1 - Math.min(1, Math.max(0, seconds / duration)))}
         transform="rotate(-90 32 32)" />
       <circle cx="32" cy="32" r="21" stroke="var(--subtle)" strokeWidth="3" pathLength="60" strokeDasharray=".6 4.4" />
-      <path d="M32 20v12l8 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M32 18v14l9 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
     </svg>}
   </section>;
 }

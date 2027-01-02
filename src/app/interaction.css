@@ -21,18 +21,6 @@
   .nav-guide[aria-current]::after { scale: 1; }
   .header-actions .header-profile { border-radius: 99px; padding-inline: 18px; }
 }
-@media (max-width: 899px) {
-  .bottom-nav.bottom-nav-v2 {
-    background: light-dark(#fcfcfd, #16181c);
-    backdrop-filter: none;
-    border-color: var(--edge-light);
-  }
-  .bottom-nav-v2 .bottom-nav-slider::before {
-    background: color-mix(in srgb, var(--accent) 9%, transparent);
-    box-shadow: none;
-    border-radius: 19px;
-  }
-}
 .header-utility, .player-row-icon, .player-row-end, .mz-back > svg,
 .player-row-end svg, .notification-actions button { transition: color 140ms, background-color 140ms; }
 .header-utility, .player-shell-icon { border-radius: 50%; }
@@ -41,7 +29,7 @@ button:disabled, input:disabled { cursor: not-allowed; }
 :is(.player-button, .builder-primary, .builder-secondary, .builder-danger, .entry-action) {
   border-radius: var(--radius-control);
 }
-.player-stack:has(.player-row), .player-panel.notice-settings {
+.player-panel.notice-settings {
   box-shadow: inset 0 0 0 1px var(--edge-light);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -144,60 +132,15 @@ button:disabled, input:disabled { cursor: not-allowed; }
   .player-dialog, .theme-options, .player-button, .button { transition: none; }
 }
 
-/* A single moving surface for two or three mutually exclusive choices. */
-#main .mz-segments {
-  --slots: 2;
-  --slot: 0;
-  display: grid;
-  position: relative;
-  isolation: isolate;
-  width: min(100%, 272px);
-  grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
-  padding: 3px;
-  gap: 0;
-  background: light-dark(#e6e9ee, #1a1c20);
-  box-shadow: inset 0 0 0 1px var(--edge-light);
-  border-radius: 15px;
-}
-#main .mz-segments:has(> :is(button,a):nth-of-type(3)) { --slots: 3; width: min(100%, 400px); }
-#main .mz-segments:has(> :is(button,a):nth-of-type(2):is([aria-pressed=true],[aria-current])) { --slot: 1; }
-#main .mz-segments:has(> :is(button,a):nth-of-type(3):is([aria-pressed=true],[aria-current])) { --slot: 2; }
-#main .mz-segments::before {
-  content: "";
-  position: absolute;
-  inset: 4px auto 4px 3px;
-  width: calc((100% - 6px) / var(--slots));
-  translate: calc(var(--slot) * 100%) 0;
-  z-index: -1;
-  background: light-dark(#fff, #31353b);
-  border-radius: 11px;
-  box-shadow: inset 0 1px #ffffff12, 0 2px 6px #0001;
-}
-#main .mz-segments > :is(button,a) {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 44px;
-  font: 580 14px/1.2 var(--font-interface);
-  letter-spacing: -.015em;
-  padding: 0;
-  color: var(--subtle);
-  background: transparent;
-  border-radius: 11px;
-  outline-offset: -2px;
-}
-#main .mz-segments > :is(button,a) span { padding: 0; background: none; color: inherit; }
-#main .mz-segments > :is([aria-current],[aria-pressed=true]) { color: var(--accent); }
-@media (hover: hover) {
-  #main .mz-segments > :is(button,a):not([aria-current], [aria-pressed=true]):hover { color: var(--ink); }
-}
-@media (max-width: 700px) {
-  #main .mz-segments, #main .mz-segments:has(> :is(button,a):nth-of-type(3)) { width: 100%; }
-  #main .mz-segments > :is(button,a) { font-size: clamp(11.5px, 3.45vw, 14px); }
-}
+/* A short press stays under the fingertip. Selection comes from the control itself. */
 @media (prefers-reduced-motion: no-preference) {
-  #main .mz-segments::before { transition: translate 245ms var(--ease-release); }
-  #main .mz-segments > :is(button,a) { transition: color 175ms, scale 165ms var(--ease-standard); }
+  .mz-choices > :is(a,button) {
+    transition: color 130ms, background-color 140ms, scale 185ms var(--ease-release);
+  }
+  .mz-choices > :is(a,button):active { scale: .957; transition-duration: 70ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mz-choices > :is(a,button), .mz-choices span { transition: none; }
 }
 
 /* Small, inline explanations leave the working state visible. */

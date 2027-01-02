@@ -142,7 +142,7 @@ button:is(.header-utility, .player-shell-icon) {
   border: 1px solid var(--line);
   border-radius: 20px;
   background: light-dark(#fff, #1a1c20);
-  font: 450 14px/1.45 "Inter Variable", Arial, sans-serif;
+  font: 450 14px/1.45 var(--font-player);
   color: var(--ink);
   box-shadow: var(--shadow-float);
   opacity: 0;
@@ -170,7 +170,7 @@ button:is(.header-utility, .player-shell-icon) {
   gap: 8px;
   border-bottom: 1px solid var(--line);
 }
-.notification-content h2 { margin: 0; font: 680 18px/1.25 "Inter Variable", Arial, sans-serif; letter-spacing: -.035em; }
+.notification-content h2 { margin: 0; font: 680 18px/1.25 var(--font-player); letter-spacing: -.035em; }
 .notification-content h2:focus { outline: none; }
 .notification-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .notification-actions > :is(a, button) {

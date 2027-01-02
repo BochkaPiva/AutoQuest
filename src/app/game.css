@@ -127,9 +127,9 @@
 .game-card-skeleton { min-height: 230px; }
 
 .games-frame:has(.games-toolbar) { max-width: 1190px; }
-.games-toolbar .skeleton-row { width: min(100%, 400px); min-height: 50px; }
-.games-toolbar .skeleton-city { display: flex; align-items: center; min-height: 44px; width: 140px; }
-.games-toolbar .skeleton-city .skeleton-bone { width: 98px; }
+.games-toolbar .skeleton-row { width: min(100%, 330px); min-height: 44px; }
+.games-title .skeleton-city { display: flex; align-items: center; min-height: 44px; width: 140px; }
+.games-title .skeleton-city .skeleton-bone { width: 98px; }
 .games-toolbar .skeleton-row .skeleton-bone { flex: 1; height: 32px; }
 .games-frame > .section-heading { margin-bottom: var(--space-4); }
 .games-heading:has(.games-builder-link) { display: grid; grid-template-columns: 1fr auto auto; }
@@ -253,7 +253,6 @@
 .games-frame .game-card-skeleton { min-height: clamp(350px, 42vw, 504px); }
 
 @media (max-width: 700px) {
-  .games-toolbar .game-city-filter { width: 100%; }
   .game-catalog-results { grid-template-columns: minmax(0, 1fr); }
   .game-catalog-results .game-card { min-height: clamp(310px, 90vw, 380px); }
   .game-catalog-results .game-card .button { width: 100%; }
@@ -608,11 +607,29 @@
 
 
 /* Photo-first posters. The whole cover is one link, including the circular arrow. */
+.games-title {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2vw, 18px);
+  min-width: 0;
+}
+.games-title h1 { flex: none; }
+.games-title .game-city-filter { display: flex; min-width: 0; align-items: center; }
+.games-title .game-city-filter button[aria-haspopup] { padding-inline: 5px; gap: 5px; }
+.games-title .game-city-filter button[aria-haspopup] span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.games-title .game-city-filter button[aria-haspopup] svg { flex: none; }
+.games-title .game-city-filter button[aria-haspopup] svg:first-child { color: var(--accent); }
+.games-heading .section-guide { white-space: nowrap; flex: none; }
+.games-frame > .games-heading { margin-bottom: 8px; }
 .games-frame .games-toolbar { border: 0; padding: 0; margin-bottom: 18px; gap: 6px; }
 .games-frame .games-builder-link {
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
+  min-height: 44px;
   font-weight: 580;
 }
 .games-builder-link svg { color: var(--accent); }
@@ -727,9 +744,11 @@
   .games-heading:has(.games-builder-link) { grid-template-columns: 1fr auto; }
 }
 @media (max-width: 700px) {
-  .games-toolbar .game-city-filter { display: flex; align-items: center; }
   .games-frame .games-toolbar { margin-bottom: 10px; }
-  .games-frame .games-heading { row-gap: 10px; }
+  .games-frame .games-heading { row-gap: 6px; }
+  .games-frame .game-filters { gap: 0; }
+  .games-frame .game-filters button span { padding-inline: clamp(7px, 2.6vw, 12px); }
+  .games-frame .game-filters button { font-size: clamp(12px, 3.55vw, 14px); }
   .game-catalog-results .game-card { min-height: clamp(275px, 79vw, 365px); }
   .game-catalog-results .game-card .button { width: 44px; height: 44px; }
   .game-catalog-results .game-card h2 { font-size: clamp(24px, 6.8vw, 30px); }
@@ -804,4 +823,27 @@
   .game-screen .hint-button svg { transition: rotate 200ms var(--ease-release); }
   .game-screen .hint-button[aria-expanded=true] svg { rotate: -14deg; }
   @keyframes mz-bubble { from { opacity: 0; scale: .96; } }
+}
+
+.verification-mark { width: 21px; height: 21px; flex: none; vertical-align: middle; }
+.verification-mark circle { transform-origin: center; rotate: -90deg; }
+.verification-mark[data-state=pending] circle { stroke-dasharray: .7 1; }
+.room-feedback .verification-mark { width: 17px; height: 17px; margin-right: 6px; }
+.demo-step[data-solved] .code-field { border-color: var(--color-success); }
+.demo-end > .verification-mark { width: 54px; height: 54px; margin-bottom: 14px; color: var(--accent); }
+.game-timer .time-place { display: inline-block; vertical-align: top; overflow: clip; }
+.time-place span { display: block; }
+@media (prefers-reduced-motion:no-preference) {
+  .time-place span { animation: digit-in 175ms var(--ease-settle); }
+  .demo-step, .demo-end { animation: step-in 240ms var(--ease-settle); }
+  .verification-mark[data-state=pending] { animation: mark-spin .72s linear infinite; }
+  .verification-mark[data-state=confirmed] circle { animation: seal-ring 160ms ease-out; }
+  .verification-mark[data-state=confirmed] path { stroke-dasharray: 1; animation: mark-tick 170ms 90ms ease-out backwards; }
+  .game-panel .button#demo-continue { animation: code-accepted 270ms var(--ease-release); }
+  @keyframes mark-spin { to { rotate: 360deg; } }
+  @keyframes seal-ring { from { stroke-dasharray: .7 1; } to { stroke-dasharray: 1 1; } }
+  @keyframes mark-tick { from { stroke-dashoffset: 1; } }
+  @keyframes digit-in { from { translate: 0 -45%; opacity: .5; } }
+  @keyframes step-in { from { opacity: .5; translate: 8px 0; } }
+  @keyframes code-accepted { from { scale: .975; } }
 }

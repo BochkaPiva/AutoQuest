@@ -1,3 +1,4 @@
+import { PosterHero } from "../poster";
 import { gameCover } from "@/lib/game-covers";
 import Image from "next/image";
 import { BackLink } from "@/components/back-link";
@@ -53,7 +54,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
 
   return (
     <main className="announcement frame" id="main">
-      <header className="announcement-hero">
+      <PosterHero>
         <Image src={game ? gameCover(game).src : "/images/factory-7.webp"} alt="" fill
           sizes="(max-width: 850px) 100vw, (max-width: 1280px) 60vw, 740px" preload />
         <div className="announcement-top">
@@ -63,7 +64,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
           <span>{kind}</span>
           <h1>{title}</h1>
         </div>
-      </header>
+      </PosterHero>
       <div className="announcement-content">
         <div className="announcement-title announcement-desktop-title"><span>{kind}</span><h1>{title}</h1></div>
         {game && <p className="announcement-status" data-open={game.registrationOpen && (!game.phase || game.phase === "upcoming") || undefined}>

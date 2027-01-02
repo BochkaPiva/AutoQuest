@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { Icon } from "@/components/icons";
-import { CodeInput, GameProgress, GameTimer, MascotMessage, TaskCard } from "@/components/game-parts";
+import { CodeInput, GameProgress, GameTimer, MascotMessage, TaskCard, VerificationMark } from "@/components/game-parts";
 import { demoDuration, demoGameTitle, demoTasks } from "@/lib/demo-stages";
 import { readDemoSession, storeDemoSession, useDemoSession } from "@/lib/demo-session";
 import { normalizeGameCode } from "@/lib/game-code";
@@ -164,7 +164,7 @@ export function DemoGame() {
       <>
         <GameTimer seconds={seconds} duration={demoDuration / 1000} />
         <GameProgress completed={session.index + (solved ? 1 : 0)} current={session.index + 1} total={demoTasks.length} />
-        <div className="game-panel" key={session.index}>
+        <div className="game-panel demo-step" data-solved={solved || undefined} key={session.index}>
           <TaskCard title={stage.title}><p>{stage.task}</p></TaskCard>
           <form onSubmit={submit} className="code-form">
             <CodeInput id="demo-code" feedbackId="code-feedback" invalid={invalidCode || result === "format"} numeric
@@ -172,12 +172,14 @@ export function DemoGame() {
               onChange={(draft) => { storeDemoSession({ ...session, draft }); setResult("idle"); }} />
             {solved ? (
               <button id="demo-continue" type="button" className="button primary" onClick={() => move()}>
+                <VerificationMark state="confirmed" />
                 {session.index + 1 === demoTasks.length ? "На финиш" : "Следующее задание"} <Icon name="arrow" />
               </button>
             ) : expired ? (
               <button type="button" className="button primary" onClick={() => move(true)}>Начать заново</button>
             ) : (
               <button type="submit" className="button primary" disabled={checking}>
+                {checking && <VerificationMark state="pending" />}
                 {checking ? "Проверяем…" : "Проверить код"}
               </button>
             )}
@@ -200,7 +202,8 @@ export function DemoGame() {
         }
       </>
     ) : (
-      <div className="game-panel game-end">
+      <div className="game-panel game-end demo-end">
+        <VerificationMark state="confirmed" />
         <TaskCard title="Маршрут закрыт"><p>Коды зачтены · {demoTasks.length} из {demoTasks.length}</p></TaskCard>
         <div className="demo-actions">
           <Link className="button primary" href="/games">К играм</Link>
