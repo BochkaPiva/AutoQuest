@@ -1,3 +1,4 @@
+import { SuccessToast } from "@/components/success-toast";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -67,7 +68,7 @@ export default async function SignIn({ searchParams }: {
                 <Mail aria-hidden="true" /><span>{telegramEnabled ? "Войти по почте" : "По e-mail"}</span><ArrowRight aria-hidden="true" />
               </Link>}
               {!telegramEnabled && !passwordEnabled && !emailEnabled && <p className="entry-error" role="status">Вход пока недоступен.</p>}
-              {status === "account_deleted" && <p className="entry-lead" role="status">Аккаунт удалён.</p>}
+              {status === "account_deleted" && <SuccessToast message="Аккаунт удалён." consume="status" />}
               {status && status !== "account_deleted" && <p className="entry-error" role="alert">
                 {status === "cancelled" ? "Вход через Telegram отменён."
                   : status === "telegram_mismatch" ? "Выбери Telegram, подключённый к профилю, или войди по нику."

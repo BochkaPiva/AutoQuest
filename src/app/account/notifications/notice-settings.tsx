@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -104,7 +105,8 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
         </Link>
       </div>
     </div>
-    {feedback && <p role="status">{feedback}</p>}
+    {feedback === "Настройка сохранена." ? <SuccessToast message={feedback} /> :
+      feedback && <p role="status">{feedback}</p>}
     <details className="mz-explainer">
       <summary>Какие сообщения придут?</summary>
       <p>Решения по твоим играм всегда остаются в ленте. Включи Push или ШУМа, чтобы получить их и там.

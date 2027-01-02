@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { SelectField } from "@/components/select-field";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
@@ -114,5 +115,5 @@ export function CityDecision({ action, label, slug, name, request, destination, 
           {pending ? "Сохраняем…" : info.confirm}
         </button>}</div>
     </form>
-  </ControlDialog>{state.notice && <span className="sr-only" role="status">{state.notice}</span>}</>;
+  </ControlDialog>{state.notice && <SuccessToast message={state.notice} event={state} />}</>;
 }

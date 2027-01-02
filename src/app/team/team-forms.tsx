@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { SelectField } from "@/components/select-field";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,7 +17,7 @@ import styles from "./team.module.css";
 
 function Feedback({ state }: { state: TeamActionState }) {
   if (state.error) return <p className="form-note error" role="alert">{state.error}</p>;
-  if (state.notice) return <p className="form-note success" role="status">{state.notice}</p>;
+  if (state.notice) return <SuccessToast message={state.notice} event={state} />;
   return null;
 }
 

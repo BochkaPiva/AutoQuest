@@ -8,6 +8,12 @@ export const accents = {
   iris: ["Ирис", "#cca5ff", "#7141aa"],
   rose: ["Сакура", "#ffa5bf", "#a0315d"],
   amber: ["Янтарь", "#ffc080", "#904413"],
+  mint: ["Мята", "#94ffc9", "#00714c"],
+  coral: ["Коралл", "#ff947d", "#aa3927"],
+  blue: ["Ультрамарин", "#87acff", "#294cca"],
+  cherry: ["Вишня", "#ff7197", "#b11546"],
+  lemon: ["Лимон", "#ffe869", "#826100"],
+  turquoise: ["Бирюза", "#39e2cc", "#00726a"],
   pearl: ["Перламутр", "#e7dff9", "#604c7f"],
 } as const;
 
@@ -42,11 +48,27 @@ export function accentStyle(key: Accent = "lime") {
   } as CSSProperties;
 }
 
+const starterColors: Accent[] = ["lime", "mint", "coral"];
+
+export function accentHint(key: Accent) {
+  if (starterColors.includes(key)) return key === "lime" ? "Фирменный цвет MADZONE" : "Доступен всем";
+  return key === "pearl" ? "За медаль «Чистый маршрут»" : "За первый финиш";
+}
+
+export function sceneHint(key: Backdrop) {
+  if (adminBackdrops.includes(key)) return "Только для администраторов";
+  if (key === "radio") return "За первую разгаданную загадку";
+  if (key === "track") return "За первый зачтённый код";
+  const medal = playerMedals.find(item => item.id === rewardScenes[key]);
+  return medal ? `За медаль «${medal.name}»` : "Доступен всем";
+}
+
 export function requirement(look: ProfileLook, progress?: PlayerProgression | null) {
+  if (progress?.adminThemes === 1) return null;
   if (look.accent === "pearl") {
     if (!progress?.cleanFinishes) return "Получи медаль «Чистый маршрут»";
-  } else if (look.accent !== "lime" && !progress?.finishes) return "Откроется после первого финиша";
-  if (adminBackdrops.includes(look.backdrop) && !progress?.adminThemes) return "Для администраторов";
+  } else if (!starterColors.includes(look.accent) && !progress?.finishes) return "Откроется после первого финиша";
+  if (adminBackdrops.includes(look.backdrop)) return "Для администраторов";
   const reward = rewardScenes[look.backdrop];
   if (reward) {
     const medal = playerMedals.find(item => item.id === reward)!;

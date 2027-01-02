@@ -234,21 +234,20 @@ function graphite(body,icon,id) {
 
 // Original cohort keepsake. The founders keep their existing pin.
 function oldGuard() {
-  const outline=[[-26,-47],[26,-47],[46,-27],[46,22],[27,42],[0,52],[-27,42],[-46,22],[-46,-27]];
-  const recess=outline.map(row=>row.map(v=>v*.865));
-  const frame=alloys[5];
-  let art=poly(outline,metal)+facets(outline,recess,[frame[4],frame[2],frame[0],frame[3],frame[1],frame[4],frame[1],frame[3],frame[4]],true)
-    +poly(recess,enamel)+circle(27,"url(#sun)",0,-10);
-  art+=ring(3,i=>path(`M-32 ${-22+i*4}h64v${1+i*.5}h-64Z`,dark));
-  art+=move(scale(logo(dark),.67),0,-29);
-  art+=path("M-43 4L-32 0L-21-15L21-15L32 0L43 4L43 23L32 29H-32L-43 23Z",metal);
-  art+=path("M-28 0L-19-12H19L28 0Z",enamel)+path("M-24-2L-18-10H1L-14-2Z","#697781");
-  art+=path("M-40 6H40V22L28 25H-28L-40 22Z",dark)+path("M-14 8H14L11 21H-11Z",edge)
-    +ring(3,i=>path(`M-11 ${10+i*4}h22v2h-22Z`,dark));
-  const lamps=circle(7,metal,32,14)+circle(5,lime,32,14)+circle(3,pearl,32,14)
-    +circle(4,metal,20,14)+circle(2.6,pearl,20,14);
-  art+=pair(lamps)+path("M-31 31H31L17 39H-17Z",edge)+emerald(0,35,.95);
-  return art;
+  // A lapel pin inspired by the hood badge and headlights of a night rally car.
+  const shield = [[-46,-34],[0,-50],[46,-34],[46,10],[34,30],[0,52],[-34,30],[-46,10]];
+  const inner = shield.map(([x,y])=>[x*.9,y*.9]);
+  const rim = ["#9da6ae","#e7edf3","#636e79","#49525c","#889099","#c5cdd1","#7e8795","#545c68"];
+  const crest = facets(shield,inner,rim) + poly(inner,enamel)
+    + path("M-33-29L0-40L33-29L0-35Z","url(#sun)")
+    + move(scale(logo(metal),1.31),0,-11);
+  const lights = path("M4 10L37 5L33 17L9 16Z","#070b0e")
+    +path("M12 11L35 7L31 13L16 14Z","url(#sun)")
+    +path("M16 11L34 8L32 10Z",pearl);
+  return crest + pair(lights)
+    + path("M-10 10H10L6 18H-6Z","#0b0c0d")
+    + path("M-22 23L0 29L22 23L0 38Z",edge)
+    + path("M-19 24L0 29L19 24L0 32Z","#d2ab67");
 }
 
 export function medalSvg({id,group:family,tier}) {

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, LockKeyhole, RotateCcw, X } from "lucide-react";
 import { earnedMedals } from "@/lib/player-rewards";
 import type { PlayerCardData } from "@/lib/player-card";
-import { accentKeys, accents, accentStyle, adminBackdrops, backdropKeys, backdrops, defaultLook, requirement, rewardScenes, type Backdrop } from "@/lib/profile-look";
+import { accentHint, sceneHint, accentKeys, accents, accentStyle, adminBackdrops, backdropKeys, backdrops, defaultLook, requirement, rewardScenes, type Backdrop } from "@/lib/profile-look";
 import { ProfileLeaveGuard } from "../profile-leave-guard";
 import { Portrait } from "../portrait";
 import { savePlayerLook } from "../look-actions";
@@ -28,12 +28,14 @@ export function LookEditor({ card, medals, pinId, scene }: { scene?: Backdrop; p
   const [pending, start] = useTransition();
   const router = useRouter();
   const locked = requirement(look, card.progression);
+  const hint = section === "color" ? accentHint(look.accent) :
+    section === "backdrop" ? sceneHint(look.backdrop) : null;
 
   function scenes(group: "base" | "reward" | "admin") {
     return <div className={ui.scenes}>{backdropKeys.filter(key =>
       (adminBackdrops.includes(key) ? "admin" : rewardScenes[key] ? "reward" : "base") === group)
       .map(key => <button type="button" key={key} data-backdrop={key}
-        aria-pressed={look.backdrop === key} onClick={() => { setError(""); setLook({ ...look, backdrop: key }); }}>
+        aria-pressed={look.backdrop === key} title={sceneHint(key)} onClick={() => { setError(""); setLook({ ...look, backdrop: key }); }}>
         <span>{backdrops[key]}</span>{requirement({ ...defaultLook, backdrop: key }, card.progression)
           ? <LockKeyhole size={15}/> : look.backdrop === key && <Check size={16}/>}
       </button>)}</div>;
@@ -83,13 +85,11 @@ export function LookEditor({ card, medals, pinId, scene }: { scene?: Backdrop; p
       {section === "color" && <>
         <h2>{accents[look.accent][0]}</h2>
         <div className={ui.palette}>{accentKeys.map(key => <button key={key} type="button"
-          aria-pressed={look.accent === key} aria-label={accents[key][0]} style={accentStyle(key)}
-          onClick={() => setLook({ ...look, accent: key })}>
+          aria-pressed={look.accent === key} title={accentHint(key)} aria-label={accents[key][0]} style={accentStyle(key)}
+          onClick={() => { setError(""); setLook({ ...look, accent: key }); }}>
           <span>{look.accent === key ? <Check /> : requirement({ ...defaultLook, accent: key }, card.progression)
             ? <LockKeyhole /> : null}</span>
         </button>)}</div>
-        {!locked && <p>{look.accent === "lime" ? "Фирменный цвет MADZONE" :
-          look.accent === "pearl" ? "За медаль «Чистый маршрут»" : "Открыто за первый финиш"}</p>}
       </>}
       {section === "backdrop" && <>
         <h2>Коллекция фонов</h2>
@@ -123,7 +123,7 @@ export function LookEditor({ card, medals, pinId, scene }: { scene?: Backdrop; p
         </button>)}</div> : <p>Зачти код, реши загадку или финишируй с экипажем, чтобы получить первую медаль.</p>}
       </>}
       <div className={ui.save}>
-        <p role="status">{locked || error}</p>
+        <p role="status">{error || locked || hint}</p>
         <button type="button" disabled={!!locked || pending} onClick={save}>{pending ? "Сохраняем…" : "Сохранить"}</button>
       </div>
     </fieldset>

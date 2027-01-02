@@ -1,3 +1,4 @@
+import { SuccessToast } from "@/components/success-toast";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { KeyRound, ShieldCheck, Trash2 } from "lucide-react";
@@ -18,7 +19,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   const factors = data?.totp.map((factor, index) => ({ id: factor.id, label: factor.friendly_name ?? `Аутентификатор ${index + 1}` })) ?? [];
   if (!destination) return <main className="player-page account-menu" id="main">
     <h1>Безопасность</h1>
-    {password === "changed" && <p className="player-saved" role="status">Пароль сохранён.</p>}
+    {password === "changed" && <SuccessToast consume="password" message="Пароль сохранён." />}
     <div className="player-two-columns">
       <PlayerSection title="Вход">
         <div className="player-stack">

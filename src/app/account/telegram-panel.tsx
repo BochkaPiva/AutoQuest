@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, ChevronRight, Send } from "lucide-react";
@@ -56,7 +57,8 @@ export function TelegramPanel({ initial, pairUrl, available, allowLoginLink, not
   const secondary = detailed ? "player-button player-button-secondary" : "button secondary";
   const actions = <>
     {!initial && <p className="form-note">Подключение сейчас недоступно.</p>}
-    {notice && notices[notice] && <p className="form-note" role="status">{notices[notice]}</p>}
+    {notice === "login_linked" ? <SuccessToast message={notices[notice]} consume="telegram" /> :
+      notice && notices[notice] && <p className="form-note" role="status">{notices[notice]}</p>}
     {connected && observed?.loginMatches && <p className="form-note">Вход через Telegram подключён к этому профилю.</p>}
     {connected && allowLoginLink && !observed?.loginLinked &&
       <form action={addTelegramLogin} className="shum-action">

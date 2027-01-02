@@ -210,7 +210,7 @@ test("заместитель редактирует карточку на отд
   await expect(page.getByText("emblem.png", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Эмблема экипажа" })).toHaveAttribute("src", /^blob:/);
   await page.getByRole("button", { name: "Сохранить карточку" }).click();
-  await expect(page).toHaveURL(/\/team\?card=saved$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/team$/, { timeout: 15_000 });
   await expect(page.getByRole("status").filter({ hasText: "Карточка сохранена" })).toBeVisible();
   const crest = page.locator(".crew-hero .crew-crest img");
   await expect(crest).toBeVisible();
@@ -230,7 +230,7 @@ test("заместитель редактирует карточку на отд
   await expect(page.getByLabel("Девиз")).toHaveValue("Держим связь");
   await page.getByRole("button", { name: "Убрать эмблему" }).click();
   await page.getByRole("button", { name: "Сохранить карточку" }).click();
-  await expect(page).toHaveURL(/\/team\?card=saved$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/team$/, { timeout: 15_000 });
   await expect(crest).toHaveCount(0);
 
   await signIn(context, baseURL!, "member");

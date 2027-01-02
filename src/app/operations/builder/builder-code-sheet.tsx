@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { ChevronDown, Clipboard, Download, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { SelectField } from "@/components/select-field";
@@ -24,6 +25,7 @@ export function BuilderCodeSheet({ stages, initialStage, title, close, allowLega
   const text = builderCodeText(title, items);
 
   async function copy() {
+    setMessage("");
     try {
       await navigator.clipboard.writeText(text);
       setShowCopyField(false);
@@ -106,7 +108,9 @@ export function BuilderCodeSheet({ stages, initialStage, title, close, allowLega
       <button type="button" className="builder-primary" disabled={!count || preparing} onClick={() => void download()}>
         <Download aria-hidden="true" />{preparing ? "Готовим PDF…" : "Скачать PDF"}
       </button>
-      <p className="builder-muted" role="status">{message}</p>
+      {message === "Список скопирован" || message === "PDF готов" ?
+        <SuccessToast message={message} onDismiss={() => setMessage("")} /> :
+        <p className="builder-muted" role="status">{message}</p>}
     </footer>
   </>;
 }

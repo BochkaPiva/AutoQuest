@@ -1,5 +1,6 @@
 "use client";
 
+import { SuccessToast } from "@/components/success-toast";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CircleAlert, Copy } from "lucide-react";
 import { PlayerDialog } from "@/components/player-dialog";
@@ -8,7 +9,7 @@ export function CopyHandle({ handle }: { handle: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
   useEffect(() => {
     if (status === "idle") return;
-    const timer = window.setTimeout(() => setStatus("idle"), 1500);
+    const timer = window.setTimeout(() => setStatus("idle"), 2600);
     return () => window.clearTimeout(timer);
   }, [status]);
   return <div className="profile-copy">
@@ -16,7 +17,8 @@ export function CopyHandle({ handle }: { handle: string }) {
       try { await navigator.clipboard.writeText(handle); setStatus("copied"); }
       catch { setStatus("error"); }
     }}>{status === "copied" ? <Check /> : status === "error" ? <CircleAlert /> : <Copy />}</button>
-    <span role="status" className="visually-hidden">{status === "copied" ? "Никнейм скопирован" : status === "error" ? "Не удалось скопировать никнейм" : ""}</span>
+    {status === "copied" && <SuccessToast message="Никнейм скопирован" />}
+    {status === "error" && <span role="alert" className="visually-hidden">Не удалось скопировать никнейм</span>}
   </div>;
 }
 
@@ -35,7 +37,8 @@ export function ShareProfile({ handle }: { handle: string }) {
         if (!(error instanceof DOMException && error.name === "AbortError")) setMessage("Не удалось поделиться профилем");
       }
     }}>Поделиться</button>
-    <span className="visually-hidden" role="status">{message}</span>
+    {message === "Ссылка скопирована" ? <SuccessToast message={message} onDismiss={() => setMessage("")} /> :
+      message && <span role="alert">{message}</span>}
   </div>;
 }
 

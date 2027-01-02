@@ -98,7 +98,7 @@ test("Экипаж · приглашение в одно нажатие, цве�
   await expect(menu).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await menu.getByRole("button", { name: "Цвет экипажа" }).click();
   const sheet = page.getByRole("dialog", { name: "Цвет экипажа" });
-  await expect(sheet.locator("button[aria-pressed]")).toHaveCount(5);
+  await expect(sheet.locator("button[aria-pressed]")).toHaveCount(11);
   await sheet.getByRole("button", { name: "Сакура" }).click();
   await page.keyboard.press("Escape");
   await expect(gear).toBeFocused();

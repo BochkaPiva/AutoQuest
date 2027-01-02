@@ -336,7 +336,6 @@ button.player-text-action { cursor: pointer; }
 .player-history-empty .player-panel { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
 .player-history-empty .player-panel > svg { color: var(--v2-muted); }
 .player-history-empty .player-panel p { margin: 8px 0 0; color: var(--v2-muted); }
-.player-saved { margin-block: 8px; color: var(--v2-accent-text); }
 
 .player-form { display: grid; gap: 12px; }
 .player-form .identity-field { display: grid; gap: 6px; }

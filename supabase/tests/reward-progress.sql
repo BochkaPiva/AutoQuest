@@ -228,3 +228,43 @@ begin
 end;
 $$;
 rollback;
+
+-- Admin access changes only cosmetics, never the earned badge list.
+begin;
+do $studio$
+declare
+  admin_id constant uuid := 'e1200000-0000-4000-8000-000000000001';
+  sample madzone.player_looks;
+  choice text;
+begin
+  assert madzone.profile_extras(admin_id)->>'adminThemes' = '1';
+  sample := (admin_id,'pearl','polar',array['clean-master'],0);
+  assert madzone.visible_look(sample,'{}') = '{"accent":"pearl","backdrop":"polar","pins":[]}'::jsonb;
+  foreach choice in array array['radio','track','duet','apex','polar','zero','prism','radar'] loop
+    sample.backdrop := choice;
+    assert madzone.visible_look(sample,'{}')->>'backdrop' = choice;
+  end loop;
+  foreach choice in array array['ice','iris','rose','amber','blue','cherry','lemon','turquoise'] loop
+    sample.accent := choice;
+    assert madzone.visible_look(sample,'{}')->>'accent' = choice;
+  end loop;
+  sample.accent := 'invalid';
+  sample.backdrop := 'invalid';
+  assert madzone.visible_look(sample,'{}') = '{"accent":"lime","backdrop":"plain","pins":[]}'::jsonb;
+  delete from madzone.player_looks where player_id=admin_id;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin_id,'role','authenticated')::text,true);
+  assert public.save_player_look('cherry','polar','{}',0)=1;
+  assert public.save_player_look('cherry','polar','{}',0)=1;
+  assert public.player_card()#>>'{look,backdrop}' = 'polar';
+  delete from madzone.platform_admins where player_id=admin_id;
+  delete from madzone.city_admins where player_id=admin_id;
+  sample := (admin_id,'cherry','polar','{}',1);
+  assert madzone.visible_look(sample,'{"adminThemes":1}') = '{"accent":"lime","backdrop":"plain","pins":[]}'::jsonb;
+  assert madzone.visible_look(sample,'{"finishes":1,"cleanFinishes":25}') = '{"accent":"cherry","backdrop":"polar","pins":[]}'::jsonb;
+  foreach choice in array array['coral','mint'] loop
+    sample.accent := choice;
+    assert madzone.visible_look(sample,'{}')->>'accent' = choice;
+  end loop;
+end;
+$studio$;
+rollback;
