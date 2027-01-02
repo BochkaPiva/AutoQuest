@@ -1,8 +1,10 @@
 "use client";
 
 import { gameCover } from "@/lib/game-covers";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
 import { CityFilter } from "@/components/city-filter";
+import { rememberPoster } from "./poster";
 import { GameCard } from "@/components/game-card";
 import { LinkedGameLink } from "@/components/linked-game";
 import { useDemoSession } from "@/lib/demo-session";
@@ -45,7 +47,8 @@ function GameStack({ games }: { games: Announcement[] }) {
   </div>;
 }
 
-export function GamesCatalog({ announcements, cities, defaultCity, initialQuery, unavailable }: {
+export function GamesCatalog({ announcements, cities, defaultCity, initialQuery, unavailable, organize }: {
+  organize: ReactNode;
   announcements: Announcement[]; cities: PlayerCity[]; defaultCity: string; initialQuery: string; unavailable: boolean;
 }) {
   const session = useDemoSession();
@@ -78,8 +81,21 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
   );
   const showDemo = filter === phase;
   return <>
+    <header className="section-heading games-heading">
+      <div className="games-title">
+        <h1>Игры</h1>
+        {cities.length > 1 && <div className="game-city-filter">
+          <CityFilter title="Город игр" value={city} onChange={value => choose("city", value)}
+            options={[{ value: "", label: "Все города" }, ...cities.map(({ slug, name }) => ({
+              value: slug, label: name, home: slug === defaultCity,
+            }))]} />
+        </div>}
+      </div>
+      <Link href="/how-to-play" className="section-guide">Как играть</Link>
+      {organize}
+    </header>
     <div className="games-toolbar">
-      <form className="game-filters" role="group" aria-label="Статус игры" action="/games" method="get">
+      <form className="game-filters mz-choices" role="group" aria-label="Статус игры" action="/games" method="get">
         {selectedCity !== null && <input type="hidden" name="city" value={city} />}
         {filters.map((item) => <button key={item.id} type="submit" name="status" value={item.id} aria-pressed={filter === item.id}
           aria-controls="game-catalog-results" onClick={event => {
@@ -87,14 +103,8 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
             choose("status", item.id);
           }}><span>{item.label}</span></button>)}
       </form>
-      {cities.length > 1 && <div className="game-city-filter">
-        <CityFilter title="Город игр" value={city} onChange={value => choose("city", value)}
-          options={[{ value: "", label: "Все города" }, ...cities.map(({ slug, name }) => ({
-            value: slug, label: name, home: slug === defaultCity,
-          }))]} />
-      </div>}
     </div>
-    <div className="game-catalog-results" id="game-catalog-results">
+    <div className="game-catalog-results" id="game-catalog-results" onClickCapture={rememberPoster}>
       {visibleGames.length > 0 && <section className="game-list" aria-label="Игры по городу и статусу">
         {gameStacks(visibleGames).map(stack => <GameStack key={stack[0].id} games={stack} />)}
       </section>}
@@ -102,7 +112,7 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
         <GameCard title={demoGameTitle} status={active ? "active" : finished ? "finished" : "demo"}
           image="/images/factory-7.webp" href={active || finished ? "/demo" : "/games/demo"} taskCount={demoTasks.length}
           time={`Лимит ${demoDuration / 60_000} мин`}
-          action={active ? "Продолжить демо" : finished ? "Открыть демо" : "Подробнее"} />
+          action={active ? "Продолжить демо" : finished ? "Открыть демо" : undefined} />
       </section>}
       {!showDemo && !visibleGames.length && !unavailable &&
         <p className="empty-state" role="status">{filters.find((entry) => entry.id === filter)?.empty}</p>}

@@ -10,7 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
-import { CodeInput, CrewClock, GameTimer, MascotMessage, StageSegments, TaskCard } from "@/components/game-parts";
+import { CodeInput, CrewClock, GameTimer, MascotMessage, StageSegments, TaskCard, VerificationMark } from "@/components/game-parts";
 import { Icon } from "@/components/icons";
 import { normalizeGameCode } from "@/lib/game-code";
 import { timeOnRoute } from "@/lib/game-results";
@@ -141,7 +141,7 @@ function StageResponseForm({ draftKey, numeric, kind, pending, expired, offline,
       {clockGate ? "Код сохранён. Чтобы изменить часы, отправь его после восстановления связи." : "Ответ сохранён как черновик"}
     </p>}
     <button type="submit" className="button primary" disabled={pending || expired || (isRiddle && offline) || !ready}>
-      <Icon name="check" />
+      {pending ? <VerificationMark state="pending" /> : <Icon name="check" />}
       {pending ? "Проверяем…" : clockGate === "pause" ? "Поставить часы на паузу" : clockGate === "start" ? "Запустить часы"
         : isRiddle ? "Проверить ответ" : offline ? "Сохранить код" : bonusOnly ? "Проверить бонус" : "Проверить код"}
     </button>
@@ -663,6 +663,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
     : incident?.kind === "incident_unlock" ? "Организатор открыл точку" : "Команда возвращена в игру";
   const beforeStart = secondsUntil(room.startsAt, now);
   const responseFeedback = <p className={`form-note room-feedback ${notice?.kind ?? ""}`} id="room-feedback" role="status">
+    {notice?.kind === "success" && <VerificationMark state="confirmed" />}
     {notice?.text ?? (connection === "online" && room.lastFind?.nickname
       ? `${playerHandle(room.lastFind.nickname)} · ${room.lastFind.isBonus ? "найден бонус" : "код зачтён"}` : "")}
   </p>;

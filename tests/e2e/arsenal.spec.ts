@@ -48,6 +48,7 @@ test("Награды · коллекция, двойной порог E, тит�
   await expect(preview).toContainText("3 зачётных финиша");
   await expect(preview.locator("img")).toHaveAttribute("src", /crew-city-champion-256.webp$/);
   await page.getByRole("link", { name: "Оформление", exact: true }).click();
+  await page.getByRole("button", { name: "Фон", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Коллекция фонов" })).toBeVisible();
   await page.getByRole("link", { name: "Назад", exact: true }).click();
   await expect(page).toHaveURL("/account");

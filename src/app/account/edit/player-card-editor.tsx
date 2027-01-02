@@ -217,8 +217,13 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
       </button>
     </form>
     <aside className="player-panel">
-      <strong>{nickError ? "Изменения не потеряны" : "Твой ник — публичный"}</strong>
-      <p>{nickError ? "Исправь ник и повтори сохранение." : "Уникальный ник используется для поиска и приглашений. История и награды сохраняются при его смене."}</p>
+      {nickError ? <><strong>Изменения не потеряны</strong><p>Исправь ник и повтори сохранение.</p></> : <>
+        <strong>Твой ник виден всем</strong>
+        <details className="mz-explainer">
+          <summary>Что изменится при смене ника?</summary>
+          <p>Тебя смогут найти и пригласить по новому нику. История игр и награды сохранятся.</p>
+        </details>
+      </>}
     </aside>
     <PlayerDialog title="Фотография" dialog={photoSheet}>
       <button type="button" className="player-button player-button-primary player-button-wide"

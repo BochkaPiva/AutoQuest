@@ -61,7 +61,9 @@ test("игрок входит по коду, создаёт профиль и о
   await page.getByLabel("Тема оформления").tap();
   await page.getByRole("button", { name: "Светлая" }).tap();
   await page.getByRole("link", { name: "Рейтинг" }).click();
-  await expect(page.getByRole("heading", { name: "Командный зачёт" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Рейтинг", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Зачёт" }).getByRole("link", { name: "Экипажи" }))
+    .toHaveAttribute("aria-current", "page");
   await page.getByLabel(/^Выбрать сезон/).click();
   await expect(page.getByRole("list", { name: "Сезоны" })).toBeVisible();
   await page.getByRole("list", { name: "Сезоны" }).getByRole("link").first().click();

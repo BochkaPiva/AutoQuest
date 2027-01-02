@@ -190,3 +190,24 @@
 @media (max-width:879px) and (max-height:480px) {
   .live-room .code-form { position:static; }
 }
+
+
+.live-room .code-boxes > span { border-radius: 12px; font-variant-numeric: tabular-nums; color: var(--subtle); }
+.live-room .code-boxes [data-filled] { color: var(--ink); background: var(--panel); }
+.live-room .code-field:focus + .code-boxes [data-caret=true] {
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+.live-room .code-field[aria-invalid=true] + .code-boxes > span { border-color: var(--negative); }
+.live-room .room-reference .room-played-history, .live-room .room-reference .room-ranking-button {
+  border-radius: 14px;
+  background: var(--surface);
+  border-color: var(--edge-light);
+}
+.live-room .room-reference .room-ranking-button { font-weight: 580; }
+.live-room .room-played-history summary { font-weight: 590; }
+.live-room .room-connection { padding: 6px 9px; border-radius: 20px; background: color-mix(in srgb,currentColor 8%,transparent); }
+@media (prefers-reduced-motion:no-preference) {
+  .live-room .code-boxes > span { transition: color 90ms, box-shadow 140ms, border-color 105ms; }
+  .live-room .code-boxes [data-filled] { animation: mz-key-in 145ms var(--ease-release); }
+  @keyframes mz-key-in { from { scale: .95; } }
+}

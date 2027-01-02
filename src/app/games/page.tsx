@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Route } from "lucide-react";
 import { type Announcement } from "@/lib/game-registration";
 import type { BuilderWorkspace } from "@/lib/game-builder";
@@ -25,18 +24,13 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
   if (typeof search.status === "string") query.set("status", search.status);
   const initialQuery = query.toString();
   return <main className="frame inner games-frame" id="main">
-    <header className="section-heading games-heading">
-      <h1>Игры</h1>
-      <Link href="/how-to-play" className="section-guide">Как играть</Link>
-      {canBuild && <WorkspaceLink href="/operations/builder" className="button primary games-builder-link">
-        <Route aria-hidden="true" />Организовать игру
-      </WorkspaceLink>}
-    </header>
     {(reply.error || citiesReply.error) && <form className="games-load-error" action="/games">
       <p className="form-note error" role="alert">{reply.error ? "Не удалось загрузить афишу." : "Не удалось загрузить список городов."}</p>
       <button className="button secondary">Повторить загрузку</button>
     </form>}
-    <GamesCatalog key={`${defaultCity}?${initialQuery}`} announcements={(reply?.data as Announcement[] | null) ?? []}
+    <GamesCatalog organize={canBuild && <WorkspaceLink href="/operations/builder" className="button secondary games-builder-link">
+      <Route aria-hidden="true" />Организовать игру
+    </WorkspaceLink>} key={`${defaultCity}?${initialQuery}`} announcements={(reply?.data as Announcement[] | null) ?? []}
       cities={cities} defaultCity={defaultCity} initialQuery={initialQuery} unavailable={Boolean(reply.error)} />
   </main>;
 }

@@ -66,11 +66,13 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
       <h1>Рейтинг</h1>
       {ranking && <SeasonPicker picked={ranking.startsOn} label={seasonLabel(ranking.startsOn)} seasons={seasons} />}
     </header>
-    <nav className={styles.tabs} aria-label="Зачёт">
-      <Link href={ratingUrl(city, requestedSeason, false)} aria-current={!player ? "page" : undefined} scroll={false}>Экипажи</Link>
-      <Link href={ratingUrl(city, requestedSeason, true)} aria-current={player ? "page" : undefined} scroll={false}>Игроки</Link>
-    </nav>
-    {ranking && <RatingControls city={city ?? ""} cities={cities} player={player} />}
+    <div className={styles.filters}>
+      <nav className={`${styles.tabs} mz-choices`} aria-label="Зачёт">
+        <Link href={ratingUrl(city, requestedSeason, false)} aria-current={!player ? "page" : undefined} scroll={false}>Экипажи</Link>
+        <Link href={ratingUrl(city, requestedSeason, true)} aria-current={player ? "page" : undefined} scroll={false}>Игроки</Link>
+      </nav>
+      {ranking && <RatingControls city={city ?? ""} cities={cities} player={player} />}
+    </div>
     {own && <section className={styles.own} aria-label={player ? "Твоя позиция" : "Позиция твоего экипажа"}>
       <div className={styles.ownName}><span>{player ? "Твоя позиция" : "Твой экипаж"}</span><strong>{ownLabel}</strong></div>
       <dl className={styles.ownStats}>
@@ -80,7 +82,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
       {ownIsListed && <OwnStandingJump id={positionId} />}
     </section>}
     <section className={styles.board} aria-labelledby="rating-title">
-      <header className={styles.heading}>
+      <header className={styles.heading} hidden={!total && !error}>
         <h2 id="rating-title">{player ? "Личный зачёт" : "Командный зачёт"}</h2>
         {Boolean(total) && <span>{numeric.format(total)} {forms[crewPlural.select(total) as keyof typeof forms] ?? forms.other}</span>}
       </header>
@@ -117,7 +119,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
       </> : <div className={styles.empty}>
         <div>
           <h3>Пока нет результатов</h3>
-          <p>Рейтинг появится после утверждения итогов зачётных игр.</p>
+          <p>Места появятся, когда организатор утвердит итоги зачётной игры.</p>
           <Link className="button secondary" href={city ? `/games?city=${city}` : "/games"}>К афише<ArrowRight aria-hidden="true" /></Link>
         </div>
       </div>}

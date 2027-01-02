@@ -63,7 +63,7 @@ export function ThemeControl() {
   return <>
     <button type="button" className="player-row" aria-label="Тема оформления" aria-haspopup="dialog"
       aria-describedby="selected-theme" onClick={() => dialog.current?.showModal()}>
-      <span className="player-row-icon"><Icon name={selected.icon} /></span>
+      <span className="player-row-icon theme-current"><Icon key={theme} name={selected.icon} /></span>
       <span className="player-row-text"><strong>Тема оформления</strong><small id="selected-theme">{selected.label}</small></span>
       <span className="player-row-end"><ChevronRight aria-hidden="true" /></span>
     </button>
@@ -71,8 +71,12 @@ export function ThemeControl() {
       <div className="account-theme-choices">
         {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === theme}
           onClick={() => selectTheme(option.value)}>
-          <Icon name={option.icon} />{option.label}
-          {option.value === theme && <Icon name="check" />}
+          <span className="theme-sample" aria-hidden="true">
+            {option.value !== "light" && <span className="theme-screen theme-dark" />}
+            {option.value !== "dark" && <span className="theme-screen theme-light" />}
+            {option.value === theme && <Icon name="check" />}
+          </span>
+          {option.label}
         </button>)}
       </div>
     </PlayerDialog>

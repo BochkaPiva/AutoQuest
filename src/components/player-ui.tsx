@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { WorkspaceLink } from "./workspace-transition";
 
 export function PlayerRow({ href, icon: Icon, title, detail, action, className = "", workspace = false }: {
-  href?: string; icon: LucideIcon; title: string; detail?: string; action?: string; className?: string; workspace?: boolean;
+  href?: string; icon?: LucideIcon; title: string; detail?: string; action?: string; className?: string; workspace?: boolean;
 }) {
   const contents = <>
-    <span className="player-row-icon"><Icon aria-hidden="true" /></span>
+    {Icon && <span className="player-row-icon"><Icon aria-hidden="true" /></span>}
     <span className="player-row-text"><strong>{title}</strong>{detail && <small>{detail}</small>}</span>
     {href && <span className="player-row-end">{action}<ChevronRight aria-hidden="true" /></span>}
   </>;

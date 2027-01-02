@@ -82,8 +82,7 @@ export async function PlatformControl({ workspace, owner, query }: {
     const pending = reviews.data as Catalog | null;
     const selected = overview.cities.find(entry => entry.slug === city);
     return <ControlShell {...shell}><div className="command-overview">
-      <header className="command-overview-heading"><p>Рабочее пространство</p>
-        <h1>Командование</h1><p>Оперативный обзор платформы</p></header>
+      <header className="command-overview-heading"><h1>Командование</h1></header>
       {launches.error || reviews.error || !pending ? <Failure retry={controlUrl(section, { city })} />
         : <OverviewPanel overview={overview} city={selected} reviewCount={pending.total} launches={launches.data as ControlRow[]}
           cityFilter={workspace.cities.length > 1 ? <ControlFilters section={section}>

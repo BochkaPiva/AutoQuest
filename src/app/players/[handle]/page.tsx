@@ -1,8 +1,10 @@
+import { accentStyle } from "@/lib/profile-look";
 import { notFound, redirect } from "next/navigation";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { normalizeHandle } from "@/lib/player-identity";
+import ui from "@/app/account/look.module.css";
 import type { PlayerCardData } from "@/lib/player-card";
-import { ProfileAchievements, ProfileBanner, ProfileCrew, ProfileHistory, ProfileProgress, ProfileStats } from "@/app/account/profile-view";
+import { ProfileAchievements, ProfileBanner, ProfileCrew, ProfileHistory } from "@/app/account/profile-view";
 import { ProfileInvite } from "./profile-invite";
 import { ShareProfile } from "@/app/account/profile-overlays";
 
@@ -24,20 +26,18 @@ export default async function PlayerPage({ params }: { params: Promise<{ handle:
   </main>;
   if (player.own) redirect("/account");
   return <main className="player-page" id="main">
-    <div className="player-profile-grid player-profile-public">
-      <div className="player-profile-main">
+    <div className={`player-profile-public ${ui.grid}`} style={accentStyle(player.look?.accent)}>
         <ProfileBanner data={player}>
           <div className="player-hero-actions">
             {player.canInvite && <ProfileInvite nickname={player.nickname} />}
             <ShareProfile handle={player.nickname} />
           </div>
         </ProfileBanner>
-        <ProfileProgress experience={player.experience} />
-        <ProfileStats data={player} />
+      <div className={ui.summary}>
+        <ProfileHistory data={player} />
+        <ProfileAchievements data={player} />
+        <ProfileCrew data={player} />
       </div>
-      <ProfileCrew data={player} />
-      <ProfileAchievements data={player} />
-      <ProfileHistory data={player} />
     </div>
   </main>;
 }

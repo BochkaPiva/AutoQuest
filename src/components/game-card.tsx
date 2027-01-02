@@ -16,7 +16,7 @@ const statusNames: Record<GameStatus, string> = {
   preview: "Предпросмотр",
 };
 
-export function GameCard({ title, status, image, href, date, time, location, teams, taskCount, action = "Подробнее", summary, gameKind, mainGame }: {
+export function GameCard({ title, status, image, href, date, time, location, teams, taskCount, action, summary, gameKind, mainGame }: {
   gameKind?: GameKind;
   mainGame?: LinkedGame | null;
   title: string;
@@ -31,7 +31,8 @@ export function GameCard({ title, status, image, href, date, time, location, tea
   taskCount?: number;
   action?: string;
 }) {
-  return <article className="game-card" data-status={status} data-kind={gameKind} aria-label={title}>
+  return <article className="game-card" data-status={status} data-kind={gameKind}
+    data-action={action ? true : undefined} aria-label={title}>
     <Image src={image} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 50vw, 590px" />
     <div className="game-card-content">
       <div className="game-card-labels"><span className="game-type">{gameKind === "prequel" ? "Приквел" : gameKind === "main" ? "Основная игра" : "Автоквест"}</span>{status && <span className="game-status">{statusNames[status]}</span>}</div>
@@ -45,7 +46,9 @@ export function GameCard({ title, status, image, href, date, time, location, tea
         {taskCount !== undefined && <li><Icon name="flag" />Заданий: {taskCount}</li>}
       </ul>}
       {summary && <p>{summary}</p>}
-      <Link href={href} className="button primary">{action}<Icon name="arrow" /></Link>
+      <Link href={href} prefetch={false} className="button primary" aria-label={action ?? `Подробнее об игре «${title}»`}>
+        <span>{action ?? "Подробнее"}</span><Icon name="arrow" />
+      </Link>
     </div>
   </article>;
 }

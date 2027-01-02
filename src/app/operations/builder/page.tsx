@@ -10,6 +10,7 @@ import { createBuilderDraft } from "./actions";
 import { BuilderAtlas } from "./builder-atlas";
 import { CreateDraftButton } from "./create-draft-button";
 import { GameKindField } from "./game-kind-field";
+import { DraftLibrary } from "./draft-library";
 import { RemoveGame } from "../remove-game";
 import "./builder.css";
 
@@ -34,12 +35,12 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
     {error ? <p className="builder-feedback" role="alert">Не удалось загрузить конструктор. <Link href="/operations/builder">Обновить</Link></p>
       : cities.length === 0 ? <p className="builder-feedback">Картографу требуется допуск хотя бы к одному городу.</p>
         : <div className="builder-index-grid">
-          <section aria-labelledby="builder-drafts">
-            <h2 id="builder-drafts">Мои игры</h2>
-            {drafts.length === 0 ? <p className="builder-muted">Здесь появятся твои черновики.</p>
-              : <ul className="builder-index-list">
-                {drafts.map(game => <li key={game.id}>
-                  <Link href={draftBuilderPath(game.id)}>
+          <DraftLibrary rows={drafts.map(game => ({
+            id: game.id,
+            search: [game.title.trim() || "Игра без названия", builderCityTitle(game.city, cities),
+              gameKindLabels[game.gameKind ?? "main"], builderStatus[game.status]].join(" "),
+            content: <>
+                  <Link href={draftBuilderPath(game.id)} prefetch={false}>
                     <span><strong>{game.title.trim() || "Игра без названия"}</strong>
                       <small>{builderCityTitle(game.city, cities)} · {gameKindLabels[game.gameKind ?? "main"]}</small>
                       {game.reviewNote && <small>{game.reviewNote}</small>}
@@ -49,9 +50,8 @@ export default async function GameBuilder({ searchParams }: { searchParams: Prom
                   </Link>
                   {game.status !== "archived" && <RemoveGame target={game.gameId ?? game.id}
                     title={game.title.trim() || "Игра без названия"} draft={!game.gameId}/>}
-                </li>)}
-              </ul>}
-          </section>
+            </>,
+          }))} />
           <form action={createBuilderDraft} className="builder-create">
             <h2>Новая игра</h2>
             <GameKindField disabled={!canCreate.length} />

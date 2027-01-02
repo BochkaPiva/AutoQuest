@@ -77,6 +77,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const [stageMenu, setStageMenu] = useState(false);
   const [previewFrom, setPreviewFrom] = useState<Panel>("route");
   const [dragged, setDragged] = useState<string>();
+  const [dropTarget, setDropTarget] = useState<string>();
   const [issues, setIssues] = useState<BuilderIssue[]>([]);
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -524,10 +525,10 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       <Link href="/operations/builder" className="builder-brand" aria-label="MADZONE · Конструктор" onNavigate={guard}>
         <Image src="/brand/monogram.webp" alt="" width={40} height={30} />
       </Link>
-      <Link href="/operations/builder" aria-current="true" onNavigate={guard}><LayoutGrid />Игры</Link>
-      <WorkspaceLink href="/operations" onNavigate={guard}><Route />Диспетчерская</WorkspaceLink>
-      {canManageCities && <WorkspaceLink href="/operations/admin" onNavigate={guard}><MapPin />Города</WorkspaceLink>}
-      <WorkspaceLink href="/account" onNavigate={guard}><UserRound />Профиль</WorkspaceLink>
+      <Link href="/operations/builder" aria-current="true" onNavigate={guard}><LayoutGrid /><span>Игры</span></Link>
+      <WorkspaceLink href="/operations" onNavigate={guard}><Route /><span>Диспетчерская</span></WorkspaceLink>
+      {canManageCities && <WorkspaceLink href="/operations/admin" onNavigate={guard}><MapPin /><span>Города</span></WorkspaceLink>}
+      <WorkspaceLink href="/account" onNavigate={guard}><UserRound /><span>Профиль</span></WorkspaceLink>
     </nav>
 
     <div className="builder-scroll" ref={body}>
@@ -605,15 +606,25 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
           {payload.stages.map((value, index) => {
             const invalid = stageIssues.has(value.id) || uploadErrors.some(key => key.startsWith(`${value.id}/`));
             return <li key={value.id} data-selected={previewStage?.id === value.id}
+              data-dragging={dragged === value.id || undefined}
+              data-insert={dragged && dropTarget === value.id && dragged !== value.id
+                ? (index < payload.stages.findIndex(item => item.id === dragged) ? "before" : "after") : undefined}
               draggable={!readOnly && !busy} onDragStart={event => {
                 event.dataTransfer.setData("text/plain", value.id);
                 event.dataTransfer.effectAllowed = "move";
                 setDragged(value.id);
-              }} onDragEnd={() => setDragged(undefined)} onDragOver={event => {
-                if (!readOnly && dragged) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }
+              }} onDragEnd={() => { setDragged(undefined); setDropTarget(undefined); }} onDragOver={event => {
+                if (!readOnly && !busy && dragged) {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  if (dropTarget !== value.id) setDropTarget(value.id);
+                }
+              }} onDragLeave={event => {
+                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropTarget(undefined);
               }} onDrop={event => {
                 event.preventDefault();
-                if (!dragged) return;
+                setDropTarget(undefined);
+                if (!dragged || busy || readOnly) return;
                 moveStage(dragged, index - payload.stages.findIndex(item => item.id === dragged));
                 setDragged(undefined);
               }}>
