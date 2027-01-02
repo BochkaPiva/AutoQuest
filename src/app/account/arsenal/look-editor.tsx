@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, LockKeyhole, RotateCcw, X } from "lucide-react";
 import { earnedMedals } from "@/lib/player-rewards";
 import type { PlayerCardData } from "@/lib/player-card";
-import { accentKeys, accents, accentStyle, adminBackdrops, backdropKeys, backdrops, defaultLook, requirement } from "@/lib/profile-look";
+import { accentKeys, accents, accentStyle, adminBackdrops, backdropKeys, backdrops, defaultLook, requirement, rewardScenes, type Backdrop } from "@/lib/profile-look";
 import { ProfileLeaveGuard } from "../profile-leave-guard";
 import { Portrait } from "../portrait";
 import { savePlayerLook } from "../look-actions";
@@ -14,27 +14,28 @@ import ui from "../look.module.css";
 
 const sections = { color: "Цвет", backdrop: "Фон", medals: "Медали" };
 
-export function LookEditor({ card, medals, pinId }: { pinId?: string; card: Pick<PlayerCardData,
+export function LookEditor({ card, medals, pinId, scene }: { scene?: Backdrop; pinId?: string; card: Pick<PlayerCardData,
   "nickname" | "avatarVersion" | "experience" | "progression" | "look" | "lookRevision">; medals: boolean }) {
   const initial = card.look ?? defaultLook;
   const earned = earnedMedals(card.progression);
   const incoming = earned.find(item => item.id === pinId);
   const index = incoming ? initial.pins.indexOf(incoming.id) : -1;
-  const [look, setLook] = useState(() => incoming && index === -1 && initial.pins.length < 3
+  const [look, setLook] = useState(() => scene ? { ...initial, backdrop: scene } : incoming && index === -1 && initial.pins.length < 3
     ? { ...initial, pins: [...initial.pins, incoming.id] } : initial);
-  const [section, setSection] = useState<keyof typeof sections>(medals ? "medals" : "color");
+  const [section, setSection] = useState<keyof typeof sections>(scene ? "backdrop" : medals ? "medals" : "color");
   const [slot, setSlot] = useState(index >= 0 ? index : Math.min(2, initial.pins.length));
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
   const locked = requirement(look, card.progression);
 
-  function scenes(admin: boolean) {
-    return <div className={ui.scenes}>{backdropKeys.filter(key => adminBackdrops.includes(key) === admin)
+  function scenes(group: "base" | "reward" | "admin") {
+    return <div className={ui.scenes}>{backdropKeys.filter(key =>
+      (adminBackdrops.includes(key) ? "admin" : rewardScenes[key] ? "reward" : "base") === group)
       .map(key => <button type="button" key={key} data-backdrop={key}
-        aria-pressed={look.backdrop === key} onClick={() => setLook({ ...look, backdrop: key })}>
-        <span>{backdrops[key]}</span>{look.backdrop === key ? <Check size={16}/> :
-          requirement({ ...defaultLook, backdrop: key }, card.progression) && <LockKeyhole size={15}/>}
+        aria-pressed={look.backdrop === key} onClick={() => { setError(""); setLook({ ...look, backdrop: key }); }}>
+        <span>{backdrops[key]}</span>{requirement({ ...defaultLook, backdrop: key }, card.progression)
+          ? <LockKeyhole size={15}/> : look.backdrop === key && <Check size={16}/>}
       </button>)}</div>;
   }
 
@@ -92,10 +93,12 @@ export function LookEditor({ card, medals, pinId }: { pinId?: string; card: Pick
       </>}
       {section === "backdrop" && <>
         <h2>Коллекция фонов</h2>
-        {scenes(false)}
+        {scenes("base")}
+        <h2>За медали</h2>
+        {scenes("reward")}
         {card.progression?.adminThemes === 1 && <>
           <h2>Для администраторов</h2>
-          {scenes(true)}
+          {scenes("admin")}
         </>}
       </>}
       {section === "medals" && <>

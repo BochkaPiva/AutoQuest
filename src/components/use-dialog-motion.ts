@@ -87,6 +87,7 @@ export function useDialogMotion(ref: RefObject<HTMLDialogElement | null>, breakp
       if (gesture || closing || !narrow.matches || !dialog.open || busy() || !dialog.hasAttribute("data-swipe-sheet") ||
           dialog.hasAttribute("data-confirmation") || !(target instanceof Element) ||
           target.closest("input,select,textarea,[contenteditable=true],video,audio") ||
+          (target.closest("[data-tilt-surface]") && !reduced.matches && !document.documentElement.hasAttribute("data-economy")) ||
           (!touch && !target.closest("[data-sheet-grip]"))) return;
       const box = dialog.getBoundingClientRect();
       if (x < box.left || x > box.right || y < box.top || y > box.bottom) return;

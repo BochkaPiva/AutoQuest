@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="cold" x2=".85" y2=".6">
+      <stop stop-color="#9bdafe" stop-opacity=".85"/><stop offset="1" stop-color="#8391b1" stop-opacity=".06"/>
+    </linearGradient>
+    <g id="side">
+      <path fill="url(#cold)" d="M35 41L313 153L410 303ZM244 64L347 105L452 261ZM17 203L195 155L368 267ZM159 38L411 247L311 97Z"/>
+      <path fill="#66859f" opacity=".25" d="M166 203L350 163L423 266ZM190 62L303 129L144 136ZM135 173L277 218L348 299Z"/>
+      <path stroke="#c5f6ff" stroke-width="1.3" opacity=".45" d="M118 74L313 153L410 303M267 72L347 105L452 261M127 141L313 220" fill="none"/>
+    </g>
+  </defs>
+  <use href="#side"/><use href="#side" transform="translate(960 360) rotate(180)"/>
+</svg>

@@ -35,7 +35,8 @@
 .preview .progress { color: var(--v2-text); font-weight: 600; overflow-wrap: anywhere; }
 .mark { position: relative; display: block; justify-self: center; }
 .mark img { display: block; }
-.mark[data-locked="true"] img { filter: grayscale(1); opacity: .37; }
+.mark:has(img[data-detail-ready]) { background-image:none !important; }
+.mark[data-locked="true"] img { filter: saturate(.76); opacity: .78; }
 .mark svg { position: absolute; bottom: 1px; right: 0; width: 12px; height: 12px; }
 .preview .mark svg { width: 18px; height: 18px; }
 
@@ -96,9 +97,9 @@
 }
 .preview[data-tier=bronze] { --metal: #e48d57; }
 .preview[data-tier=gold] { --metal: #ffc257; }
-.preview[data-tier=diamond] { --metal: #72bcff; }
+.preview[data-tier=diamond] { --metal: #c1fa27; }
 .preview .mark { z-index: 1; pointer-events: none; }
-.preview .mark[data-locked=true] img { opacity: .6; }
+.preview .mark[data-locked=true] img { opacity: 1; }
 .preview small { text-transform: none; font-weight: 560; }
 .preview p { font-size: 13px; }
 .preview img { filter: drop-shadow(0 6px 6px #0004); }
@@ -108,12 +109,21 @@
   gap: 8px;
   padding-top: 6px;
 }
+.layout[data-collection=medals] .collection { container-type:inline-size; }
+@container (min-width:500px) {
+  .layout[data-collection=medals] .collection ul:has(li:nth-child(5):last-child) { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .layout[data-collection=medals] .collection ul:has(li:nth-child(6):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (min-width:610px) {
+  .layout[data-collection=medals] .collection ul:has(li:nth-child(6):last-child) { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
 .layout[data-collection=medals] .collection li { min-width: 0; border: 0; }
 .layout[data-collection=medals] .collection button {
   position: relative;
   height: 100%;
   grid-template-columns: 1fr;
   grid-template-rows: 74px 1fr auto;
+  margin:auto;max-width:180px;
   align-items: start;
   justify-items: center;
   text-align: center;
@@ -125,7 +135,19 @@
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   box-shadow: none;
 }
-.layout[data-collection=medals] .collection .mark svg { bottom: 4px; right: 3px; }
+.layout[data-collection=medals] .collection .mark svg {
+  bottom:0;right:0;width:20px;height:20px;padding:4px;
+  color:var(--v2-muted);border-radius:50%;background:var(--v2-raised);
+}
+.enlarge {
+  display:grid;place-items:center;position:relative;cursor:zoom-in;
+  justify-self:center;background:none;border:0;border-radius:20px;padding:0;color:var(--v2-muted);
+}
+.enlarge > svg { position:absolute;right:0;bottom:0; }
+.enlarge:hover > svg { color:var(--v2-accent-text); }
+.actions { display:flex;align-items:center;gap:0 16px;flex-wrap:wrap; }
+@media (min-width:900px) { .actions { justify-content:center; } }
+@media (max-width:899px) { .actions > .pin { min-height:36px; } }
 .layout[data-collection=medals] .collection strong { font-size: 12.5px; line-height: 1.25; text-wrap: balance; }
 .layout[data-collection=medals] .status { font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
 .status svg { color: var(--v2-accent-text); vertical-align: middle; stroke-width: 2.5; }
@@ -152,3 +174,27 @@
 
 .pin { color:var(--v2-accent-text);display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:650;font-size:13px; }
 .pin:hover { text-decoration:underline; }
+
+/* All five stages stay together. The heading carries the next real milestone. */
+.target { display:none; }
+.layout[data-collection=medals] .collection [data-series] ul { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.collection [data-series] .heading span { white-space:normal;text-align:right;font-size:12px; }
+.collection [data-series] .heading h2 { flex:none; }
+.collection [data-series] [data-next] .status { color:var(--v2-accent-text); }
+@container (max-width:530px) {
+  .layout[data-collection=medals] .collection [data-series] ul { gap:2px; }
+  .layout[data-collection=medals] .collection [data-series] button {
+    padding:4px 0 7px; grid-template-rows:auto auto; gap:0; border-radius:10px;
+  }
+  .collection [data-series] .mark, .collection [data-series] img { width:100%;height:auto; }
+  .collection [data-series] .mark svg { display:none; }
+  .collection [data-series] :is(.itemName,.status) {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .layout[data-collection=medals] .collection [data-series] .target {
+    display:flex;align-items:center;gap:2px;font:620 12px var(--v2-font);color:var(--v2-muted);
+  }
+  .collection [data-series] .target svg,.collection [data-series] button[aria-pressed=true] .target { color:var(--v2-accent-text); }
+  .collection [data-series] .heading h2 { font-size:17px; }
+  .collection [data-series] .heading span { font-size:11.5px; }
+}
