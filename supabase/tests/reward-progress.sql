@@ -169,7 +169,7 @@ rollback;
 
 -- Thresholds and public rendering share the exact same check used for writes.
 begin;
-do $
+do $$
 declare
   sample madzone.player_looks;
   v record;
@@ -226,5 +226,5 @@ begin
   select player_id into strict sample.player_id from madzone.founding_players where player_id is not null limit 1;
   assert madzone.visible_look(sample,'{}') @> '{"pins":["old-guard"],"backdrop":"zero"}'::jsonb;
 end;
-$;
+$$;
 rollback;
