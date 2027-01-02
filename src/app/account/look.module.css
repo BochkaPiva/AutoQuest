@@ -62,13 +62,13 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-economy])) :is(.hero,.preview):is([data-backdrop=aurora],[data-backdrop=prism],[data-backdrop=orbit])::before {
-    animation: drift 9s ease-in-out infinite alternate;
+    animation: backdrop-drift 9s ease-in-out infinite alternate;
   }
   :global(html:not([data-economy])) :is(.hero,.preview):is([data-backdrop=pulse],[data-backdrop=radar])::before {
     animation: breathe 3s ease-in-out infinite alternate;
   }
 }
-@keyframes drift { from { transform:translateX(-2%) scale(.96); } to { transform:translateX(2%) scale(.99); } }
+@keyframes backdrop-drift { from { transform:translateX(-1.5%) scale(.96); } to { transform:translateX(1.5%) scale(.96); } }
 @keyframes breathe { from { opacity:.64; } to { opacity:1; } }
 .hero { text-align: center; padding-bottom: 4px; }
 .hero :global(.profile-shum) { position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%; }
@@ -311,6 +311,17 @@ a.rewards, .save button { background:var(--look);color:#111316; }
 .editor { clear:both; margin-top:16px; }
 .summary :global(.player-saved) { margin:0; color:var(--accent); }
 .menu button:focus-visible { outline-offset:0; }
+@media (max-width:899px) and (min-height:640px) {
+  .editor:has(.scenes) .preview {
+    position:sticky;top:calc(var(--header-height) + env(safe-area-inset-top));z-index:2;
+    background:var(--v2-canvas);padding-bottom:10px;
+  }
+  .editor:has(.scenes) .preview::after {
+    content:"";position:absolute;inset:100% 0 auto;height:24px;pointer-events:none;
+    background:linear-gradient(var(--v2-canvas) 12%,transparent);
+  }
+  .controls:has(.scenes) button { scroll-margin-block-start:236px; }
+}
 @media (max-width:899px) { .preview .identity { --size:clamp(94px,27vw,112px); } }
 
 .nameBones, .formBones, .logBones { display:grid; gap:12px; }
