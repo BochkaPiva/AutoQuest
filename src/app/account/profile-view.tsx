@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BellOff, CalendarDays, Check, ChevronRight, CircleHelp, Medal, Palette, UsersRound } from "lucide-react";
+import { BellOff, CalendarDays, Check, ChevronRight, CircleHelp, Medal, UsersRound } from "lucide-react";
 import type { NoticePreferences } from "@/lib/command-notifications";
 import { BackLink } from "@/components/back-link";
 import { Portrait } from "./portrait";
@@ -40,10 +40,9 @@ export function ProfileBanner({ data, shum, children }: {
       </>} />
     {shum && <ProfileShum {...shum} />}
     <ProfileStats data={data} />
-    {data.own && <div className={ui.buttons}>
-      <Link href="/account/arsenal"><Medal aria-hidden="true" />Награды</Link>
-      <Link href="/account/arsenal?tab=backgrounds"><Palette aria-hidden="true" />Оформление</Link>
-    </div>}
+    {data.own && <Link className={ui.rewards} data-profile-rewards="" href="/account/arsenal">
+      <Medal aria-hidden="true" />Награды
+    </Link>}
     {children}
   </section>;
 }

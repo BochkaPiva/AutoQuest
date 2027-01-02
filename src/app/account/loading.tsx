@@ -32,7 +32,7 @@ export default function LoadingProfile() {
             <div className={ui.reveal}><div className={ui.nameBones}><Bone width={72} className="skeleton-title" /><Bone width={42} /></div></div>
           </div>
           <div className="player-profile-stats">{[1,2,3].map(key => <div key={key} className="skeleton-stack"><Bone width={24} className="skeleton-title" /><Bone width={34} /></div>)}</div>
-          <div className={ui.buttons}><Bone /><Bone /></div>
+          <div className={ui.rewards} data-profile-rewards=""><Bone /></div>
         </div>
         <div className={ui.summary}>
           <div className={ui.highlights}>{[1,2].map(key => <div key={key}>

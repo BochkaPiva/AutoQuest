@@ -153,18 +153,19 @@ dialog.viewer::backdrop { background:rgb(8 9 13 / .90); }
 .hero :global(.dossier-stat) { gap:3px; justify-items:center; min-width:0; }
 .hero :global(.dossier-stat strong) { font:715 clamp(23px,7vw,34px)/1.15 var(--v2-font);letter-spacing:-.04em; }
 .hero :global(.dossier-stat small) { font-size:14px; }
-.buttons { display:grid;grid-template-columns:.94fr 1.06fr;gap:8px;align-items:center;margin-top:8px; }
-.buttons > * { display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;
-  font-size:clamp(13px,3.8vw,16px);font-weight:655;border-radius:14px;background:var(--v2-raised); }
-.buttons > a:first-child, .save button { background:var(--look);color:#111316; }
-.buttons svg { width:19px;height:19px; }
+.rewards {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:min(100%,clamp(164px,46vw,204px)); min-height:48px; margin-inline:auto;
+  font-size:clamp(14px,3.8vw,16px); font-weight:655; border-radius:14px;
+}
+.rewards > span { width:100%; height:48px; border-radius:inherit; }
+a.rewards, .save button { background:var(--look);color:#111316; }
+.rewards svg { width:19px; height:19px; }
 .summary { display:grid;gap:24px; }
 .summary :global(.player-section) { margin:0; }
 .summary :global(.player-history-empty) { display:grid; }
 @media (max-width:360px) {
-  .buttons > * { gap:4px; }
   .palette { margin-inline:-5px; }
-  .buttons svg { width:16px; }
   .hero :global(.profile-shum) { width:44px;height:44px; }
 }
 
@@ -238,7 +239,7 @@ dialog.viewer::backdrop { background:rgb(8 9 13 / .90); }
   .hero .name p { font-size:16px; }
   .hero :global(.profile-shum) { top:22px;left:max(5%,50% - 360px);width:52px;height:52px; }
   .hero :global(.player-profile-stats) { max-width:500px; margin:12px auto 20px; }
-  .hero :global(.player-hero-actions),.buttons { width:440px;margin-inline:auto;gap:12px; }
+  .hero :global(.player-hero-actions) { width:440px;margin-inline:auto;gap:12px; }
   .hero :global(.player-hero-actions):empty { display:none; }
   .summary { width:min(100%,760px); margin-inline:auto;gap:24px; }
   .summary :global(.player-section h2) { font-size:21px; }
@@ -250,8 +251,8 @@ dialog.viewer::backdrop { background:rgb(8 9 13 / .90); }
   .choices { grid-template-columns:repeat(4,minmax(0,1fr)); max-height:385px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .level b,.palette button span,.buttons a { transition:scale 210ms var(--ease-release),background-color 160ms; }
-  .buttons a:active,.level:active b,.palette button:active span { scale:.94; }
+  .level b,.palette button span,a.rewards { transition:scale 210ms var(--ease-release),background-color 160ms; }
+  a.rewards:active,.level:active b,.palette button:active span { scale:.94; }
   .xp,.name { transition:opacity 135ms,transform 205ms var(--ease-settle); }
   .identity[data-open] .xp { transition-delay:60ms; }
   .charmPress img,.preview .charm img { animation:pin-in 300ms var(--ease-release) both; }
@@ -360,14 +361,20 @@ dialog.viewer::backdrop { background:rgb(8 9 13 / .90); }
 }
 @media (hover:hover) {
   .highlights a:hover, .log a:hover, .settingsNav a:not([aria-current]):hover { background-color:var(--color-surface-hover); }
-  .center .edit:hover svg { rotate:45deg; background:var(--look); }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .center .edit svg, .highlights a, .log a, .log img, .highlights img, .settingsNav a {
+  .center .edit svg, .rewards svg { transition:transform 190ms var(--ease-release); }
+  .center .edit:active svg { transform:scale(.91) rotate(-8deg); transition-duration:90ms; }
+  a.rewards:active { transition-duration:90ms; }
+  .highlights a, .log a, .log img, .highlights img, .settingsNav a {
     transition:background-color .16s, rotate .28s var(--ease-release), scale .22s var(--ease-release);
   }
   .highlights a:active, .log a:active, .settingsNav a:active { scale:.98; }
   .log a:hover img, .highlights a:hover img { scale:1.07; }
   .personal, .settings .editor { animation:settings-enter .24s var(--ease-release); }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .center .edit:hover:not(:active) svg { transform:translateY(-1px) rotate(-12deg); }
+  .rewards:hover:not(:active) svg { transform:rotate(9deg); }
 }
 @keyframes settings-enter { from { opacity:0; transform:translateY(6px); } }
