@@ -118,25 +118,11 @@
 }
 .crest img { width: 100%; height: 100%; object-fit: cover; }
 .tableNote { margin-top: 8px; color: var(--subtle); font-size: .75rem; }
-.empty, .error {
+.error {
   min-width: 0; padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line);
   border-radius: var(--radius-lg); background: var(--surface);
 }
-.empty {
-  display: flex;
-  align-items: end;
-  min-height: clamp(225px, 42vw, 305px);
-  border: none;
-  border-radius: 18px;
-  background: linear-gradient(90deg, #090b10ec 0, #090b10ca 28%, transparent 79%),
-    linear-gradient(0deg,#090b10dc,transparent 90%), url("/images/crew-night.webp") right center / cover no-repeat #14171c;
-  color: #fff;
-}
-.empty > div { max-width: 22rem; }
-.empty h3 { font: 670 clamp(1.32rem, 4vw, 1.65rem)/1.15 var(--font-display); letter-spacing: -.03em; }
-.empty p { margin-top: 8px; color: #d3d5da; font-size: .91rem; line-height: 1.45; max-width: 28ch; }
-.empty :global(.button), .error :global(.button) { margin-top: 16px; }
-.empty :global(.button.secondary) { padding: 0; color: var(--color-accent); min-height: 44px; background: transparent; }
+.error :global(.button) { margin-top: 16px; }
 .rating > :global(.demo-run) { max-width: 500px; }
 .tabs:has(:global(.skeleton-bone)), .scope:has(:global(.skeleton-bone)) { min-height: 44px; }
 .filters .tabs:has(:global(.skeleton-bone)) { width:min(220px,100%); }

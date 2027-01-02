@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, LockKeyhole, RotateCcw, X } from "lucide-react";
 import { earnedMedals } from "@/lib/player-rewards";
 import type { PlayerCardData } from "@/lib/player-card";
-import { accentKeys, accents, accentStyle, backdropKeys, backdrops, defaultLook, requirement } from "@/lib/profile-look";
+import { accentKeys, accents, accentStyle, adminBackdrops, backdropKeys, backdrops, defaultLook, requirement } from "@/lib/profile-look";
 import { ProfileLeaveGuard } from "../profile-leave-guard";
 import { Portrait } from "../portrait";
 import { savePlayerLook } from "../look-actions";
@@ -28,6 +28,15 @@ export function LookEditor({ card, medals, pinId }: { pinId?: string; card: Pick
   const [pending, start] = useTransition();
   const router = useRouter();
   const locked = requirement(look, card.progression);
+
+  function scenes(admin: boolean) {
+    return <div className={ui.scenes}>{backdropKeys.filter(key => adminBackdrops.includes(key) === admin)
+      .map(key => <button type="button" key={key} data-backdrop={key}
+        aria-pressed={look.backdrop === key} onClick={() => setLook({ ...look, backdrop: key })}>
+        <span>{backdrops[key]}</span>{look.backdrop === key ? <Check size={16}/> :
+          requirement({ ...defaultLook, backdrop: key }, card.progression) && <LockKeyhole size={15}/>}
+      </button>)}</div>;
+  }
 
   function pin(id: string) {
     const next = [...look.pins];
@@ -83,11 +92,11 @@ export function LookEditor({ card, medals, pinId }: { pinId?: string; card: Pick
       </>}
       {section === "backdrop" && <>
         <h2>Коллекция фонов</h2>
-        <div className={ui.scenes}>{backdropKeys.map(key => <button type="button" key={key} data-backdrop={key}
-          aria-pressed={look.backdrop === key} onClick={() => setLook({ ...look, backdrop: key })}>
-          {backdrops[key]}{look.backdrop === key ? <Check size={16}/> :
-            requirement({ ...defaultLook, backdrop: key }, card.progression) && <LockKeyhole size={15}/>}
-        </button>)}</div>
+        {scenes(false)}
+        {card.progression?.adminThemes === 1 && <>
+          <h2>Для администраторов</h2>
+          {scenes(true)}
+        </>}
       </>}
       {section === "medals" && <>
         <h2 className="visually-hidden">Витрина</h2>

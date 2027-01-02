@@ -9,6 +9,12 @@ for (const width of [320, 390, 1440]) {
 
     const dialog = page.getByRole("dialog");
     const theme = page.getByRole("button", { name: "Тема оформления" });
+    await theme.hover();
+    await expect(theme).toHaveCSS("border-bottom-right-radius", "16px");
+    await page.mouse.down();
+    await expect(theme).toHaveCSS("scale", "1");
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
     for (const [label, value] of [["Светлая", "light"], ["Как в системе", "system"], ["Тёмная", "dark"]]) {
       await theme.click({ position: { x: 10, y: 20 } });
       await expect(dialog).toBeInViewport({ ratio: 0.99 });

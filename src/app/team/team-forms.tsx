@@ -3,7 +3,7 @@
 import { SelectField } from "@/components/select-field";
 import Link from "next/link";
 import Image from "next/image";
-import { Check } from "lucide-react";
+import { Check, ChevronDown, Crown, Search, ShieldCheck, UserRound } from "lucide-react";
 import { teamCovers, teamTitles } from "@/lib/team-moderation";
 
 import { useActionState, useState } from "react";
@@ -116,50 +116,79 @@ export function TeamRoleForm({ id, request, members }: {
   id: string; request: string; members: { id: string; nickname: string | null; deputy: boolean }[];
 }) {
   const [player, setPlayer] = useState("");
+  const [query, setQuery] = useState("");
   const [transfer, setTransfer] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const selected = members.find(member => member.id === player);
+  const roster = members.filter(member =>
+    playerHandle(member.nickname).toLowerCase().includes(query.trim().toLowerCase()));
+
+  function select(next: string) {
+    setPlayer(next);
+    setTransfer(false);
+    setConfirmed(false);
+    setFeedback(false);
+  }
+
   const [state, action, pending] = useActionState(async (previous: TeamActionState, form: FormData) => {
     const result = await submitTeamAction(manageTeam.bind(null, id), previous, form);
-    if (result.error) return result;
-    setPlayer("");
-    setTransfer(false);
-    return { notice: "Роль обновлена." };
+    if (!result.error) select("");
+    setFeedback(true);
+    return result.error ? result : { notice: "Роль обновлена." };
   }, {});
-  const operation = transfer ? "transfer" : selected?.deputy ? "demote" : "promote";
-  const label = transfer ? "Передать капитанство" : selected?.deputy ? "Снять с должности" : "Назначить заместителем";
 
-  return <form className={styles.editorForm} action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
-    <input type="hidden" name="request" value={request} />
-    <input type="hidden" name="player" value={player} />
-    <input type="hidden" name="operation" value={operation} />
-    <div className={styles.results}>
-      <ul aria-label="Выбери участника">{members.map(member => <li key={member.id}>
-        <button type="button" aria-pressed={selected === member} disabled={pending}
-          onClick={() => { setPlayer(member.id); setTransfer(false); }}>
+  return <div className={styles.roleList}>
+    {members.length > 5 && <div className={styles.searchField}>
+      <Search aria-hidden="true" />
+      <input type="search" aria-label="Найти участника" placeholder="Поиск по нику" value={query} disabled={pending}
+        onChange={event => { setQuery(event.target.value); select(""); }} />
+    </div>}
+    {!roster.length && <p role="status">Никого не нашли</p>}
+    {feedback && !selected && <Feedback state={state} />}
+    <ul aria-label="Выбери участника">{roster.map(member => {
+      const expanded = member === selected;
+      const RoleIcon = member.deputy ? UserRound : ShieldCheck;
+      return <li key={member.id}>
+        <button type="button" className={styles.person} aria-expanded={expanded} disabled={pending}
+          onClick={() => select(expanded ? "" : member.id)}>
           <PlayerMark nickname={member.nickname} />
           <span className={styles.roleName}><strong>{playerHandle(member.nickname)}</strong>
             <small>{member.deputy ? "Заместитель" : "Участник"}</small></span>
-          {selected === member && <Check aria-hidden="true" />}
+          <ChevronDown size={18} aria-hidden="true" />
         </button>
-      </li>)}</ul>
-    </div>
-    {!selected ? <>{state.notice ? <Feedback state={state} /> :
-      <p className="form-note">Выбери участника, чтобы изменить его роль.</p>}</> : <>
-      <SelectField label="Новая роль" fitTrigger disabled={pending} value={operation}
-        onValueChange={value => setTransfer(value === "transfer")}
-        options={[
-          selected.deputy ? { value: "demote", label: "Участник" } : { value: "promote", label: "Заместитель" },
-          { value: "transfer", label: "Капитан" },
-        ]} />
-      {transfer && <label key={player} className={styles.transfer}>
-        <input type="checkbox" name="confirm-transfer" required />
-        <span>Передаю капитанство {playerHandle(selected.nickname)} и становлюсь участником без прав управления.</span>
-      </label>}
-      {state.error && <Feedback state={state} />}
-      <button className={transfer || selected.deputy ? "button secondary" : "button primary"}
-        disabled={pending}>{pending ? "Сохраняем…" : label}</button>
-    </>}
-  </form>;
+        {expanded && <form className={`${styles.editorForm} ${styles.roleActions}`}
+          action={action} aria-busy={pending} onReset={event => event.preventDefault()}>
+          <input type="hidden" name="request" value={request} />
+          <input type="hidden" name="player" value={member.id} />
+          <input type="hidden" name="operation" value={transfer ? "transfer" : member.deputy ? "demote" : "promote"} />
+          {transfer ? <>
+            <label className={styles.transfer}>
+              <input type="checkbox" name="confirm-transfer" required checked={confirmed} disabled={pending}
+                onChange={event => setConfirmed(event.target.checked)} />
+              <span>Передаю капитанство {playerHandle(member.nickname)} и становлюсь участником без прав управления.</span>
+            </label>
+            <button type="submit" className="button primary" disabled={!confirmed || pending}>
+              {pending ? "Сохраняем…" : "Подтвердить передачу"}
+            </button>
+            <button type="button" className="button secondary" disabled={pending} onClick={() => select(member.id)}>Отмена</button>
+          </> : <>
+            <button type="submit" className={styles.roleAction} disabled={pending}>
+              <RoleIcon size={20} aria-hidden="true" />
+              {pending ? "Сохраняем…" : member.deputy ? "Сделать участником" : "Назначить заместителем"}
+            </button>
+            <p>{member.deputy ? "Потеряет право менять состав и приглашать игроков." :
+              "Сможет приглашать игроков, принимать заявки и менять состав на игру."}</p>
+            <button type="button" className={styles.roleAction} disabled={pending}
+              onClick={() => { setFeedback(false); setTransfer(true); }}>
+              <Crown size={20} aria-hidden="true" />Передать капитанство
+            </button>
+          </>}
+          {feedback && state.error && <Feedback state={state} />}
+        </form>}
+      </li>;
+    })}</ul>
+  </div>;
 }
 
 export function ApplyToTeamForm({ team }: { team: string }) {

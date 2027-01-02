@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { redirect } from "next/navigation";
+import { CatalogEmpty } from "@/components/catalog-empty";
 import { DemoRunSummary } from "@/components/demo-run-summary";
 import { PlayerAvatar } from "@/components/player-card";
 import { PlayerMark } from "@/components/player-mark";
@@ -116,13 +117,10 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
           })}</tbody>
         </table>
         {total > ranking.standings.length && <p className={styles.tableNote}>Первые {numeric.format(ranking.standings.length)} {player ? "игроков" : "экипажей"}</p>}
-      </> : <div className={styles.empty}>
-        <div>
-          <h3>Пока нет результатов</h3>
-          <p>Места появятся, когда организатор утвердит итоги зачётной игры.</p>
-          <Link className="button secondary" href={city ? `/games?city=${city}` : "/games"}>К афише<ArrowRight aria-hidden="true" /></Link>
-        </div>
-      </div>}
+      </> : <CatalogEmpty title="Пока нет результатов"
+        note="Места появятся, когда организатор утвердит итоги зачётной игры.">
+        <Link href={city ? `/games?city=${city}` : "/games"}>К афише<ArrowRight aria-hidden="true" /></Link>
+      </CatalogEmpty>}
     </section>
     <DemoRunSummary hideBeforeStart />
   </main>;

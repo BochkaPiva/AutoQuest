@@ -13,7 +13,7 @@ test("Награды · коллекция, двойной порог E, тит�
   const preview = page.locator("#reward-preview");
   await expect(page.getByRole("heading", { name: "Награды", exact: true })).toBeVisible();
   const rows = page.locator("main li button[aria-pressed]");
-  await expect(rows).toHaveCount(46);
+  await expect(rows).toHaveCount(47);
   await expect(preview.getByRole("heading")).toHaveText("Первый след");
   await expect(preview.locator("img")).toHaveAttribute("src", /first-trace-512.webp$/);
   for (const [width, theme] of [[320, "dark"], [390, "light"], [1440, "dark"]] as const) {

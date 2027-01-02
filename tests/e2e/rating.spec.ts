@@ -88,7 +88,10 @@ test("рейтинг сохраняет сезон и город, выделяе
   await page.getByRole("link", { name: "Назад", exact: true }).click();
   await hero.getByRole("link", { name: "Награды" }).click();
   await expect(page.getByRole("button", { name: /^Первый след/ })).toBeVisible();
-  await expect(page.getByText("Получена", { exact: true })).toHaveCount(6);
+  // Registration order varies with the fixture set. Check the six gameplay medals separately.
+  await expect(page.locator("main section").filter({ has: page.locator("ul") })
+    .filter({ hasNot: page.getByRole("heading", { name: "Памятные", exact: true }) })
+    .getByText("Получена", { exact: true })).toHaveCount(6);
   await page.getByRole("link", { name: "Титулы", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Новичок/ })).toBeVisible();
   await expect(page.getByText("Текущий", { exact: true })).toBeVisible();
