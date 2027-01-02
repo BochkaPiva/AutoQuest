@@ -1,3 +1,6 @@
+import { playerPreviews } from "@/lib/supabase/player-previews";
+import type { PlayerPreviews } from "@/lib/player-card";
+import type { RosterWorkspace } from "@/lib/game-registration";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronDown, ArrowUpRight } from "lucide-react";
@@ -13,7 +16,14 @@ type Entry = {
   starters: { nickname: string | null; avatarVersion: string | null; guest: boolean }[];
 };
 
-export function RegisteredCrews({ data, retry }: { data: Json | null; retry: string }) {
+export function gamePreviews(supabase: Parameters<typeof playerPreviews>[0], data: Json | null,
+  roster?: RosterWorkspace["captainRoster"]) {
+  const crews = data as Entry[] | null;
+  const candidates = roster ? roster.lockedAt ? roster.lineup : [...roster.members, ...roster.guests] : [];
+  return playerPreviews(supabase, [...candidates, ...crews?.flatMap(team => team.starters) ?? []].map(p => p.nickname));
+}
+
+export function RegisteredCrews({ data, retry, previews }: { data: Json | null; retry: string; previews: PlayerPreviews }) {
   const crews = data as Entry[] | null;
   return <section className={ui.list} aria-labelledby="registered-crews">
     <h2 id="registered-crews">Команды на игре{crews && <small>{crews.length}</small>}</h2>
@@ -35,7 +45,7 @@ export function RegisteredCrews({ data, retry }: { data: Json | null; retry: str
           <div className={ui.detail}>
             <ul aria-label={`Стартовый состав «${name}»`}>
               {starters.map(({ nickname, avatarVersion, guest }, index) => <li key={nickname ?? index}>
-                {nickname ? <PlayerCard player={{ nickname, avatarVersion }} role={guest ? "Гость" : null} /> : "Игрок"}
+                {nickname ? <PlayerCard preview={previews[nickname]} player={{ nickname, avatarVersion }} role={guest ? "Гость" : null} /> : "Игрок"}
               </li>)}
             </ul>
             <Link href={`/team/${id}`}>Профиль команды<ArrowUpRight size={17} aria-hidden="true" /></Link>

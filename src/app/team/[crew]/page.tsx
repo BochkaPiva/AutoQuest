@@ -26,7 +26,7 @@ export default async function CrewPage({ params }: { params: Promise<{ crew: str
   const members = data?.members.map((m, i) => ({ ...m, id: m.nickname ?? String(i) })) ?? [];
   return <main className={`crew-frame ${styles.workspace}`} id="main" style={accentStyle(data?.accent)}>
     <BackLink href="/games" fromWorkspace="platform" />
-    {data ? <CrewSheet visitor saved={false} players={null} record={data.record}
+    {data ? <CrewSheet supabase={supabase} visitor saved={false} players={null} record={data.record}
       team={{ name: data.name, isCaptain: false, members }}
       details={{ city: data.city, upcoming: null, outgoing: [] }}
       profile={{ ...data, canManage: false, deputies: members.filter(m => m.deputy).map(m => m.id) }} />

@@ -341,3 +341,29 @@ begin
 end;
 $crew$;
 rollback;
+
+-- The same visibility rules as in the full profile, with an explicit allowlist of returned fields.
+begin;
+do $mini$
+declare
+  viewer uuid := 'd1150000-0000-4000-8000-000000004003';
+  subject uuid := 'd1150000-0000-4000-8000-000000004001';
+  card jsonb; preview jsonb;
+begin
+  assert not has_function_privilege('anon','public.player_previews(text[])','execute');
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',viewer)::text, true);
+  insert into madzone.player_looks(player_id,accent,backdrop,pins) values (subject,'mint','aurora','{unknown}')
+    on conflict(player_id) do update set accent='mint',backdrop='aurora',pins='{unknown}';
+  card := public.player_card('crew_ui_captain');
+  preview := public.player_previews('{crew_ui_captain,crew_ui_captain,no_such_nickname}');
+  assert preview = jsonb_build_object('crew_ui_captain',jsonb_build_object(
+    'look', card->'look', 'avatarVersion',card->'avatarVersion'));
+  assert preview->'crew_ui_captain'->'look' @> '{"accent":"mint","backdrop":"aurora","pins":[]}';
+  assert preview::text not like '%unknown%';
+  begin
+    perform public.player_previews(array_fill('crew_ui_captain'::text,array[101]));
+    raise exception 'unbounded query';
+  exception when raise_exception then assert sqlerrm = 'too_many_players'; end;
+end;
+$mini$;
+rollback;

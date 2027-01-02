@@ -7,7 +7,7 @@
   margin: 0 auto;
 }
 .grid > *, .editor > * { min-width: 0; }
-.hero, .preview, .scenes button {
+.hero, .preview, .miniature, .scenes button {
   position:relative; isolation:isolate;
   --halo:color-mix(in srgb,var(--look) 17%,transparent);
   --art:none;
@@ -25,60 +25,61 @@
   mask-image:radial-gradient(ellipse 50% 50%, #000 36%,#000c 63%,transparent);
 }
 .scenes button::before { content:"";height:100%;opacity:.94; }
-:is(.hero,.preview,.scenes button)[data-backdrop=plain] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=plain] {
   --art:radial-gradient(ellipse 32% 48%,var(--halo),transparent),
     radial-gradient(ellipse 46% 31%,var(--halo),transparent);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=city] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=city] {
   --plate-size:cover;
   --art:linear-gradient(light-dark(#ffffffa8,#0004),light-dark(#ffffffbd,#0008)),url(/images/profile-default-banner.webp);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=track] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=track] {
   --plate-size:cover;
   --art:linear-gradient(light-dark(#fffc,#0005),light-dark(#fffa,#0008)),url(/images/night-route-mobile.webp);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=radio] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=radio] {
   --art:repeating-radial-gradient(circle,transparent 0 17px,color-mix(in srgb,var(--look-ink) 32%,transparent) 18px,transparent 19px),
     radial-gradient(ellipse,var(--halo),transparent 74%);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=radar] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=radar] {
   --art:conic-gradient(from 6deg,transparent 34deg,var(--halo) 65deg,var(--look-ink) 66deg,transparent 67deg),
     repeating-conic-gradient(var(--halo) 0deg,transparent .6deg 30deg),
     repeating-radial-gradient(circle,transparent 0 24px,color-mix(in srgb,var(--look-ink) 38%,transparent) 25px,transparent 26px),
     radial-gradient(ellipse,var(--halo),transparent 74%);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=facets] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=facets] {
   --art:radial-gradient(ellipse,var(--halo),transparent 74%),url(/images/profile-facets.svg);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=zero] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=zero] {
   --art:linear-gradient(light-dark(#ffffff38,#100a1310),light-dark(#ffffff53,#100a1315)),url(/images/profile-zero.svg);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=eclipse] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=eclipse] {
   --art:radial-gradient(circle closest-side, #11101b 64%,#7d372a 66%,#ffc586 67%,#ffb1603b 71%, transparent 98%),
     linear-gradient(transparent 48%,#ffab644f 49.8%,#ffebc5 50%,#ffab644f 50.2%,transparent 52%),
     radial-gradient(ellipse closest-side,#f67c29b0,transparent 89%);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=orbit] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=orbit] {
   --art:radial-gradient(ellipse 42% 34%,transparent 94%,#9fb5fa60 95%,transparent 96%),
     radial-gradient(ellipse 32% 28%,transparent 95%,#a8c1f196 96%,transparent 97%),
     radial-gradient(circle at 23.8% 34.6%,#fafcff 1%,#86b3fe 1.15%,transparent 2.2%),
     radial-gradient(circle at 81.7% 69.5%,#f4e3ff 1.2%,#c6a9ff 1.5%,transparent 3%),
     radial-gradient(ellipse,#443973 6%,#171c39 53%,transparent 71%);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=pulse] {
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=pulse] {
   --art:repeating-linear-gradient(90deg,transparent 0 4px,var(--v2-canvas) 4px 7px),
     radial-gradient(ellipse closest-side at 25% 50%,var(--look-ink),transparent 92%),
     radial-gradient(ellipse closest-side at 75% 50%,var(--look-ink),transparent 92%);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=pulse] :is(.scene),
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=pulse] :is(.scene),
+.miniature[data-backdrop=pulse]::before,
 .scenes button[data-backdrop=pulse]::before {
   clip-path:polygon(0 50%,8% 44%,11% 54%,16% 26%,18% 44%,21% 30%,23% 15%,27% 44%,32% 31%,39% 48%,50% 40%,61% 48%,68% 31%,73% 44%,77% 15%,79% 30%,82% 44%,84% 26%,89% 54%,92% 44%,100% 50%,92% 56%,89% 54%,84% 74%,82% 56%,79% 70%,77% 85%,73% 56%,68% 69%,61% 52%,50% 60%,39% 52%,32% 69%,27% 56%,23% 85%,21% 70%,18% 56%,16% 74%,11% 54%,8% 56%);
 }
-:is(.hero,.preview,.scenes button)[data-backdrop=prism] { --art:url(/images/profile-prism.webp); }
-:is(.hero,.preview,.scenes button)[data-backdrop=aurora] { --art:url(/images/profile-aurora.webp); }
-:is(.hero,.preview,.scenes button)[data-backdrop=apex] { --art:url(/images/profile-apex.webp); }
-:is(.hero,.preview,.scenes button)[data-backdrop=duet] { --art:url(/images/profile-duet.webp); }
-:is(.hero,.preview,.scenes button)[data-backdrop=polar] { --art:url(/images/profile-polar.webp); }
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=prism] { --art:url(/images/profile-prism.webp); }
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=aurora] { --art:url(/images/profile-aurora.webp); }
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=apex] { --art:url(/images/profile-apex.webp); }
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=duet] { --art:url(/images/profile-duet.webp); }
+:is(.hero,.preview,.miniature,.scenes button)[data-backdrop=polar] { --art:url(/images/profile-polar.webp); }
 /* Landscape horizons can extend below the portrait. Circular designs never do. */
 :is(.hero,.preview):is([data-backdrop=zero],[data-backdrop=city],[data-backdrop=track],[data-backdrop=polar],[data-backdrop=apex],[data-backdrop=aurora]) .scene {
   height:calc(var(--stage) * 1.23);

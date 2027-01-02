@@ -7,14 +7,13 @@ export default function LoadingTeam() {
       <div className={`crew-workspace ${styles.club}`}>
         <div className={`crew-hero ${styles.loadingCover}`}>
           <div className={styles.coverHeading}>
-            <div className={styles.coverCrest}><Bone className={styles.loadingCrest} /></div>
-            <div className={styles.coverText}><Bone className="skeleton-title" width={52} /><Bone width={38} /></div>
+            <div className={styles.coverCrest}><Bone className={styles.loadingCrest} /><Bone className={styles.loadingLevel} /></div>
+            <div className={styles.coverText}><Bone className="skeleton-title" width={52} /><Bone width={38} /><Bone width={27} /></div>
           </div>
         </div>
         <div className={`crew-identity ${styles.tools}`}><Bone /><Bone /></div>
         <div className="crew-section">
           <div className={styles.loadingSections}><Bone /><Bone /><Bone /></div>
-
           <div className="crew-roster">
             <ul>{[55, 39, 49].map(width => <li key={width}>
               <Bone className={styles.loadingAvatar} />

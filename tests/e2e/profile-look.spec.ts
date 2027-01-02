@@ -66,7 +66,11 @@ test("Примерка · замок, отмена, обрыв при сохра
     await expect(hero).toHaveAttribute("data-backdrop", next);
     await context.clearCookies();
     await crew(context, baseURL!, "captain");
-    await page.goto("/players/crew_ui_member");
+    await page.goto("/team");
+    const listed = page.locator('[data-player-preview="crew_ui_member"]');
+    await expect(listed.locator("[data-backdrop]")).toHaveAttribute("data-backdrop", next);
+    await listed.click();
+    await expect(page).toHaveURL("/players/crew_ui_member");
     await expect(hero).toHaveAttribute("data-backdrop", next);
     await expect(hero).not.toContainText("XP");
     await expect(hero.getByRole("button", { name: /^Уровень/ })).toHaveCount(0);

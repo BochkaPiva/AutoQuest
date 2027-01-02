@@ -44,8 +44,8 @@ function saveEvent(game: string, room: LiveRoom) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function WaitingRoom({ room, game, seconds, offline, miniApp, children }: {
-  room: LiveRoom; game: string; seconds: number; offline: boolean; miniApp: boolean; children: ReactNode;
+export function WaitingRoom({ lineup, room, game, seconds, offline, miniApp, children }: {
+  lineup?: ReactNode; room: LiveRoom; game: string; seconds: number; offline: boolean; miniApp: boolean; children: ReactNode;
 }) {
   const info = room.waiting;
   const date = new Intl.DateTimeFormat("ru-RU", {
@@ -81,7 +81,7 @@ export function WaitingRoom({ room, game, seconds, offline, miniApp, children }:
       </div>}
       <section className="start-team">
         <h2><UsersRound size={18} aria-hidden />{room.teamName}</h2>
-        <ul>{info?.players.map(({ nickname, guest, captain }, i) => <li key={nickname ?? i}>
+        <ul>{lineup ?? info?.players.map(({ nickname, guest, captain }, i) => <li key={nickname ?? i}>
           <PlayerMark nickname={nickname} /><span>{playerHandle(nickname)}</span>
           {captain && <Crown size={16} role="img" aria-label="Капитан" />}
           {guest && <small>Гость</small>}

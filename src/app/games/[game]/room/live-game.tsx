@@ -348,7 +348,8 @@ function StageEntry({ game, numeric, stage, now, serverNow, penalty, draftKey, s
   );
 }
 
-export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pushPublicKey, pushEnabled, miniApp = false }: {
+export function LiveGameRoom({ lineup, game, player, initial, telegramDeliveryReady, pushPublicKey, pushEnabled, miniApp = false }: {
+  lineup?: React.ReactNode;
   game: string; player: string; initial: LiveRoom; telegramDeliveryReady: boolean;
   pushPublicKey: string | null; pushEnabled: boolean; miniApp?: boolean;
 }) {
@@ -761,7 +762,7 @@ export function LiveGameRoom({ game, player, initial, telegramDeliveryReady, pus
         <Link className="button secondary" href={`/games/${game}/results`} target={miniApp ? "_blank" : undefined}
           rel={miniApp ? "noopener noreferrer" : undefined}>Итоги игры</Link>
       </div> : room.phase === "waiting" ? (
-        <WaitingRoom room={room} game={game} seconds={beforeStart} offline={connection === "offline"} miniApp={miniApp}>
+        <WaitingRoom lineup={lineup} room={room} game={game} seconds={beforeStart} offline={connection === "offline"} miniApp={miniApp}>
           {settings}
         </WaitingRoom>
       ) : done ? (

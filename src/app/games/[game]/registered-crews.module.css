@@ -20,8 +20,8 @@
 .pins { display:flex; }
 .pins img { width:clamp(24px,7vw,36px); height:auto; }
 .pins img + img { margin-left:-3px; }
-.detail { padding:0 0 7px clamp(4px,3vw,48px); }
-.detail ul { margin:0; padding:0; list-style:none; }
+.detail { padding:0 0 7px; }
+.detail ul { display:grid; gap:7px; margin:0; padding:0; list-style:none; }
 .detail li { display:flex; align-items:center; font-size:14px; min-height:46px; }
 .detail > a { display:inline-flex; gap:5px; align-items:center; min-height:44px; font-size:14px; font-weight:640; }
 @media (hover:hover) { .crew summary:hover strong { color:var(--v2-accent-text); } }

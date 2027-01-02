@@ -68,6 +68,7 @@ test("рейтинг сохраняет сезон и город, выделяе
   await expect(personal.getByRole("row").last().getByRole("cell").first()).toHaveText("1");
   await expect(ownPlayer.getByRole("cell").last()).toHaveText("3");
   await expect(ownPlayer).toContainText("Коды 3");
+  await expect(ownPlayer.locator('[data-player-preview="rating_player_qa"] [data-backdrop]')).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Твоя позиция" })).toContainText("1 из 2");
   await city.click();
   await cities.getByRole("link", { name: "Новосибирск" }).click();

@@ -73,7 +73,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           <button className="button secondary">Повторить загрузку</button>
         </form></>
       ) : workspace.team ? (
-        <CrewSheet team={workspace.team} details={details.data as CrewDetails | null} profile={profile.data as TeamProfile | null}
+        <CrewSheet supabase={supabase} team={workspace.team} details={details.data as CrewDetails | null} profile={profile.data as TeamProfile | null}
           record={progress && progress.id === (profile.data as TeamProfile | null)?.id ? progress.record : null}
           saved={query.card === "saved"} players={players} />
       ) : <CrewEmpty workspace={workspace} canJoin={eligibility.error ? null : canJoin} creation={creation.data as TeamCreation | null} />}

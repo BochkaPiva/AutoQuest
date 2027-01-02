@@ -103,6 +103,8 @@ test("Осколок · закрытая награда, наклон, экон�
       });
   })).toBe(true);
   await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(opener).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Фон «Полюс»" }).click();
   await expect(page.getByRole("button", { name: "Полюс" })).toHaveAttribute("aria-pressed", "true");

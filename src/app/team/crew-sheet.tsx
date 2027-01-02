@@ -1,3 +1,4 @@
+import { playerPreviews } from "@/lib/supabase/player-previews";
 import { randomUUID } from "node:crypto";
 import { SuccessToast } from "@/components/success-toast";
 import Image from "next/image";
@@ -38,10 +39,11 @@ export type TeamPlayerWorkspace = {
 };
 const xpFormat = new Intl.NumberFormat("ru");
 
-export function CrewSheet({ team, details, profile, saved, players, record, visitor = false }: {
-  record: CrewRecord | null; visitor?: boolean;
+export async function CrewSheet({ supabase, team, details, profile, saved, players, record, visitor = false }: {
+  supabase: Parameters<typeof playerPreviews>[0]; record: CrewRecord | null; visitor?: boolean;
   team: Crew; details: CrewDetails | null; profile: TeamProfile | null; saved: boolean; players: TeamPlayerWorkspace | null;
 }) {
+  const previews = await playerPreviews(supabase, team.members.map(m => m.nickname));
   const upcoming = details?.upcoming;
   const cover = teamCovers.find(item => item.id === profile?.cover) ?? teamCovers[0];
   const title = profile && crewTitle(profile.finishes, profile.title);
@@ -60,7 +62,7 @@ export function CrewSheet({ team, details, profile, saved, players, record, visi
           <ul aria-label="Участники">
             {team.members.map(({ id, nickname, displayName, avatarVersion, isCaptain }) => (
               <li key={id} data-captain={isCaptain || undefined}>
-                {nickname ? <PlayerCard player={{ nickname, avatarVersion: avatarVersion ?? null }} badge={isCaptain && crown}
+                {nickname ? <PlayerCard preview={previews[nickname]} player={{ nickname, avatarVersion: avatarVersion ?? null }} badge={isCaptain && crown}
                   role={[displayName, isCaptain ? "Капитан" : deputies.has(id) ? "Заместитель" : null].filter(Boolean).join(" · ")} />
                   : <><PlayerMark nickname={nickname} /><span><strong>{playerHandle(nickname)}{isCaptain && crown}</strong>{isCaptain && <small>Капитан</small>}</span></>}
                 {players?.members[id] !== undefined && <span className={styles.memberXp}>

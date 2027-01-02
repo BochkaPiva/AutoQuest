@@ -120,4 +120,31 @@ grant execute on function madzone.crew_showcase(uuid), public.crew_showcase(uuid
   madzone.game_crew_list(uuid), public.game_crew_list(uuid),
   madzone.save_crew_display(uuid,text[],integer), public.save_crew_display(uuid,text[],integer)
   to authenticated;
+
+-- Batch read for lists. Return only the portrait version and cosmetics which
+-- remain eligible on the public profile. Never include a player's private stats.
+create function madzone.player_previews(p_handles text[]) returns jsonb
+language plpgsql stable security definer set search_path = '' as $body$
+begin
+  perform madzone.require_player_profile();
+  if cardinality(p_handles) > 100 then raise exception 'too_many_players'; end if;
+  return (
+    select coalesce(jsonb_object_agg(p.nickname, jsonb_build_object(
+      'avatarVersion', a.avatar_version,
+      'look', case when l.player_id is not null then madzone.visible_look(l, (
+        select (to_jsonb(progress) - 'xp') || madzone.player_medal_progress(p.id)
+        from madzone.player_lifetime_progress(p.id) progress
+      )) end
+    )), '{}'::jsonb)
+    from public.profiles p join madzone.cities c on c.slug = p.home_city
+    left join madzone.player_card_settings a on a.player_id = p.id
+    left join madzone.player_looks l on l.player_id = p.id
+    where p.nickname = any(p_handles)
+  );
+end;
+$body$;
+create function public.player_previews(handles text[]) returns jsonb
+language sql stable security invoker set search_path = '' as $body$ select madzone.player_previews(handles); $body$;
+revoke all on function madzone.player_previews(text[]), public.player_previews(text[]) from public, anon, authenticated;
+grant execute on function madzone.player_previews(text[]), public.player_previews(text[]) to authenticated;
 notify pgrst, 'reload schema';

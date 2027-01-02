@@ -308,6 +308,9 @@ export type Database = {
 "player_notification_inbox":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"player_previews":
+{ Args: { "handles": (string)[] }; Returns: Json
+                           },
 "player_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

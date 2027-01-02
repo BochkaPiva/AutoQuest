@@ -5,8 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { redirect } from "next/navigation";
 import { CatalogEmpty } from "@/components/catalog-empty";
 import { DemoRunSummary } from "@/components/demo-run-summary";
-import { PlayerAvatar } from "@/components/player-card";
-import { PlayerMark } from "@/components/player-mark";
+import { PlayerCard } from "@/components/player-card";
+import { playerPreviews } from "@/lib/supabase/player-previews";
 import { previousSeason, seasonLabel, type PlayerSeasonRanking, type SeasonRanking } from "@/lib/game-results";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { teamPictureUrl } from "@/lib/team-moderation";
@@ -54,6 +54,8 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
       value: slug, label: name, href: ratingUrl(slug, requestedSeason, player), home: profile?.home_city === slug,
     })) ?? []),
   ];
+  const previews = await playerPreviews(supabase, ranking?.standings.flatMap(item =>
+    "nickname" in item ? [item.nickname] : []) ?? []);
   const total = ranking?.total ?? ranking?.standings.length ?? 0;
   const own = ranking?.own;
   const ownKey = own && ("nickname" in own ? own.nickname : own.teamId);
@@ -91,7 +93,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
         <p role="alert">Не удалось загрузить рейтинг</p>
         <a className="button secondary" href={ratingUrl(city, requestedSeason, player)}>Повторить</a>
       </div> : ranking.standings.length ? <>
-        <table className={styles.standings} aria-labelledby="rating-title">
+        <table data-players={player || undefined} className={styles.standings} aria-labelledby="rating-title">
           <colgroup><col className={styles.placeCol} /><col /><col className={styles.pointsCol} /></colgroup>
           <thead><tr><th scope="col">№</th><th scope="col">{player ? "Игрок" : "Экипаж"}</th><th scope="col">Очки</th></tr></thead>
           <tbody>{ranking.standings.map((item, index) => {
@@ -102,10 +104,10 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
               id={isOwn ? positionId : undefined} tabIndex={isOwn ? -1 : undefined}>
               <td className={styles.place}>{numeric.format(place)}</td>
               <th scope="row">
-                {"nickname" in item ? <Link className={styles.identity} href={isOwn ? "/account" : `/players/${item.nickname}`}>
-                  <span className={styles.crest}>{item.avatarVersion ? <PlayerAvatar player={item} size={40} /> : <PlayerMark nickname={item.nickname} />}</span>
-                  <span><strong>@{item.nickname}</strong><small>Коды {numeric.format(item.codes)} · Загадки {numeric.format(item.riddles)}</small></span>
-                </Link> : <div className={styles.identity}>
+                {"nickname" in item ? <PlayerCard player={item} preview={previews[item.nickname]}
+                  href={isOwn ? "/account" : undefined}
+                  role={`Коды ${numeric.format(item.codes)} · Загадки ${numeric.format(item.riddles)}`} />
+                : <div className={styles.identity}>
                   <span className={styles.crest} aria-hidden="true">{item.hasPicture && item.teamId
                     ? <Image src={teamPictureUrl(item.teamId)} alt="" width={40} height={40} unoptimized />
                     : item.team.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>

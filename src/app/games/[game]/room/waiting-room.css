@@ -70,3 +70,5 @@
   .start-room .start-sync { font-size: 13px; margin-top: 10px; }
   .start-sidebar { padding: 0 4px; }
 }
+
+.start-team li:has([data-player-preview]) { padding-block:4px; border-top:0; }

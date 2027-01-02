@@ -113,6 +113,7 @@ test("от пустого маршрута через независимую п�
     await second.goto(path + "/room");
     await expect(second.getByRole("timer")).toContainText("сек");
     await expect(second.locator(".start-team li")).toHaveCount(2);
+    await expect(second.locator(".start-team [data-player-preview]")).toHaveCount(2);
     await expect(second.locator(".start-scene img")).toHaveAttribute("src", /night-city[.]webp/);
     const download = second.waitForEvent("download");
     await button(second, "В календарь").click();
@@ -255,6 +256,7 @@ test("от пустого маршрута через независимую п�
     const entries = page.getByRole("region", { name: /Команды на игре/ });
     await entries.locator("summary").click();
     await expect(entries.getByRole("listitem")).toHaveCount(2);
+    await expect(entries.locator("[data-player-preview]")).toHaveCount(2);
     await expect(entries).toContainText("@crew_ui_deputy");
     await expect(entries).not.toContainText("@crew_ui_member");
     await expect(entries.locator("summary img[title]").first()).toBeVisible();
