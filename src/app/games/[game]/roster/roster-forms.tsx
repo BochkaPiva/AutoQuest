@@ -6,6 +6,8 @@ import { useDialogMotion } from "@/components/use-dialog-motion";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
+import { PlayerCard } from "@/components/player-card";
+import type { PlayerPreviews } from "@/lib/player-card";
 import { PlayerMark } from "@/components/player-mark";
 import { guestLabels, type RosterWorkspace } from "@/lib/game-registration";
 import { normalizeHandle, playerHandle } from "@/lib/player-identity";
@@ -33,8 +35,13 @@ async function submitRosterAction(
   }
 }
 
-export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, initialView }: {
-  game: string; roster: NonNullable<RosterWorkspace["captainRoster"]>; min: number; max: number;
+function Candidate({ nickname, role, previews }: { nickname: string | null; role?: string; previews: PlayerPreviews }) {
+  return nickname ? <PlayerCard player={{ nickname, avatarVersion: null }} preview={previews[nickname]}
+    role={role} href={null} /> : <span>{playerHandle(nickname)}</span>;
+}
+
+export function RosterForm({ previews, game, roster, min, max, deadline, deadlineLabel, initialView }: {
+  previews: PlayerPreviews; game: string; roster: NonNullable<RosterWorkspace["captainRoster"]>; min: number; max: number;
   deadline: string; deadlineLabel: string;
   initialView: "members" | "guests";
 }) {
@@ -124,7 +131,7 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, in
             const checked = selected.includes(id);
             return (
               <label key={id} className="roster-player">
-                <PlayerMark nickname={nickname} /><span>{playerHandle(nickname)}{isCaptain && <small>Капитан</small>}</span>
+                <Candidate nickname={nickname} role={isCaptain ? "Капитан" : undefined} previews={previews} />
                 <input type="checkbox" name="members" value={id} checked={checked} disabled={!checked && count >= max}
                   onChange={() => setSelected(checked ? selected.filter((item) => item !== id) : [...selected, id])} />
               </label>
@@ -144,8 +151,8 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, in
               const label = playerHandle(nickname);
               return (
                 <li key={token} className="roster-player">
-                  <PlayerMark nickname={nickname} />
-                  <span>{label}<small>{existing ? guestLabels[existing.status] : "Приглашение отправлено"}</small></span>
+                  <Candidate nickname={nickname} previews={previews}
+                    role={existing ? guestLabels[existing.status] : "Приглашение отправлено"} />
                   <input type="hidden" name="guests" value={existing?.id ?? token} />
                   <button type="button" className="icon-button" disabled={pending} aria-label={`Убрать ${label}`}
                     onClick={() => setGuests(guests.filter((value) => value !== token))}><Icon name="close" /></button>
@@ -178,8 +185,8 @@ export function RosterForm({ game, roster, min, max, deadline, deadlineLabel, in
           <h2>На старте</h2>
           {!confirmedCount && <p className="form-note">Выбери игроков из команды или пригласи гостей.</p>}
           <ul>{[...roster.members.filter(member => selected.includes(member.id)), ...accepted].map(member =>
-            <li key={member.id}><PlayerMark nickname={member.nickname} /><span>{playerHandle(member.nickname)}</span>
-              <small>{"isCaptain" in member ? "Свой" : "Гость"}</small></li>)}</ul>
+            <li key={member.id}><Candidate nickname={member.nickname} previews={previews}
+              role={"isCaptain" in member ? "Свой" : "Гость"} /></li>)}</ul>
           <dl>
             <div><dt>Готовы к старту</dt><dd aria-live="polite">{confirmedCount} / {max}</dd></div>
             <div><dt>Минимум игроков</dt><dd>{min}</dd></div>

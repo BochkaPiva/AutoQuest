@@ -28,6 +28,8 @@ export function authDestination(value: unknown): string {
   if (draft && isGameId(draft[1])) return draft[0];
   const operator = typeof value === "string" ? /^\/operations\/([^/]+)(?:\/results)?$/.exec(value) : null;
   if (operator && isGameId(operator[1])) return operator[0];
+  const crew = typeof value === "string" ? /^\/team\/([^/]+)$/.exec(value) : null;
+  if (crew && isGameId(crew[1])) return crew[0];
   const route = typeof value === "string" ? /^\/games\/([^/]+)(?:\/(roster|room|results))?$/.exec(value) : null;
   if (value === "/games/demo") return value;
   return route && isGameId(route[1]) ? route[0] : "/games";

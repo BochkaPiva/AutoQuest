@@ -88,6 +88,24 @@ test("Осколок · закрытая награда, наклон, экон�
   await expect(pose).toHaveCSS("transform", "none");
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
+  // Desktop preview dimensions must not leak into either image in the full-size dialog.
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await opener.click();
+  await expect.poll(() => surface.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const title = node.closest("dialog")!.querySelector("h2")!.getBoundingClientRect();
+    return node.getAnimations().length === 0 && [...node.querySelectorAll("img")].length === 2 &&
+      [...node.querySelectorAll("img")].every(img => {
+        const box = img.getBoundingClientRect();
+        return Math.abs(box.x + box.width / 2 - title.x - title.width / 2) < 1 &&
+          Math.abs(box.y - rect.y) < 1 && Math.abs(box.width - rect.width) < 1;
+      });
+  })).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(opener).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Фон «Полюс»" }).click();
   await expect(page.getByRole("button", { name: "Полюс" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Нужна медаль «Чистая работа»")).toBeVisible();

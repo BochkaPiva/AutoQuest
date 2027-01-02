@@ -25,7 +25,14 @@ test("состав · корона рядом с ником, справа тол
   await page.evaluate(() => document.fonts.ready);
   for (const width of [390, 1440, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
-    await page.locator(".crew-hero > img").evaluate(img => (img as HTMLImageElement).decode());
+    // A viewport change swaps srcset candidates and may abort an in-flight decode.
+    await expect(async () => {
+      await page.locator(".crew-hero > img").evaluate(async element => {
+        const image = element as HTMLImageElement;
+        await image.decode();
+        if (!image.complete || !image.naturalWidth) throw new Error("Обложка не загружена");
+      });
+    }).toPass({ timeout: 5000 });
     await page.screenshot({ path: info.outputPath("team-" + width + ".png"), scale: "css", animations: "disabled" });
     if (width === 320) {
       // Stress the layout without changing the saved player profile.

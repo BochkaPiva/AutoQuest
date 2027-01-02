@@ -23,7 +23,7 @@ export default async function TeamEditPage() {
     {failed || !team || !card ? <section className={styles.editorPanel} role="alert">
       <h1>Карточка экипажа</h1>
       <p>Не удалось загрузить карточку экипажа.</p>
-      <a className="button secondary" href="/team/edit">Повторить загрузку</a>
+      <form action="/team/edit"><button className="button secondary">Повторить загрузку</button></form>
     </section> : <TeamCardForm name={team.name}
           cover={card.cover} title={card.title} finishes={card.finishes} id={card.id} request={randomUUID()} motto={card.motto} initials={team.name.trim().split(/\s+/).slice(0, 2)
           .map(word => word[0]).join("").toUpperCase()} picture={card.hasPicture ? teamPictureUrl(card.id) : undefined} />}

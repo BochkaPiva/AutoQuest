@@ -40,6 +40,8 @@ export type PlayerCardData = PlayerPortrait & {
   history: PlayerHistory[];
 };
 
+export type PlayerPreviews = Record<string, { avatarVersion: string | null; look: PlayerCardData["look"] | null }>;
+
 export const profileBanner = "/images/profile-default-banner.webp";
 export const defaultPortrait = "/images/profile-default-avatar.webp";
 

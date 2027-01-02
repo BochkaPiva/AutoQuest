@@ -410,3 +410,7 @@ label.roster-player { cursor: pointer; }
     box-shadow:0 12px 0 12px var(--page), 0 -12px 18px var(--page);
   }
 }
+
+.lineup-screen .roster-player:has(> [data-player-preview]) { grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:4px 8px 4px 0; }
+.lineup-screen .roster-locked .roster-player > [data-player-preview] { grid-column:1 / -1; }
+.lineup-screen .roster-checkout li:has([data-player-preview]) { padding-block:4px; }

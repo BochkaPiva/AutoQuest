@@ -1,3 +1,4 @@
+import { gamePreviews, RegisteredCrews } from "./registered-crews";
 import { PosterHero } from "../poster";
 import { gameCover } from "@/lib/game-covers";
 import Image from "next/image";
@@ -19,9 +20,9 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   if (!demo && !isGameId(gameId)) notFound();
 
   const { supabase } = await requirePlayer(`/games/${gameId}`);
-  const [response, detailsResponse, roster] = demo ? [null, null, null] : await Promise.all([
+  const [response, detailsResponse, roster, crews] = demo ? [null, null, null, null] : await Promise.all([
     supabase.rpc("game_catalog", { game: gameId }), supabase.rpc("game_announcement_details", { game: gameId }),
-    supabase.rpc("game_roster_workspace", { game: gameId }),
+    supabase.rpc("game_roster_workspace", { game: gameId }), supabase.rpc("game_crew_list", { game: gameId }),
   ]);
   if (response?.error) return <main className="frame inner game-page-error" id="main">
     <BackLink href="/games" />
@@ -33,6 +34,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
   </main>;
   const game = (response?.data as Announcement[] | undefined)?.[0];
   if (!demo && !game) notFound();
+  const previews = await gamePreviews(supabase, crews?.data ?? null);
   const details = detailsResponse?.data as {
     duration: number; stages: number; territory?: string | null; equipment?: string | null; lateBonuses?: boolean;
   } | null;
@@ -100,6 +102,7 @@ export default async function GameAnnouncement({ params }: { params: Promise<{ g
         <WorkspaceLink className="button primary announcement-action" href={action.href}>
           {action.label}<Icon name="arrow" />
         </WorkspaceLink>
+        {game && <RegisteredCrews previews={previews} data={crews?.data ?? null} retry={`/games/${gameId}`} />}
       </div>
     </main>
   );

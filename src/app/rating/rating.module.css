@@ -145,3 +145,11 @@
   .seasonOptions:not([hidden]) { animation: season-in 180ms var(--ease-standard); transform-origin: top right; }
 }
 @keyframes season-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
+.standings[data-players] tbody th { padding:4px; }
+.standings[data-players] tbody tr + tr :is(td,th) { border-top:0; }
+@media (max-width:480px) {
+  .standings[data-players] .placeCol { width:24px; }
+  .standings[data-players] .pointsCol { width:44px; }
+  .standings[data-players] :is(td.points,thead th:last-child) { padding-inline:2px; }
+}
