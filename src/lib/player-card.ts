@@ -16,6 +16,7 @@ export type PlayerProgression = {
   participations?: number; eCodes?: number; eGames?: number; maxClasses?: number;
   maxECodes?: number; cleanFinishes?: number; pairedFinishes?: number;
   guestFinishes?: number; finishCities?: number; maxBonusCodes?: number;
+  oldGuard?: number; adminThemes?: number;
   classicFinishes?: number; sprintFinishes?: number; shumSignals?: number;
 };
 export type CrewSeason = { city: string; startsOn: string; place: number };

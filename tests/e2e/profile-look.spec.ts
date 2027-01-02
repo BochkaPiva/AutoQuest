@@ -179,3 +179,26 @@ test("Витрина · просмотр медали, возврат к кно�
     await expect(badge).toHaveCount(0);
   }
 });
+
+test("Фото без рамки · закрытие касанием и Escape, фокус возвращается к аватару", async ({ page, context, baseURL }) => {
+  await crew(context, baseURL!, "member");
+  await page.goto("/account");
+  const opener = page.getByRole("button", { name: "Аватар игрока" });
+  const photo = page.getByRole("dialog", { name: /Аватар игрока/ });
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+    await opener.click();
+    await expect(photo).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(photo.getByRole("button", { name: "Закрыть" })).toBeInViewport();
+    await expect(photo.locator("img")).toBeInViewport({ ratio: .99 });
+    if (width === 320) await photo.locator("img").click({ force: true });
+    else await page.keyboard.press("Escape");
+    await expect(photo).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  await page.goto("/account/arsenal?tab=backgrounds");
+  await page.getByRole("button", { name: "Фон", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Радар" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Пульс" }).click();
+  await expect(page.getByRole("button", { name: "Пульс" })).toHaveAttribute("aria-pressed", "true");
+});

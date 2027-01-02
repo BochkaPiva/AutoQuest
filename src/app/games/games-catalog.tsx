@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
+import { CatalogEmpty } from "@/components/catalog-empty";
 import { gameCover } from "@/lib/game-covers";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -80,6 +82,8 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
     (game.phase ?? "upcoming") === filter && (!city || game.city.slug === city),
   );
   const showDemo = filter === phase;
+  const alternative = filters.find(entry => entry.id !== filter && (entry.id === phase ||
+    announcements.some(game => (game.phase ?? "upcoming") === entry.id && (!city || game.city.slug === city))));
   return <>
     <header className="section-heading games-heading">
       <div className="games-title">
@@ -115,7 +119,11 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
           action={active ? "Продолжить демо" : finished ? "Открыть демо" : undefined} />
       </section>}
       {!showDemo && !visibleGames.length && !unavailable &&
-        <p className="empty-state" role="status">{filters.find((entry) => entry.id === filter)?.empty}</p>}
+        <CatalogEmpty title={filters.find(entry => entry.id === filter)!.empty}>
+          {alternative && <button type="button" onClick={() => choose("status", alternative.id)}>
+            Показать {alternative.label.toLowerCase()} игры <ArrowRight aria-hidden="true" />
+          </button>}
+        </CatalogEmpty>}
     </div>
   </>;
 }

@@ -75,6 +75,7 @@ export const playerMedals = [
   medal("cup-bronze", "Бронза кубка", "bronze", "Турниры", "3-е место по итогам турнира"),
   medal("cup-silver", "Серебро кубка", "silver", "Турниры", "2-е место по итогам турнира"),
   medal("cup-gold", "Золото кубка", "gold", "Турниры", "1-е место по итогам турнира"),
+  medal("old-guard", "Старая гвардия", "gold", "Памятные", "Город спал, а вы уже искали коды. Памятный знак первого состава MADZONE.", ["oldGuard", 1]),
 ];
 
 export function medalProgress(item: typeof playerMedals[number], progression?: PlayerProgression | null) {
@@ -86,7 +87,8 @@ export function medalProgress(item: typeof playerMedals[number], progression?: P
 }
 
 export function earnedMedals(progression?: PlayerProgression | null) {
-  return playerMedals.filter(item => medalProgress(item, progression).earned);
+  return playerMedals.filter(item => medalProgress(item, progression).earned)
+    .sort((a, b) => Number(b.id === "old-guard") - Number(a.id === "old-guard"));
 }
 
 function title(id: string, name: string, tier: Tier, group: string, detail: string) {

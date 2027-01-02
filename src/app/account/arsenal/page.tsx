@@ -23,7 +23,7 @@ function medals(card: PlayerCardData): RewardRow[] {
       const label = metric === "eCodes" ? "Коды " : metric === "eGames" ? "Игры " : "";
       return `${label}${value === undefined ? "—" : Math.min(value, goal)} / ${goal}`;
     });
-    const status = earned ? "Получена" : counts.length ? progress.join("\n") : "Недоступна";
+    const status = earned ? "Получена" : item.id === "old-guard" ? "Памятная" : counts.length ? progress.join("\n") : "Недоступна";
     return { ...item, earned, status, caption: tierNames[item.tier], material: tierNames[item.tier] };
   });
 }

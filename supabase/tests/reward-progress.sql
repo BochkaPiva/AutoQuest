@@ -121,3 +121,48 @@ end;
 $$;
 
 rollback;
+
+-- The badge is a durable entitlement. Public cards only show explicitly pinned art.
+begin;
+delete from madzone.founding_players;
+delete from madzone.player_looks where player_id in ('d1150000-0000-4000-8000-000000004003','e1200000-0000-4000-8000-000000000001');
+do $$
+declare
+  veteran constant uuid := 'd1150000-0000-4000-8000-000000004003';
+  later constant uuid := 'd1150000-0000-4000-8000-000000004001';
+  admin_id constant uuid := 'e1200000-0000-4000-8000-000000000001';
+begin
+  assert not has_table_privilege('authenticated','madzone.founding_players','select');
+  assert not has_function_privilege('authenticated','madzone.profile_extras(uuid)','execute');
+  update public.profiles set nickname=nickname where id=veteran;
+  update public.profiles set home_city=home_city where id=veteran;
+  assert (select count(*)=1 from madzone.founding_players);
+  insert into madzone.founding_players(seat) select generate_series(2,9);
+  update public.profiles set nickname=nickname where id=admin_id;
+  update public.profiles set nickname=nickname where id=later;
+  assert (select count(*)=10 and count(player_id)=2 from madzone.founding_players);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',veteran,'role','authenticated')::text,true);
+  assert public.player_card()#>>'{progression,oldGuard}'='1';
+  assert public.save_player_look('lime','pulse','{old-guard}',0)=1;
+  assert public.save_player_look('lime','pulse','{old-guard}',0)=1;
+  begin
+    perform public.save_player_look('lime','radar','{old-guard}',1);
+    raise exception 'admin art leaked';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',later,'role','authenticated')::text,true);
+  assert public.player_card('crew_ui_member')#>'{look,pins}'='["old-guard"]'::jsonb;
+  assert public.player_card('crew_ui_member')#>'{progression,oldGuard}' is null;
+  assert public.player_card()#>>'{progression,oldGuard}'='0';
+  begin
+    perform public.save_player_look('lime','orbit','{old-guard}',0);
+    raise exception 'unearned badge';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin_id,'role','authenticated')::text,true);
+  assert public.player_card()#>>'{progression,adminThemes}'='1';
+  assert public.save_player_look('lime','prism','{}',0)=1;
+  delete from madzone.platform_admins where player_id=admin_id;
+  delete from madzone.city_admins where player_id=admin_id;
+  assert public.player_card()#>>'{look,backdrop}'='plain';
+end;
+$$;
+rollback;

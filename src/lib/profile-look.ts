@@ -10,7 +10,12 @@ export const accents = {
   pearl: ["Перламутр", "#e7dff9", "#604c7f"],
 } as const;
 
-export const backdrops = { plain: "Сияние", city: "Ночной город", radio: "Эфир", track: "Трасса" };
+export const backdrops = {
+  plain: "Сияние", city: "Ночной город", radio: "Эфир", track: "Трасса",
+  aurora: "Северное сияние", pulse: "Пульс", orbit: "Орбиты",
+  radar: "Радар", prism: "Призма",
+};
+export const adminBackdrops = ["radar", "prism"];
 export type Accent = keyof typeof accents;
 export type Backdrop = keyof typeof backdrops;
 export type ProfileLook = { accent: Accent; backdrop: Backdrop; pins: string[] };
@@ -35,6 +40,7 @@ export function requirement(look: ProfileLook, progress?: PlayerProgression | nu
   if (look.accent === "pearl") {
     if (!progress?.cleanFinishes) return "Получи медаль «Чистый маршрут»";
   } else if (look.accent !== "lime" && !progress?.finishes) return "Откроется после первого финиша";
+  if (adminBackdrops.includes(look.backdrop) && !progress?.adminThemes) return "Для администраторов";
   if (look.backdrop === "radio" && !progress?.riddles) return "Реши первую загадку";
   if (look.backdrop === "track" && !progress?.codes) return "Зачти первый код";
   return null;

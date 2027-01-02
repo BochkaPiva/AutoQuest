@@ -8,7 +8,6 @@ import { Pencil, X } from "lucide-react";
 import { PlayerAvatar } from "@/components/player-card";
 import type { PlayerExperienceData, PlayerPortrait } from "@/lib/player-card";
 import { playerMedals, tierNames } from "@/lib/player-rewards";
-import { OpenProfileSheet } from "./profile-overlays";
 import ui from "./look.module.css";
 
 const format = new Intl.NumberFormat("ru");
@@ -19,6 +18,45 @@ type PortraitProps = {
   mode: "own" | "public" | "preview";
   identity: ReactNode;
 };
+
+function AvatarViewer({ player, children }: { player: PlayerPortrait; children: ReactNode }) {
+  const opener = useRef<HTMLButtonElement>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  useDialogMotion(viewer);
+
+  function show() {
+    const dialog = viewer.current;
+    const target = frame.current;
+    if (!dialog || dialog.open || !opener.current || !target) return;
+    const start = opener.current.getBoundingClientRect();
+    dialog.showModal();
+    if (!target.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const end = target.getBoundingClientRect();
+    target.animate([
+      { transform: `translate(${start.left - end.left}px,${start.top - end.top}px) scale(${start.width / end.width})`,
+        borderRadius: "50%" },
+      { transform: "none", borderRadius: "5%" },
+    ], { duration: 290, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+
+  return <>
+    <button ref={opener} type="button" className={ui.zoom} aria-label="Аватар игрока"
+      aria-haspopup="dialog" onClick={show}>{children}</button>
+    <dialog ref={viewer} aria-label={`Аватар игрока @${player.nickname}`} className={`${ui.viewer} ${ui.lightbox}`}
+      data-swipe-sheet="" onClose={() => opener.current?.focus({ preventScroll: true })}
+      onClick={() => viewer.current?.close()}>
+      <div ref={frame} data-sheet-grip="" className={ui.fullPhoto}>
+        <PlayerAvatar player={player} size={512} />
+      </div>
+      <div className={ui.caption}>
+        <button type="button" aria-label="Закрыть" onClick={() => viewer.current?.close()}>
+          <X aria-hidden="true" />
+        </button>
+      </div>
+    </dialog>
+  </>;
+}
 
 function MedalReveal({ medal, owner }: { medal: (typeof playerMedals)[number]; owner: boolean }) {
   const title = useId();
@@ -58,7 +96,7 @@ function MedalReveal({ medal, owner }: { medal: (typeof playerMedals)[number]; o
         setLarge(false);
         opener.current?.focus({ preventScroll: true });
       }}>
-      <div className={ui.showpiece} data-sheet-grip="" ref={artwork}>
+      <div className={ui.showpiece} data-legacy={medal.id === "old-guard" || undefined} data-sheet-grip="" ref={artwork}>
         <Image src={medal.image} width={220} height={220} alt="" unoptimized draggable={false} />
         {large && <Image className={ui.detailArt} src={medal.largeImage} width={256} height={256}
           loading="eager" alt="" unoptimized draggable={false}
@@ -116,9 +154,7 @@ export function Portrait({ player, experience, pins, mode, identity }: PortraitP
           <circle cx="64" cy="64" r="61" pathLength="1" stroke="var(--look-ink)" strokeLinecap={ratio ? "round" : "butt"}
             strokeDasharray={`${ratio} 1`} transform="rotate(90 64 64)" />
         </svg>
-        {mode === "preview" ? photo : <OpenProfileSheet label="Аватар игрока" triggerClass={ui.zoom} trigger={photo}>
-          <PlayerAvatar player={player} size={320} className="dossier-large-avatar" />
-        </OpenProfileSheet>}
+        {mode === "preview" ? photo : <AvatarViewer player={player}>{photo}</AvatarViewer>}
         {mode === "own" && <Link className={`profile-edit-shortcut ${ui.edit}`} href="/account/edit"
           title="Настройки профиля" aria-label="Изменить профиль"><Pencil aria-hidden="true" /></Link>}
         {experience && (canOpen ? <button className={ui.level} type="button" ref={badge}
