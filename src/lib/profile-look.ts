@@ -20,7 +20,15 @@ export const backdropKeys = Object.keys(backdrops) as Backdrop[];
 
 export function accentStyle(key: Accent = "lime") {
   const [, fill, ink] = accents[key] ?? accents.lime;
-  return { "--look": fill, "--look-ink": `light-dark(${ink}, ${fill})` } as CSSProperties;
+  const text = `light-dark(${ink}, ${fill})`;
+  return {
+    "--look": fill, "--look-ink": text, "--accent": text, "--focus": text,
+    "--action": fill, "--v2-accent": fill, "--v2-accent-text": text, "--color-accent": fill,
+    "--color-accent-hover": "color-mix(in srgb,var(--look) 80%,white)",
+    "--color-accent-pressed": "color-mix(in srgb,var(--look) 86%,black)",
+    "--color-accent-muted": "color-mix(in srgb,var(--look-ink) 10%,transparent)",
+    "--color-accent-glow": "color-mix(in srgb,var(--look) 16%,transparent)",
+  } as CSSProperties;
 }
 
 export function requirement(look: ProfileLook, progress?: PlayerProgression | null) {

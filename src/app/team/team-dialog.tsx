@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Pencil, Settings, ShieldCheck, TicketPlus, UserRoundPlus, Palette, Check } from "lucide-react";
+import { Pencil, Settings, ShieldCheck, TicketPlus, UserRoundPlus, Palette, Check } from "lucide-react";
 import { PlayerDialog } from "@/components/player-dialog";
 import styles from "./team.module.css";
 import ui from "../account/look.module.css";
@@ -55,21 +55,30 @@ export function TeamManagement({ invite, guest, roles, editable, teamId, color =
 
   function positionMenu() {
     if (!gear.current || !menu.current) return;
-    const { bottom, right, top } = gear.current.getBoundingClientRect();
+    const { bottom, right, top, width } = gear.current.getBoundingClientRect();
     const availableBelow = innerHeight - bottom - 14;
-    const above = availableBelow < 260 && top > availableBelow;
-    menu.current.style.top = above ? "auto" : Math.max(8, bottom + 6) + "px";
-    menu.current.style.bottom = above ? Math.max(8, innerHeight - top + 6) + "px" : "auto";
+    const minHeight = menu.current.childElementCount * 47 + 20;
+    const above = availableBelow < minHeight && top > availableBelow;
+    menu.current.toggleAttribute("data-above", above);
+    menu.current.style.setProperty("--pivot", `calc(100% - ${width / 2}px)`);
+    menu.current.style.top = above ? "auto" : Math.max(8, bottom + 8) + "px";
+    menu.current.style.bottom = above ? Math.max(8, innerHeight - top + 8) + "px" : "auto";
     menu.current.style.maxHeight = Math.max(70, above ? top - 14 : availableBelow) + "px";
     menu.current.style.right = Math.max(12, document.documentElement.clientWidth - right) + "px";
   }
   useEffect(() => {
     if (!expanded) return;
+    function followAnchor(event: Event) {
+      if (event.target === menu.current) return;
+      const rect = gear.current?.getBoundingClientRect();
+      if (!rect || rect.bottom < 0 || rect.top > innerHeight) menu.current?.hidePopover();
+      else positionMenu();
+    }
     window.addEventListener("resize", positionMenu);
-    window.addEventListener("scroll", positionMenu, true);
+    window.addEventListener("scroll", followAnchor, true);
     return () => {
       window.removeEventListener("resize", positionMenu);
-      window.removeEventListener("scroll", positionMenu, true);
+      window.removeEventListener("scroll", followAnchor, true);
     };
   }, [expanded]);
 
@@ -92,17 +101,17 @@ export function TeamManagement({ invite, guest, roles, editable, teamId, color =
       }}>
       {(["invite", "guest", "roles", "color"] as const).map(key => {
         const { Icon, title, content } = items[key];
-        return content && <button key={key} type="button" className={styles.manageAction} aria-haspopup="dialog"
+        return content && <button key={key} type="button" className={styles.manageAction} data-group={key === "color" || undefined} aria-haspopup="dialog"
           onClick={() => {
             menu.current?.hidePopover();
             setActive(key);
             dialog.current?.showModal();
           }}>
-          <Icon aria-hidden="true" /><span>{title}</span><ChevronRight className={styles.forward} aria-hidden="true" />
+          <Icon aria-hidden="true" /><span>{title}</span>
         </button>;
       })}
       {editable && <Link href="/team/edit" className={styles.manageAction} onClick={() => menu.current?.hidePopover()}>
-        <Pencil aria-hidden="true" /><span>Редактировать карточку</span><ChevronRight className={styles.forward} aria-hidden="true" />
+        <Pencil aria-hidden="true" /><span>Редактировать карточку</span>
       </Link>}
     </div>
     <PlayerDialog dialog={dialog} title={active ? items[active].title : ""} onClose={() => {

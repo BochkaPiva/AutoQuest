@@ -67,7 +67,7 @@ function CrewSheet({ team, details, profile, saved, players }: {
     ? <Image src={teamPictureUrl(profile.id)} alt="" width={144} height={144} unoptimized />
     : team.name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>;
   return (
-    <div className={`crew-workspace ${styles.club}`} style={accentStyle(profile?.accent)}>
+    <div className={`crew-workspace ${styles.club}`}>
       <div className="crew-hero">
         <Image src={cover.src} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1280px) 94vw, 1190px" preload />
         <div className={`crew-cover-heading ${styles.coverHeading}`}>
@@ -171,7 +171,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const applications = join.data as TeamApplications | null;
   const players = playerWorkspace.data as TeamPlayerWorkspace | null;
   return (
-    <main className={`crew-frame ${styles.workspace}`} id="main">
+    <main className={`crew-frame ${styles.workspace}`} id="main" style={accentStyle((profile.data as TeamProfile | null)?.accent)}>
       {reply.error || !workspace ? (
         <><h1>Команда</h1><form className="games-load-error" action="/team">
           <p className="form-note error" role="alert">Не удалось загрузить команду.</p>

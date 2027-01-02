@@ -92,7 +92,10 @@ test("Экипаж · приглашение в одно нажатие, цве�
   await page.keyboard.press("Escape");
   await expect(invite).toBeFocused();
   await gear.click();
-  await page.getByRole("button", { name: "Цвет экипажа" }).click();
+  const menu = page.getByRole("group", { name: "Управление экипажем" });
+  await expect(menu).toBeVisible();
+  await expect(menu).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await menu.getByRole("button", { name: "Цвет экипажа" }).click();
   const sheet = page.getByRole("dialog", { name: "Цвет экипажа" });
   await expect(sheet.locator("button[aria-pressed]")).toHaveCount(5);
   await sheet.getByRole("button", { name: "Сакура" }).click();
@@ -143,5 +146,35 @@ test("ПК · шапка по центру над лентой, фон зату�
         }
       }
     }
+  }
+});
+
+test("Витрина · просмотр медали, возврат к кнопке и переход к выбранному месту", async ({ page, context, baseURL }) => {
+  await signInFixture(context, baseURL!, "rating@example.test", "local-rating-only");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/arsenal?tab=medals&reward=first-trace");
+  const link = page.locator("#reward-preview a");
+  const pinned = (await link.innerText()).includes("На витрине");
+  await link.click();
+  const save = page.getByRole("button", { name: "Сохранить", exact: true });
+  await save.click();
+  const badge = page.getByRole("region", { name: "Игровая карточка" })
+    .getByRole("button", { name: "Первый след", exact: true });
+  await badge.click();
+  const medal = page.getByRole("dialog", { name: "Первый след" });
+  await expect(medal).toBeVisible();
+  await expect(medal).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(medal.getByText("Бронза")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(badge).toBeFocused();
+  await expect(badge).toHaveCSS("outline-style", "none");
+  await badge.click();
+  await medal.getByRole("link", { name: "Изменить витрину" }).click();
+  await expect(page).toHaveURL(/panel=medals&pin=first-trace$/);
+  if (!pinned) {
+    await page.getByRole("button", { name: "Снять", exact: true }).click();
+    await save.click();
+    await expect(page.getByRole("region", { name: "Игровая карточка" })).toBeVisible();
+    await expect(badge).toHaveCount(0);
   }
 });

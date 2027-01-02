@@ -1,3 +1,4 @@
+import { accentStyle } from "@/lib/profile-look";
 import Link from "next/link";
 import { LookEditor } from "./look-editor";
 import { ThemeControl } from "@/components/theme-control";
@@ -56,7 +57,7 @@ export default async function Arsenal({ searchParams }: { searchParams: Promise<
   const result = await session.supabase.rpc("player_card");
   const card = result.data as PlayerCardData | null;
   const active = query.tab === "backgrounds" || query.tab === "titles" ? query.tab : "medals";
-  return <main id="main" className={`player-page ${styles.arsenal}`}>
+  return <main id="main" style={accentStyle(card?.look?.accent)} className={`player-page ${styles.arsenal}`}>
     <div className={styles.theme}><ThemeControl /></div>
     <h1>{active === "backgrounds" ? "Оформление" : "Награды"}</h1>
     {active !== "backgrounds" && <nav className={`${styles.tabs} mz-choices`} aria-label="Награды">

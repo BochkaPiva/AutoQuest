@@ -1,3 +1,4 @@
+import { accentStyle } from "@/lib/profile-look";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { profileSetupUrl, signInUrl } from "@/lib/auth-destination";
@@ -31,7 +32,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const data = card?.data as PlayerCardData | null;
   const notices = preferences.error ? null : preferences.data as NoticePreferences | null;
   return <main id="main" className="player-page">
-    {data && !card?.error ? <div className={`player-profile-own ${ui.grid}`}>
+    {data && !card?.error ? <div className={`player-profile-own ${ui.grid}`} style={accentStyle(data.look?.accent)}>
       <ProfileBanner data={data} shum={{ preferences: notices, available: telegramBotReady() }} />
       <div className={ui.summary}>
         {query.saved === "1" && <p className="player-saved" role="status">Профиль сохранён</p>}

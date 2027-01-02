@@ -1,3 +1,4 @@
+import { accentStyle } from "@/lib/profile-look";
 import { notFound, redirect } from "next/navigation";
 import { requirePlayer } from "@/lib/supabase/profile-session";
 import { normalizeHandle } from "@/lib/player-identity";
@@ -25,7 +26,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ handle:
   </main>;
   if (player.own) redirect("/account");
   return <main className="player-page" id="main">
-    <div className={`player-profile-public ${ui.grid}`}>
+    <div className={`player-profile-public ${ui.grid}`} style={accentStyle(player.look?.accent)}>
         <ProfileBanner data={player}>
           <div className="player-hero-actions">
             {player.canInvite && <ProfileInvite nickname={player.nickname} />}

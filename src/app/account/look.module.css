@@ -65,8 +65,69 @@ button.level { cursor:pointer; }
 .orbit[data-count="2"] .charm:nth-child(3) { top:34%; }
 .charmPress { cursor:pointer; background:none;border:0; padding:0; width:100%; height:100%; border-radius:50%; }
 .charm img { display:block; width:100%;height:auto; filter: drop-shadow(0 6px 6px #0004); }
-.trophy { text-align:center; display:grid; justify-items:center; gap:8px; }
-.trophy a { margin-top:12px; }
+.charmPress { position:relative;-webkit-tap-highlight-color:transparent; }
+.charm .charmPress:focus { outline:none; }
+.charm .charmPress:focus-visible::after {
+  content:"";position:absolute;bottom:-4px;left:34%;width:32%;height:3px;
+  border-radius:3px;background:var(--v2-text);box-shadow:0 0 0 1px var(--v2-canvas);
+}
+.charmPress:active img { scale:.91; }
+.charmPress:has(+ dialog[open]) { opacity:0; }
+
+/* Transparent stage. Only the medal and caption rise above the profile. */
+dialog.viewer {
+  position:fixed;inset:0;margin:auto;padding:8px;
+  width:min(392px,96vw);height:fit-content;max-height:calc(100dvh - 20px);
+  background:none;color:#fff;text-align:center;border:0;box-shadow:none;
+  overflow:visible;--focus:#fff;
+}
+dialog.viewer::backdrop { background:rgb(8 9 13 / .90); }
+@supports (backdrop-filter:blur(1px)) {
+  dialog.viewer::backdrop { background:rgb(8 9 13 / .76);backdrop-filter:blur(15px) saturate(.64); }
+}
+:global(html[data-economy]) dialog.viewer::backdrop { background:rgb(8 9 13 / .93);backdrop-filter:none; }
+.showpiece {
+  position:relative;isolation:isolate;width:min(56vw,32dvh,255px);aspect-ratio:1;
+  margin:0 auto 15px;cursor:grab;
+}
+.showpiece::before {
+  content:"";position:absolute;inset:-28%;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--look) 26%,transparent),transparent);
+}
+.showpiece img { position:absolute;inset:0;user-select:none;pointer-events:none;object-fit:contain; }
+.showpiece img:first-child { filter:drop-shadow(0 13px 15px #0006); }
+.showpiece .detailArt { opacity:0;filter:none; }
+.showpiece .detailArt[data-ready] { opacity:1; }
+.caption { display:grid;justify-items:center;gap:7px; }
+.caption small { color:#d5d5db;font-size:13px;font-weight:550; }
+.caption h2 { font:730 clamp(25px,6.6vw,34px)/1.12 var(--v2-font);letter-spacing:-.043em;text-wrap:balance; }
+.caption p { font:460 16px/1.36 var(--v2-font);color:#e1e2e8;text-wrap:balance;max-width:31ch; }
+.caption a { display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--look);font-weight:620;font-size:14px; }
+.caption button {
+  display:grid;place-items:center;cursor:pointer;width:46px;height:46px;
+  margin-top:12px;border:0;border-radius:50%;background:#ffffff1a;color:white;
+}
+.caption button:hover { background:#ffffff2e; }
+.caption button:active { scale:.93; }
+@media (max-height:560px) {
+  dialog.viewer { overflow:auto; }
+  .showpiece { width:clamp(72px,24dvh,134px);margin-bottom:6px; }
+  .caption { gap:3px; }
+  .caption button { margin-top:4px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  dialog.viewer[open][data-swipe-sheet] { animation:none; }
+  .viewer[open] .caption { animation:caption-in 230ms 105ms var(--ease-settle) both; }
+  .detailArt { transition:opacity 115ms; }
+  .caption button { transition:scale 180ms var(--ease-release),background-color 160ms; }
+  @keyframes caption-in { from { opacity:0;transform:translateY(12px); } }
+  @supports (transition-behavior: allow-discrete) {
+    dialog.viewer:where(:not([open])),dialog.viewer::backdrop {
+      transition:opacity 150ms,display 150ms allow-discrete,overlay 150ms allow-discrete;
+    }
+    dialog.viewer:not([open]),dialog.viewer:not([open])::backdrop { opacity:0;pointer-events:none; }
+  }
+}
 .reveal { display:grid; align-items:center; min-height:66px; }
 .reveal > * { grid-area:1/1; min-width:0; }
 .handle { display:flex; align-items:center; justify-content:center; padding-inline-start:32px; }
@@ -166,6 +227,7 @@ button.level { cursor:pointer; }
 .save { background:var(--v2-surface);padding:8px 0 0; }
 .choices button:focus-visible { outline-offset:-2px; }
 .slots button:last-child:has(svg) { margin-left:auto; }
+.grid :global(.player-dialog) { --v2-accent:var(--look);--v2-accent-text:var(--look-ink); }
 .hero :global(.player-hero-actions .player-button-primary) { color:#121318;background:var(--look); }
 .controls .save button { width:100%; min-height:48px; background:var(--look);color:#111316;border-radius:14px;font-size:16px; }
 .save p:not(:empty) { margin-bottom:8px;color:var(--v2-text); }
@@ -191,7 +253,7 @@ button.level { cursor:pointer; }
   .recent img { width:86px;height:58px; }
   .recent :global(.player-row) { min-height:78px;padding-inline-start:112px; }
   .editor { max-width:1060px;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px; }
-  .hero .charm:nth-child(2) img { filter:drop-shadow(0 10px 12px #0005); }
+  .hero .charm:nth-child(2) .charmPress img { filter:drop-shadow(0 10px 12px #0005); }
   .preview { position:sticky;top:80px;padding:24px 0; }
   .preview::before { height:100%; }
   .controls { padding:24px;gap:20px; }
@@ -202,13 +264,13 @@ button.level { cursor:pointer; }
   .buttons a:active,.level:active b,.palette button:active span { scale:.94; }
   .xp,.name { transition:opacity 135ms,transform 205ms var(--ease-settle); }
   .identity[data-open] .xp { transition-delay:60ms; }
-  .charm img { animation:pin-in 300ms var(--ease-release) both; }
-  .charm:nth-child(3) img { animation-delay:35ms; }
-  .charm:nth-child(4) img { animation-delay:70ms; }
+  .charmPress img,.preview .charm img { animation:pin-in 300ms var(--ease-release) both; }
+  .charm:nth-child(3) .charmPress img { animation-delay:35ms; }
+  .charm:nth-child(4) .charmPress img { animation-delay:70ms; }
   :global(html:not([data-economy])) .charmPress img { animation:pin-in 260ms var(--ease-release) both, drift 5s ease-in-out infinite alternate; }
   .charm:nth-child(3) .charmPress img { animation-duration:290ms,3.8s; }
   .charm:nth-child(4) .charmPress img { animation-duration:320ms,4.4s; }
-  .charmPress:is(:hover,:focus-visible) img { scale:1.09; }
+  .charmPress:is(:hover,:focus-visible):not(:active) img { scale:1.07; }
   .charmPress img { transition:scale 215ms var(--ease-release); }
   @keyframes drift { from {translate:0 -2px} to {translate:0 2px} }
   @keyframes pin-in { from {opacity:0;transform:scale(.6) rotate(-17deg)} }

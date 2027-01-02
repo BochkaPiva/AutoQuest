@@ -1,3 +1,4 @@
+import { accentStyle } from "@/lib/profile-look";
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { BackLink } from "@/components/back-link";
@@ -17,7 +18,7 @@ export default async function TeamEditPage() {
   const failed = details.error || profile.error;
   if (!failed && (!team || !card?.canManage)) redirect("/team");
 
-  return <main className={`crew-frame ${styles.editor}`} id="main">
+  return <main className={`crew-frame ${styles.editor}`} id="main" style={accentStyle(card?.accent)}>
     <BackLink href="/team" />
     {failed || !team || !card ? <section className={styles.editorPanel} role="alert">
       <h1>Карточка экипажа</h1>
