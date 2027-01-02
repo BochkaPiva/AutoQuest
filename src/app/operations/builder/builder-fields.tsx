@@ -238,8 +238,10 @@ export function StageFields({ stage, tab, storyEditor, update, generate, openCod
         <textarea id={`${stage.id}-stage-task`} value={stage.task} rows={4} maxLength={2500} onChange={event => update({ task: event.target.value })} />
       </label>
       <BuilderMedia {...mediaProps} slot="task" asset={stage.media?.task} />
-      <ChannelEditor key={stage.id} stage={stage} draft={draft} readOnly={readOnly} update={update}
+      <div id={`${stage.id}-stage-channel`} tabIndex={-1}>
+        <ChannelEditor key={stage.id} stage={stage} draft={draft} readOnly={readOnly} update={update}
         changeChannelMedia={changeChannelMedia} setUploadBusy={setUploadBusy} setUploadError={setUploadError} />
+      </div>
       {storyEditor}
     </section>
     <section hidden={tab !== "point"} className="builder-flow-body">

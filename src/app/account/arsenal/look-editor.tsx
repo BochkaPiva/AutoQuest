@@ -7,6 +7,7 @@ import { Check, LockKeyhole, RotateCcw, X } from "lucide-react";
 import { earnedMedals } from "@/lib/player-rewards";
 import type { PlayerCardData } from "@/lib/player-card";
 import { accentKeys, accents, accentStyle, backdropKeys, backdrops, defaultLook, requirement } from "@/lib/profile-look";
+import { ProfileLeaveGuard } from "../profile-leave-guard";
 import { Portrait } from "../portrait";
 import { savePlayerLook } from "../look-actions";
 import ui from "../look.module.css";
@@ -54,6 +55,8 @@ export function LookEditor({ card, medals, pinId }: { pinId?: string; card: Pick
   }
 
   return <div className={ui.editor} style={accentStyle(look.accent)}>
+    <ProfileLeaveGuard dirty={look.accent !== initial.accent || look.backdrop !== initial.backdrop ||
+      look.pins.join() !== initial.pins.join()} pending={pending} />
     <div className={ui.preview} data-backdrop={look.backdrop}>
       <Portrait player={card} experience={card.experience} pins={look.pins} mode="preview"
         identity={<strong>@{card.nickname}</strong>} />

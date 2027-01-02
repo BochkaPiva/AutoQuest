@@ -8,7 +8,7 @@ import type { NoticePreferences } from "@/lib/command-notifications";
 import { telegramBotReady } from "@/lib/telegram-server";
 import ui from "@/app/account/look.module.css";
 import type { PlayerCardData } from "@/lib/player-card";
-import { ProfileAchievements, ProfileBanner, ProfileCrew, ProfileHistory } from "./profile-view";
+import { ProfileHighlights, ProfileBanner, ProfileHistory } from "./profile-view";
 import { SignOutButton } from "./settings/sign-out-button";
 
 export const metadata: Metadata = { title: "Профиль" };
@@ -36,9 +36,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       <ProfileBanner data={data} shum={{ preferences: notices, available: telegramBotReady() }} />
       <div className={ui.summary}>
         {query.saved === "1" && <p className="player-saved" role="status">Профиль сохранён</p>}
+        <ProfileHighlights data={data} />
         <ProfileHistory data={data} />
-        <ProfileAchievements data={data} />
-        <ProfileCrew data={data} />
       </div>
     </div> : <div className="player-panel"><h1>Профиль</h1>
       <p className="empty-state" role="alert">Не удалось загрузить профиль. Попробуй обновить страницу.</p>
