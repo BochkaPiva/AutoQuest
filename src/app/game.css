@@ -127,7 +127,7 @@
 .game-card-skeleton { min-height: 230px; }
 
 .games-frame:has(.games-toolbar) { max-width: 1190px; }
-.games-toolbar .skeleton-row { width: min(100%, 330px); min-height: 44px; }
+.games-toolbar .skeleton-row { width: min(100%, 400px); min-height: 50px; }
 .games-toolbar .skeleton-city { display: flex; align-items: center; min-height: 44px; width: 140px; }
 .games-toolbar .skeleton-city .skeleton-bone { width: 98px; }
 .games-toolbar .skeleton-row .skeleton-bone { flex: 1; height: 32px; }
@@ -604,4 +604,204 @@
 @media (max-width: 350px) {
   .game-filters { gap: 0; }
   .game-filters button { font-size: .8rem; }
+}
+
+
+/* Photo-first posters. The whole cover is one link, including the circular arrow. */
+.games-frame .games-toolbar { border: 0; padding: 0; margin-bottom: 18px; gap: 6px; }
+.games-frame .games-builder-link {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-weight: 580;
+}
+.games-builder-link svg { color: var(--accent); }
+.game-catalog-results .game-card {
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: inset 0 0 0 1px #ffffff1a, var(--surface-lift);
+}
+.game-catalog-results .game-card::before {
+  background: linear-gradient(180deg,#0507084a 0%,transparent 23%,#07090e2b 40%,#07090edf 85%,#090a0d 100%);
+}
+.game-catalog-results .game-card .game-card-content {
+  --poster-pad: clamp(18px, 2.2vw, 28px);
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0,1fr) auto;
+  column-gap: 12px;
+  padding: var(--poster-pad);
+}
+.game-catalog-results .game-card-labels {
+  grid-column: 1 / -1;
+  align-self: start;
+  margin-bottom: 12px;
+  gap: 6px 12px;
+}
+.game-catalog-results .game-card .game-type {
+  position: static;
+  background: none;
+  padding: 0;
+  letter-spacing: .075em;
+  font: 650 11px/1.35 var(--font-interface);
+}
+.game-catalog-results .game-card .game-status {
+  position: absolute;
+  inset: var(--poster-pad) auto auto var(--poster-pad);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: .005em;
+  padding: 7px 12px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  background: #101216db;
+  color: #fff;
+}
+.game-catalog-results .game-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b8bdc4;
+}
+.game-card:is([data-status=open],[data-status=active],[data-status=registered]) .game-status::before {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px #d9ff431a;
+}
+.game-catalog-results .game-card .game-card-content { padding-top: 76px; }
+.game-catalog-results .game-card h2 {
+  grid-column: 1;
+  margin: 0 0 11px;
+  font-size: clamp(1.7rem,2.4vw,2.25rem);
+  line-height: 1.1;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.game-catalog-results .game-card-meta {
+  grid-column: 1;
+  gap: 6px 12px;
+  font-size: clamp(.8rem, 1.08vw, .92rem);
+  font-weight: 480;
+  color: #e6e8ed;
+  margin: 0;
+}
+.game-catalog-results .game-card-meta li { gap: 6px; }
+.game-catalog-results .game-card-meta svg { height: 16px; width: 16px; }
+.game-catalog-results .game-card .button {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  align-self: end;
+  justify-content: center;
+  border-radius: 50%;
+  padding: 0;
+  width: 48px;
+  height: 48px;
+  background: var(--color-accent);
+  color: #111;
+}
+.game-catalog-results .game-card:not([data-action]) .button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.game-catalog-results .game-card .button svg { width: 21px; height: 21px; rotate: -35deg; }
+.game-catalog-results .game-card[data-action] .button {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  width: fit-content;
+  padding-inline: 18px;
+  margin-top: 16px;
+  border-radius: var(--radius-control);
+}
+.game-catalog-results .game-card:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.game-catalog-results .game-card .button:active { background: var(--color-accent-pressed); }
+.game-stack > .game-card { box-shadow: 0 4px 12px #0001; }
+@media (min-width: 701px) {
+  .games-heading .section-guide { display: none; }
+  .games-heading:has(.games-builder-link) { grid-template-columns: 1fr auto; }
+}
+@media (max-width: 700px) {
+  .games-toolbar .game-city-filter { display: flex; align-items: center; }
+  .games-frame .games-toolbar { margin-bottom: 10px; }
+  .games-frame .games-heading { row-gap: 10px; }
+  .game-catalog-results .game-card { min-height: clamp(275px, 79vw, 365px); }
+  .game-catalog-results .game-card .button { width: 44px; height: 44px; }
+  .game-catalog-results .game-card h2 { font-size: clamp(24px, 6.8vw, 30px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .game-catalog-results .button svg { transition: rotate 240ms var(--ease-release), scale 150ms; }
+  .game-catalog-results .game-card > img { transition: transform 480ms var(--ease-settle); }
+  .game-catalog-results .game-card:active .button svg { scale: .83; }
+  @media (hover:hover) {
+    .game-catalog-results .game-card:is(:hover,:focus-within) .button svg { rotate: 0deg; }
+    .game-catalog-results .game-card:hover > img { transform: scale(1.038); }
+  }
+}
+
+
+
+/* On a live point the entry field, timer and connection state never wait for motion. */
+.game-screen .game-panel:not(.live-stage) { box-shadow: inset 0 0 0 1px var(--edge-light); }
+.game-screen .task-card h1 { font-weight: 650; letter-spacing: -.033em; }
+.game-screen .game-panel .primary { font-weight: 670; }
+.game-screen .game-panel .code-form { gap: 12px; }
+.game-screen .code-form :is(.code-field,.paste-code) {
+  border-radius: 13px;
+  border-color: var(--color-border-strong);
+}
+.game-screen .code-form .code-field:focus { border-color: var(--accent); }
+.game-screen .code-form .code-field[aria-invalid=true] { border-color: var(--negative); }
+.game-screen .code-form .code-field::placeholder { font-size: 15px; color: var(--subtle); font-weight: 510; }
+.game-screen .game-panel .button.secondary.hint-button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--subtle);
+  font-weight: 580;
+}
+.game-screen .game-panel .button.secondary.hint-button:is(:hover,[aria-expanded=true]) {
+  background: color-mix(in srgb,var(--accent) 7%, transparent);
+  color: var(--accent);
+}
+.game-screen:not(.live-room) .game-timer {
+  position: relative;
+  padding: clamp(16px,4vw,25px);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--edge-light);
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), var(--surface);
+}
+.game-screen .game-dial {
+  position: absolute;
+  right: clamp(16px,4vw,25px);
+  top: 50%;
+  translate: 0 -50%;
+  width: clamp(46px,14vw,64px);
+  height: auto;
+  color: var(--accent);
+}
+.game-screen:not(.live-room) .game-timer [role=timer] { font-size: clamp(34px,10.5vw,52px); font-weight: 660; }
+.game-screen:not(.live-room) .game-progress { margin: 20px 2px; display: flex; align-items: center; gap: 20px; font-size: 14px; }
+.game-screen:not(.live-room) .game-progress .progress-segments { margin: 0; flex: 1; }
+.game-screen:not(.live-room) .game-panel { padding: clamp(18px,4vw,28px); }
+.game-screen:not(.live-room) .game-panel:has(.hint-button) { padding-bottom: 10px; }
+.game-screen:not(.live-room) .task-copy { line-height: 1.6; }
+.game-screen:not(.live-room) .game-header p { font: 660 18px/1.2 var(--font-display); letter-spacing: -.03em; }
+.game-screen .room-connection { font-weight: 570; }
+.game-screen .room-end { padding: 22px; }
+.game-screen .room-end h1 { margin-bottom: 8px; }
+.game-screen .room-end li { padding-block: 14px; }
+.game-screen .mascot-bubble { padding: 14px 16px; }
+.game-screen .mascot-bubble strong { font: 620 13px/1.5 var(--font-interface); color: var(--accent); }
+.game-screen .mascot-bubble p { margin-top: 4px; }
+@media (prefers-reduced-motion:no-preference) {
+  .game-screen .mascot-message { animation: mz-reveal 220ms var(--ease-settle); }
+  .game-screen .mascot-bubble { transform-origin: left center; animation: mz-bubble 205ms 35ms var(--ease-release) backwards; }
+  .game-screen .hint-button svg { transition: rotate 200ms var(--ease-release); }
+  .game-screen .hint-button[aria-expanded=true] svg { rotate: -14deg; }
+  @keyframes mz-bubble { from { opacity: 0; scale: .96; } }
 }

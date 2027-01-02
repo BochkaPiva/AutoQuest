@@ -21,9 +21,9 @@ export default async function CommandNotificationsPage() {
   }
   const data = workspace.data as CommandNoticeWorkspace | null;
   return <ControlShell section="menu" nickname={profile?.nickname ?? null} requests={0} reviews={0}
-    detail={{ title: "Уведомления", back: "/operations/admin?section=menu" }}>
+    detail={{ title: "Командование", back: "/operations/admin?section=menu" }}>
     <div className="notice-command">
-      <PageHeading title="Уведомления" subtitle="Объявления по городам и сообщения участникам игры" />
+      <PageHeading title="Уведомления" />
       {workspace.error || !data ? <p className="form-note error" role="alert">
         {workspace.error?.code === "42501" ? <AdminFactor destination={commandNotificationsPath} />
           : <Link href={commandNotificationsPath}>Не удалось загрузить. Повторить</Link>}

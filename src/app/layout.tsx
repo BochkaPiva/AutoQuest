@@ -10,6 +10,7 @@ import { WorkspaceTransition } from "@/components/workspace-transition";
 import { ReturnNavigation } from "@/components/back-link";
 import { recoveryHosts } from "@/lib/config";
 import "./globals.css";
+import "./interaction.css";
 
 export const metadata: Metadata = {
   title: { default: "MADZONE — городские автоквесты", template: "%s | MADZONE" },
@@ -22,6 +23,12 @@ const themeScript = "try{var t=localStorage.getItem('madzone-theme')||localStora
 
 // Works even when the browser cannot download the app chunks. Never copy a path or a token.
 const recoveryScript = `
+{
+  const connection = navigator.connection;
+  if (connection && (connection.saveData || ["slow-2g", "2g", "3g"].includes(connection.effectiveType))) {
+    document.documentElement.dataset.economy = "";
+  }
+}
 if (location.hostname === "madzonegame.ru" && !location.pathname.startsWith("/mini-app")) {
   const timer = setTimeout(() => {
     const link = document.getElementById("slow-site-recovery");

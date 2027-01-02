@@ -368,7 +368,7 @@ export function WorkspaceTransition({ children }: { children: ReactNode }) {
     {children}
     <div ref={cover} className="workspace-shift" hidden aria-hidden="true">
       <canvas ref={canvas} />
-      <span ref={logo} className="workspace-shift-mark"><Image src="/brand/lockup-mono.webp" alt="" width={284} height={35} loading="eager" /></span>
+      <span ref={logo} className="workspace-shift-mark"><Image src="/brand/lockup-mono.webp" alt="" width={284} height={35} loading="lazy" /></span>
     </div>
     <div role="status" className={notice?.text === slowMessage ? "workspace-loading" : notice ? "workspace-notice" : "visually-hidden"}
       data-error={notice?.error || undefined}>

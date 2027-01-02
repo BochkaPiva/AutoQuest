@@ -60,6 +60,9 @@ test("пульт · сообщения и общие действия маршр
   for (const name of ["Сообщение", "Подсказка", "Для всего маршрута"]) {
     await page.getByRole("link", { name, exact: true }).click();
     if (name === "Для всего маршрута") {
+      // The crew may already be on a single-code stage. The first fixture location has three.
+      await page.getByRole("combobox", { name: "Локация" }).click();
+      await page.getByRole("option", { name: /Депо разметки/ }).click();
       await page.getByRole("button", { name: "Снизить порог" }).click();
       const dialog = page.getByRole("dialog", { name: "Снизить порог" });
       await expect(dialog.getByText(/Весь маршрут/)).toBeVisible();

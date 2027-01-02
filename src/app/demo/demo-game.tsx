@@ -27,6 +27,29 @@ export function DemoGame() {
   const [result, setResult] = useState<Result>("idle");
   const inFlight = useRef(false);
   const clockOffset = useRef(0);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    function dismiss(event: Event) {
+      if (menu?.open && !event.composedPath().includes(menu)) menu.open = false;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (menu?.open && event.key === "Escape") {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -121,8 +144,8 @@ export function DemoGame() {
   return <section className="game-screen" aria-label="Демо-маршрут MADZONE">
     <header className="game-header">
       <BackLink href="/games" parents={["/games/demo", "/how-to-play"]} />
-      <p>Игра: {demoGameTitle}</p>
-      <details className="game-menu">
+      <p>{demoGameTitle}</p>
+      <details className="game-menu" ref={menuRef}>
         <summary className="icon-button" aria-label="Настройки демо"><Icon name="menu" /></summary>
         <div className="theme-options">
           <button type="button" aria-pressed={session?.comments ?? true} disabled={!session}
@@ -139,7 +162,7 @@ export function DemoGame() {
     </header>
     {!session ? <div className="game-card-skeleton" role="status">Загружаем задание…</div> : stage ? (
       <>
-        <GameTimer seconds={seconds} />
+        <GameTimer seconds={seconds} duration={demoDuration / 1000} />
         <GameProgress completed={session.index + (solved ? 1 : 0)} current={session.index + 1} total={demoTasks.length} />
         <div className="game-panel" key={session.index}>
           <TaskCard title={stage.title}><p>{stage.task}</p></TaskCard>
@@ -164,7 +187,7 @@ export function DemoGame() {
           <button className="button secondary hint-button" type="button" aria-expanded={session.hint}
             aria-controls="game-hint" aria-label={session.hint ? "Скрыть подсказку" : "Подсказка"}
             onClick={() => storeDemoSession({ ...session, hint: !session.hint })}>
-            <Icon name="light" /> Подсказка
+            <Icon name="light" /> {session.hint ? "Скрыть подсказку" : "Подсказка"}
           </button>
         </div>
         <div id="game-hint" hidden={!session.hint}>

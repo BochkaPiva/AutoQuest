@@ -66,7 +66,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
       <h1>Рейтинг</h1>
       {ranking && <SeasonPicker picked={ranking.startsOn} label={seasonLabel(ranking.startsOn)} seasons={seasons} />}
     </header>
-    <nav className={styles.tabs} aria-label="Зачёт">
+    <nav className={`${styles.tabs} mz-segments`} aria-label="Зачёт">
       <Link href={ratingUrl(city, requestedSeason, false)} aria-current={!player ? "page" : undefined} scroll={false}>Экипажи</Link>
       <Link href={ratingUrl(city, requestedSeason, true)} aria-current={player ? "page" : undefined} scroll={false}>Игроки</Link>
     </nav>

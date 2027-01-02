@@ -76,9 +76,7 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
   }
 
   return <section className="player-panel notice-settings" id="notice-settings" aria-labelledby="notice-settings-title">
-    <h2 id="notice-settings-title">Настройки уведомлений</h2>
-    <p>Уведомления о согласовании игр приходят в ленту даже при выключенных анонсах.
-      Их можно получать и через Push или ШУМа. Уведомления о ходе игры включаются в игровой комнате.</p>
+    <h2 id="notice-settings-title" aria-label="Настройки уведомлений">Каналы доставки</h2>
     <div className="notice-options">
       <label className="notice-option">Анонсы города и платформы
         <input type="checkbox" role="switch" checked={preferences.editorial} disabled={Boolean(pending)}
@@ -107,5 +105,10 @@ export function NoticeSettings({ initial, publicKey, telegramAvailable, player }
       </div>
     </div>
     {feedback && <p role="status">{feedback}</p>}
+    <details className="mz-explainer">
+      <summary>Какие сообщения придут?</summary>
+      <p>Решения по твоим играм всегда остаются в ленте. Включи Push или ШУМа, чтобы получить их и там.
+        События текущей игры настраиваются в игровой комнате.</p>
+    </details>
   </section>;
 }

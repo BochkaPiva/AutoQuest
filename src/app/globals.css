@@ -1,14 +1,12 @@
 @import "./tokens.css";
 @import "./game.css";
 @import "./crew.css";
-@import "./operations.css";
 @import "./identity.css";
 @import "./entry.css";
 @import "./profile.css";
 @import "./player-v2.css";
 @import "./workspace-motion.css";
 @import "./dialog-motion.css";
-@import "./dispatch.css";
 @import "./checkbox.css";
 
 * { box-sizing: border-box; }
@@ -276,7 +274,7 @@ html:has(.site-header) { scroll-padding-top: calc(var(--header-height) + env(saf
   border: 0;
   color: var(--v2-muted, var(--subtle));
   background: transparent;
-  font: 550 14px/1.3 "Inter Variable", sans-serif;
+  font: 550 14px/1.3 var(--font-interface);
   letter-spacing: -.015em;
   white-space: nowrap;
 }

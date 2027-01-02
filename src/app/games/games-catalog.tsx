@@ -79,7 +79,7 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
   const showDemo = filter === phase;
   return <>
     <div className="games-toolbar">
-      <form className="game-filters" role="group" aria-label="Статус игры" action="/games" method="get">
+      <form className="game-filters mz-segments" role="group" aria-label="Статус игры" action="/games" method="get">
         {selectedCity !== null && <input type="hidden" name="city" value={city} />}
         {filters.map((item) => <button key={item.id} type="submit" name="status" value={item.id} aria-pressed={filter === item.id}
           aria-controls="game-catalog-results" onClick={event => {
@@ -102,7 +102,7 @@ export function GamesCatalog({ announcements, cities, defaultCity, initialQuery,
         <GameCard title={demoGameTitle} status={active ? "active" : finished ? "finished" : "demo"}
           image="/images/factory-7.webp" href={active || finished ? "/demo" : "/games/demo"} taskCount={demoTasks.length}
           time={`Лимит ${demoDuration / 60_000} мин`}
-          action={active ? "Продолжить демо" : finished ? "Открыть демо" : "Подробнее"} />
+          action={active ? "Продолжить демо" : finished ? "Открыть демо" : undefined} />
       </section>}
       {!showDemo && !visibleGames.length && !unavailable &&
         <p className="empty-state" role="status">{filters.find((entry) => entry.id === filter)?.empty}</p>}

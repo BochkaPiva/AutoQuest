@@ -1,0 +1,227 @@
+/* Shared interaction layer. Essential actions remain in their normal hit areas. */
+.site-header.frame { background: var(--page); box-shadow: 0 1px var(--edge-light); }
+@media (min-width: 900px) {
+  .site-header .nav-guide {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    position: relative;
+    padding-inline: 8px;
+  }
+  .nav-guide::after {
+    content: "";
+    position: absolute;
+    inset: auto 8px 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    scale: 0 1;
+    transform-origin: left;
+  }
+  .nav-guide[aria-current]::after { scale: 1; }
+  .header-actions .header-profile { border-radius: 99px; padding-inline: 18px; }
+}
+@media (max-width: 899px) {
+  .bottom-nav.bottom-nav-v2 {
+    background: light-dark(#fcfcfd, #16181c);
+    backdrop-filter: none;
+    border-color: var(--edge-light);
+  }
+  .bottom-nav-v2 .bottom-nav-slider::before {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    box-shadow: none;
+    border-radius: 19px;
+  }
+}
+.header-utility, .player-row-icon, .player-row-end, .mz-back > svg,
+.player-row-end svg, .notification-actions button { transition: color 140ms, background-color 140ms; }
+.header-utility, .player-shell-icon { border-radius: 50%; }
+:where(button, a, summary):focus-visible { outline-offset: 2px; }
+button:disabled, input:disabled { cursor: not-allowed; }
+:is(.player-button, .builder-primary, .builder-secondary, .builder-danger, .entry-action) {
+  border-radius: var(--radius-control);
+}
+.player-stack:has(.player-row), .player-panel.notice-settings {
+  box-shadow: inset 0 0 0 1px var(--edge-light);
+}
+@media (hover: hover) and (pointer: fine) {
+  .player-row:is(a, button):hover .player-row-icon,
+  .player-row:is(a, button):hover .player-row-end { color: var(--accent); }
+  .player-row:is(a, button):hover .player-row-icon { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+  .player-row:is(a, button):hover .player-row-end svg { translate: 3px; }
+  .nav-guide:hover::after { scale: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-guide::after { transition: scale 200ms var(--ease-settle); }
+  .player-row-end svg { transition: translate 180ms var(--ease-standard); }
+  :is(.landing-button, .landing-login, .entry-action) > svg:last-child {
+    transition: translate 185ms var(--ease-settle);
+  }
+  @media (hover: hover) {
+    :is(.landing-button, .landing-login, .entry-action):not(:disabled):hover > svg:last-child { translate: 3px; }
+  }
+  /* Use scale separately from transform so a positioned icon or popup stays anchored. */
+  :is(button, .button, .entry-action, .landing-button, .player-button, .builder-secondary, .builder-primary,
+      .workspace-exit > span, .icon-button, .header-utility, .header-profile, .player-row-icon) {
+    transition-property: background-color, border-color, color, box-shadow, scale;
+    transition-duration: 140ms, 140ms, 140ms, 160ms, 215ms;
+    transition-timing-function: var(--ease-standard), var(--ease-standard), ease, ease, var(--ease-release);
+  }
+  :is(button, .button, .entry-action, .landing-button, .player-button, .builder-secondary, .builder-primary,
+      .icon-button, .header-utility, .header-profile):active:not(:disabled, [aria-disabled=true], .game-card *, [role=switch], [data-workspace-press]),
+  .workspace-exit:active > span {
+    scale: .978;
+    transition-duration: 75ms;
+  }
+  :is(.player-row, .builder-stage-open):active .player-row-icon, .bottom-nav-v2 a:active svg { scale: .89; }
+  .bottom-nav-v2 a svg { transition: scale 180ms var(--ease-release), color 140ms; }
+  .bottom-nav-v2 a[aria-current] svg { animation: mz-tab-arrive 260ms var(--ease-settle); }
+  .bottom-nav-v2 .bottom-nav-slider:not([hidden]) { transition: transform 265ms var(--ease-release); }
+  .game-menu[open] .theme-options { animation: mz-menu-in 180ms var(--ease-settle); transform-origin: right top; }
+  .theme-options button[aria-pressed=true] .theme-check,
+  .notice-option input:checked::before { animation: mz-check 215ms var(--ease-release); }
+  .notice-option input { transition: background-color 180ms; }
+  .notice-option input::before { transition: inset-inline-start 195ms var(--ease-release), background-color 140ms; }
+  :where(input:not([type=checkbox],[type=radio]),textarea,button[role=combobox]) {
+    transition: border-color 140ms, box-shadow 170ms, background-color 140ms;
+  }
+  :is(.game-panel, .builder, .entry-surface, .player-form) :is(input:not([type=checkbox],[type=radio]),textarea):focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  /* Never delay an action or animate a whole live table on refresh. */
+  .account-menu .player-section, .notification-content li:nth-child(-n+4),
+  .game-list > :nth-child(-n+4), .game-demo, .entry-action, .builder-index-list > li:nth-child(-n+4) {
+    animation: mz-reveal 240ms var(--ease-settle) backwards;
+  }
+  .entry-method-options > .entry-action:nth-child(2), .account-menu .player-section:nth-child(2), .game-list > :nth-child(2),
+  .notification-content li:nth-child(2), .builder-index-list li:nth-child(2) { animation-delay: 28ms; }
+  .entry-method-options > .entry-action:nth-child(3), .account-menu .player-section:nth-child(3), .game-list > :nth-child(3),
+  .notification-content li:nth-child(3), .builder-index-list li:nth-child(3) { animation-delay: 56ms; }
+  .game-list > :nth-child(4), .notification-content li:nth-child(4),
+  .builder-index-list li:nth-child(4) { animation-delay: 78ms; }
+  :where(dialog:not(.notification-panel))[open]::backdrop { animation: mz-scrim-in 170ms ease-out; }
+  dialog[open]:not(.notification-panel, .player-dialog) {
+    animation: mz-dialog-in 225ms var(--ease-settle);
+  }
+  @media (max-width: 899px) {
+    dialog[data-swipe-sheet]:not([data-confirmation]) { --mz-entry: translateY(28px); }
+  }
+
+  /* Native disclosures keep their normal semantics and keyboard behavior. */
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    details:not(.game-menu,.theme-control,.builder-shum)::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size 210ms var(--ease-settle), opacity 140ms,
+                  content-visibility 210ms allow-discrete;
+    }
+    details[open]:not(.game-menu,.theme-control,.builder-shum)::details-content {
+      block-size: auto;
+      opacity: 1;
+      overflow: visible;
+      transition: block-size 245ms var(--ease-settle), opacity 185ms 30ms,
+                  overflow 245ms allow-discrete, content-visibility 245ms allow-discrete;
+    }
+  }
+  @supports not (interpolate-size: allow-keywords) {
+    details[open]:not(.game-menu,.theme-control,.builder-shum) > :not(summary,dialog) {
+      animation: mz-reveal 170ms var(--ease-settle);
+    }
+  }
+  @keyframes mz-dialog-in { from { opacity: 0; transform: var(--mz-entry, translateY(6px) scale(.977)); } }
+  @keyframes mz-scrim-in { from { opacity: 0; } }
+  @keyframes mz-reveal { from { opacity: 0; translate: 0 6px; } }
+  @keyframes mz-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.94); } }
+  @keyframes mz-check { from { scale: .8; } }
+  @keyframes mz-tab-arrive { 42% { translate: 0 -2px; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  :is(.player-row-end svg,.mz-back > svg,.nav-guide::after) { translate: none !important; }
+  .bottom-nav.bottom-nav-v2 .bottom-nav-slider, .game-card > img, .notification-panel,
+  .player-dialog, .theme-options, .player-button, .button { transition: none; }
+}
+
+/* A single moving surface for two or three mutually exclusive choices. */
+#main .mz-segments {
+  --slots: 2;
+  --slot: 0;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 272px);
+  grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+  padding: 3px;
+  gap: 0;
+  background: light-dark(#e6e9ee, #1a1c20);
+  box-shadow: inset 0 0 0 1px var(--edge-light);
+  border-radius: 15px;
+}
+#main .mz-segments:has(> :is(button,a):nth-of-type(3)) { --slots: 3; width: min(100%, 400px); }
+#main .mz-segments:has(> :is(button,a):nth-of-type(2):is([aria-pressed=true],[aria-current])) { --slot: 1; }
+#main .mz-segments:has(> :is(button,a):nth-of-type(3):is([aria-pressed=true],[aria-current])) { --slot: 2; }
+#main .mz-segments::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 3px;
+  width: calc((100% - 6px) / var(--slots));
+  translate: calc(var(--slot) * 100%) 0;
+  z-index: -1;
+  background: light-dark(#fff, #31353b);
+  border-radius: 11px;
+  box-shadow: inset 0 1px #ffffff12, 0 2px 6px #0001;
+}
+#main .mz-segments > :is(button,a) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  font: 580 14px/1.2 var(--font-interface);
+  letter-spacing: -.015em;
+  padding: 0;
+  color: var(--subtle);
+  background: transparent;
+  border-radius: 11px;
+  outline-offset: -2px;
+}
+#main .mz-segments > :is(button,a) span { padding: 0; background: none; color: inherit; }
+#main .mz-segments > :is([aria-current],[aria-pressed=true]) { color: var(--accent); }
+@media (hover: hover) {
+  #main .mz-segments > :is(button,a):not([aria-current], [aria-pressed=true]):hover { color: var(--ink); }
+}
+@media (max-width: 700px) {
+  #main .mz-segments, #main .mz-segments:has(> :is(button,a):nth-of-type(3)) { width: 100%; }
+  #main .mz-segments > :is(button,a) { font-size: clamp(11.5px, 3.45vw, 14px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #main .mz-segments::before { transition: translate 245ms var(--ease-release); }
+  #main .mz-segments > :is(button,a) { transition: color 175ms, scale 165ms var(--ease-standard); }
+}
+
+/* Small, inline explanations leave the working state visible. */
+.mz-explainer { font: 500 14px/1.5 var(--font-interface); color: var(--subtle); }
+.mz-explainer summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mz-explainer summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  margin: 0 4px 4px 0;
+  transition: rotate 190ms var(--ease-standard);
+}
+.mz-explainer[open] summary::after { rotate: 225deg; margin-block: 4px 0; }
+.mz-explainer summary::-webkit-details-marker { display:none; }
+.mz-explainer[open] summary, .mz-explainer summary:hover { color: var(--ink); }
+.mz-explainer p { padding-bottom: 12px; }

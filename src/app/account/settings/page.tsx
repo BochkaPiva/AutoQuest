@@ -28,9 +28,9 @@ export default async function Settings() {
       {canOperate && <PlayerSection title="Рабочие режимы" className="player-mode-section">
         <div className="player-stack">
           {Boolean(workspace?.cities.length) &&
-            <PlayerRow workspace href="/operations/builder" icon={CalendarDays} title="Конструктор игр" detail="Создание и проведение игр" />}
+            <PlayerRow workspace href="/operations/builder" icon={CalendarDays} title="Конструктор игр" detail="Черновики и маршруты" />}
           {canDispatch &&
-            <PlayerRow workspace href="/operations" icon={Flag} title="Диспетчерская" detail="Управление текущими играми" />}
+            <PlayerRow workspace href="/operations" icon={Flag} title="Диспетчерская" detail="Запуски, связь и журнал" />}
           {(administration?.hasAdminRole || Boolean(administration?.invites.length)) &&
             <PlayerRow workspace href="/operations/admin" icon={SettingsIcon}
               title={administration?.owner ? "Командование" : "Управление городами"} detail="Города и права доступа" />}

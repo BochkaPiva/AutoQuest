@@ -28,7 +28,7 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
     <header className="section-heading games-heading">
       <h1>Игры</h1>
       <Link href="/how-to-play" className="section-guide">Как играть</Link>
-      {canBuild && <WorkspaceLink href="/operations/builder" className="button primary games-builder-link">
+      {canBuild && <WorkspaceLink href="/operations/builder" className="button secondary games-builder-link">
         <Route aria-hidden="true" />Организовать игру
       </WorkspaceLink>}
     </header>

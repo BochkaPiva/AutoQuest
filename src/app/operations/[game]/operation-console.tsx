@@ -569,9 +569,12 @@ export function OperationConsole({ game, workspace: initialWorkspace, canSendTel
                   ]} />
                 <span className="visually-hidden" id="dispatch-team-filter-label">Фильтр экипажей</span>
               </div>
-              <div className="dispatch-legend" aria-hidden="true"><span><CircleHelp />Загадка</span><span><i />Коды</span>
-                <span><Icon name="check" />Пройдено</span><span>! Долго на этапе</span>
-              </div>
+              <details className="mz-explainer">
+                <summary>Обозначения на маршруте</summary>
+                <div className="dispatch-legend"><span><CircleHelp />Загадка</span><span><i />Коды</span>
+                  <span><Icon name="check" />Пройдено</span><span>! Долго на этапе</span>
+                </div>
+              </details>
             </>}
             {visible.length > 0 ?
               <ul className="ops-team-list" aria-label="Команды игры">
