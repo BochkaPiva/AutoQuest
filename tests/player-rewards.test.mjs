@@ -6,13 +6,14 @@ import {
   competitiveTitles, crewTitle, crewTitles, earnedMedals, playerMedals, playerTitle, playerTitles, seasonTitle,
 } from "../src/lib/player-rewards.ts";
 
-test("60 уникальных наград, у каждой два квадратных экспорта WebP с прозрачностью", async () => {
+test("90 уникальных наград, у каждой два квадратных экспорта WebP с прозрачностью", async () => {
   const titles = [...playerTitles, ...crewTitles, ...competitiveTitles];
-  assert.equal(playerMedals.length, 47);
+  assert.equal(playerMedals.length, 77);
   assert.equal(titles.length, 13);
-  assert.equal(new Set([...playerMedals, ...titles].map(item => item.id)).size, 60);
+  assert.equal(new Set([...playerMedals, ...titles].map(item => item.id)).size, 90);
+  const designs = new Set();
   for (const [items, kind, size, smallKB, largeKB] of [
-    [playerMedals, "medals", 256, 45, 100],
+    [playerMedals, "medals", 256, 18, 30],
     [titles, "titles", 128, 20, 40],
   ]) {
     for (const item of items) {
@@ -20,6 +21,7 @@ test("60 уникальных наград, у каждой два квадра�
         assert.equal(path, `/images/rewards/${kind}/${item.id}-${pixels}.webp`);
         const bytes = await readFile(new URL(`../public${path}`, import.meta.url));
         assert.ok(bytes.length <= limitKB * 1024, path);
+        if (kind === "medals" && pixels === 256) designs.add(bytes.toString("base64"));
         const file = sharp(bytes);
         const { format, width, height, hasAlpha } = await file.metadata();
         assert.deepEqual([format, width, height, hasAlpha], ["webp", pixels, pixels, true], path);
@@ -29,19 +31,22 @@ test("60 уникальных наград, у каждой два квадра�
       }
     }
   }
+  assert.equal(designs.size, playerMedals.length);
 });
 
 const ids = progression => earnedMedals(progression).map(item => item.id);
 
 test("отсутствие прогресса не выдаёт награды, восемь прежних условий сохранены", () => {
+
+
   assert.deepEqual(ids(null), []);
   assert.deepEqual(ids({}), []);
   const history = { codes: 100, riddles: 1, finishes: 10, podiums: 1, wins: 1 };
   assert.deepEqual(ids(history), [
-    "first-trace", "on-air", "finish", "ten-routes", "podium", "first-place", "hot-trail", "hundred",
+    "hot-trail", "hundred", "finish", "ten-routes", "podium", "first-place", "first-trace", "on-air",
   ]);
-  assert.deepEqual(ids({ ...history, codes: 99 }), ids(history).slice(0, -1));
-  assert.deepEqual(ids({ ...history, codes: 24 }), ids(history).slice(0, -2));
+  assert.deepEqual(ids({ ...history, codes: 99 }), ids(history).filter(id => id !== "hundred"));
+  assert.deepEqual(ids({ ...history, codes: 24 }), ids(history).slice(2));
 });
 
 test("накопительные серии сохраняют младшие ступени, серия E проверяет оба порога", () => {
@@ -50,6 +55,14 @@ test("накопительные серии сохраняют младшие с
     ["Игры", "participations", [3, 10, 25, 50, 100]],
     ["Загадки", "riddles", [5, 15, 40, 80, 150]],
     ["Класс E", "eCodes", [3, 10, 25, 60, 120]],
+    ["Финиши", "finishes", [1, 10, 25, 50, 100]],
+    ["Подиумы", "podiums", [1, 5, 15, 30, 60]],
+    ["Победы", "wins", [1, 3, 7, 15, 30]],
+    ["Чистые финиши", "cleanFinishes", [1, 3, 7, 15, 25]],
+    ["Напарники", "pairedFinishes", [1, 3, 6, 10, 20]],
+    ["Гостевые игры", "guestFinishes", [1, 3, 5, 10, 20]],
+    ["Классика", "classicFinishes", [1, 5, 10, 25, 50]],
+    ["Спринт", "sprintFinishes", [1, 5, 10, 25, 50]],
   ]) {
     const earned = progress => earnedMedals(progress).filter(item => item.group === group).map(item => item.tier);
     const tiers = ["bronze", "silver", "gold", "platinum", "diamond"];
@@ -67,18 +80,30 @@ test("накопительные серии сохраняют младшие с
 test("особые достижения не выводятся из общих результатов, форматы и кубки ждут отдельных событий", () => {
   const special = { maxClasses: 4, maxECodes: 3, cleanFinishes: 1, pairedFinishes: 1, guestFinishes: 1,
     finishCities: 3, maxBonusCodes: 3 };
-  assert.deepEqual(ids(special), ["spectrum", "three-e", "clean-route", "two-frequencies", "guest-air", "three-cities", "extra-signal"]);
+  assert.deepEqual(ids(special), ["clean-route", "two-frequencies", "guest-air", "spectrum", "three-e", "three-cities", "extra-signal"]);
   const maximum = { ...special, codes: 1000, finishes: 100, participations: 100, riddles: 150,
     wins: 50, podiums: 75, eCodes: 120, eGames: 30 };
-  assert.deepEqual(ids(maximum), playerMedals.slice(0, 33).map(item => item.id));
+  assert.deepEqual(ids(maximum), [...playerMedals.slice(0, 35).map(item => item.id), ...ids(special).slice(0,3),
+    "first-trace", "on-air", ...ids(special).slice(3)]);
+});
+
+test("бронза встречается только в полной серии, одиночные знаки нейтральны", () => {
+  const groups = Object.values(Object.groupBy(playerMedals, medal => medal.group));
+  const series = groups.filter(group => group.some(item => item.tier !== "graphite"));
+  assert.equal(series.length, 12);
+  for (const group of series) {
+    assert.deepEqual(group.map(item => item.tier), ["bronze", "silver", "gold", "platinum", "diamond"]);
+    assert.ok(group.every(item => item.requirements.length));
+  }
+  assert.equal(playerMedals.filter(item => item.tier === "graphite").length, 17);
 });
 
 test("форматы и сигнал требуют отдельного подтверждения в протоколе", () => {
-  assert.deepEqual(ids({ sprintFinishes: 9 }), ["short-drive"]);
+  assert.deepEqual(ids({ sprintFinishes: 9 }), ["short-drive", "dash"]);
   assert.deepEqual(ids({ classicFinishes: 1 }), ["on-route"]);
   assert.deepEqual(ids({ classicFinishes: 10, sprintFinishes: 10, shumSignals: 2 }),
-    ["shum-signal", "on-route", "know-road", "short-drive", "short-wave"]);
-  assert.equal(playerMedals.filter(item => item.requirements.length).length, 39);
+    ["on-route", "landmark", "know-road", "short-drive", "dash", "short-wave", "shum-signal", "tempo-change"]);
+  assert.equal(playerMedals.filter(item => item.requirements.length).length, 69);
 });
 
 test("текущий титул игрока и экипажа выбирается на границе каждой ступени", () => {

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { medalProgress, playerMedals } from "./player-rewards";
 import type { PlayerProgression } from "./player-card";
 
 export const accents = {
@@ -13,7 +14,12 @@ export const accents = {
 export const backdrops = {
   plain: "Сияние", city: "Ночной город", radio: "Эфир", track: "Трасса",
   aurora: "Северное сияние", pulse: "Пульс", orbit: "Орбиты",
+  facets: "Грани", eclipse: "Затмение", zero: "Нулевой километр",
+  apex: "Апекс", duet: "Дуэт", polar: "Полюс",
   radar: "Радар", prism: "Призма",
+};
+export const rewardScenes: Partial<Record<Backdrop, string>> = {
+  zero: "old-guard", apex: "tempo-change", duet: "sync-crew", polar: "clean-master",
 };
 export const adminBackdrops = ["radar", "prism"];
 export type Accent = keyof typeof accents;
@@ -41,6 +47,11 @@ export function requirement(look: ProfileLook, progress?: PlayerProgression | nu
     if (!progress?.cleanFinishes) return "Получи медаль «Чистый маршрут»";
   } else if (look.accent !== "lime" && !progress?.finishes) return "Откроется после первого финиша";
   if (adminBackdrops.includes(look.backdrop) && !progress?.adminThemes) return "Для администраторов";
+  const reward = rewardScenes[look.backdrop];
+  if (reward) {
+    const medal = playerMedals.find(item => item.id === reward)!;
+    if (!medalProgress(medal, progress).earned) return `Нужна медаль «${medal.name}»`;
+  }
   if (look.backdrop === "radio" && !progress?.riddles) return "Реши первую загадку";
   if (look.backdrop === "track" && !progress?.codes) return "Зачти первый код";
   return null;

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="signal"><stop stop-color="#47eefe"/><stop offset=".5" stop-color="#8f97ff"/><stop offset="1" stop-color="#ff68c2"/></linearGradient>
+    <path id="wave" d="M-25 185C160-114 285 399 470 182S784 400 992 61" stroke="url(#signal)" fill="none" stroke-width="2.2"/>
+    <g id="band">
+      <use href="#wave"/><use href="#wave" y="6"/><use href="#wave" y="12"/><use href="#wave" y="18"/><use href="#wave" y="24"/><use href="#wave" y="30"/>
+    </g>
+  </defs>
+  <use href="#band" opacity=".84"/>
+  <use href="#band" transform="translate(0 365) scale(1 -1)" opacity=".75"/>
+  <use href="#band" transform="translate(0 50) scale(1 .8)" opacity=".55"/>
+  <use href="#band" transform="translate(0 315) scale(1 -.8)" opacity=".42"/>
+</svg>

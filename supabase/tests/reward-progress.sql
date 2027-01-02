@@ -166,3 +166,65 @@ begin
 end;
 $$;
 rollback;
+
+-- Thresholds and public rendering share the exact same check used for writes.
+begin;
+do $$
+declare
+  sample madzone.player_looks;
+  v record;
+begin
+  assert not has_function_privilege('authenticated','madzone.shard_medal(text,jsonb)','execute');
+  assert not madzone.shard_medal('tempo-change','{"sprintFinishes":5}');
+  assert not madzone.shard_medal('tempo-change','{"classicFinishes":4}');
+  assert not madzone.shard_medal('clean-master','{"cleanFinishes":24}');
+  assert not madzone.shard_medal('sync-crew','{"pairedFinishes":9}');
+  for v in select * from (values
+    ('tempo-change','apex','{"sprintFinishes":1,"classicFinishes":1}'::jsonb),
+    ('clean-master','polar','{"cleanFinishes":25}'),
+    ('sync-crew','duet','{"pairedFinishes":10}')
+  ) as t(medal,scene,stats) loop
+    sample := (null,'lime',v.scene,array[v.medal],1);
+    assert madzone.visible_look(sample,v.stats) @> jsonb_build_object('pins',sample.pins,'backdrop',v.scene);
+    assert madzone.visible_look(sample,'{}') = '{"accent":"lime","pins":[],"backdrop":"plain"}'::jsonb;
+  end loop;
+  for v in select * from (values
+    ('distance','finishes',25),
+    ('last-stop','finishes',50),
+    ('century','finishes',100),
+    ('prize-run','podiums',5),
+    ('steady-podium','podiums',15),
+    ('pedestal','podiums',30),
+    ('city-elite','podiums',60),
+    ('hat-trick','wins',3),
+    ('pacesetter','wins',7),
+    ('front-runner','wins',15),
+    ('champion','wins',30),
+    ('no-shortcuts','cleanFinishes',3),
+    ('true-line','cleanFinishes',7),
+    ('clear-run','cleanFinishes',15),
+    ('in-tune','pairedFinishes',3),
+    ('click-team','pairedFinishes',6),
+    ('resonance','pairedFinishes',20),
+    ('seat-swap','guestFinishes',3),
+    ('friendly','guestFinishes',5),
+    ('road-friend','guestFinishes',10),
+    ('welcome','guestFinishes',20),
+    ('landmark','classicFinishes',5),
+    ('old-school','classicFinishes',25),
+    ('classic-legend','classicFinishes',50),
+    ('dash','sprintFinishes',5),
+    ('full-throttle','sprintFinishes',25),
+    ('lightning','sprintFinishes',50)
+  ) as t(medal,metric,goal) loop
+    sample := (null,'lime','plain',array[v.medal],1);
+    assert madzone.visible_look(sample,jsonb_build_object(v.metric,v.goal-1))->'pins'='[]'::jsonb;
+    assert madzone.visible_look(sample,jsonb_build_object(v.metric,v.goal))->'pins'=to_jsonb(sample.pins);
+  end loop;
+  sample := (null,'lime','zero',array['old-guard'],1);
+  assert madzone.visible_look(sample,'{"oldGuard":1}') = '{"accent":"lime","pins":[],"backdrop":"plain"}'::jsonb;
+  select player_id into strict sample.player_id from madzone.founding_players where player_id is not null limit 1;
+  assert madzone.visible_look(sample,'{}') @> '{"pins":["old-guard"],"backdrop":"zero"}'::jsonb;
+end;
+$$;
+rollback;

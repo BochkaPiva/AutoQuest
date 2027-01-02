@@ -165,7 +165,7 @@ test("Витрина · просмотр медали, возврат к кно�
   const medal = page.getByRole("dialog", { name: "Первый след" });
   await expect(medal).toBeVisible();
   await expect(medal).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(medal.getByText("Бронза")).toBeVisible();
+  await expect(medal.getByText("Графит")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(badge).toBeFocused();
   await expect(badge).toHaveCSS("outline-style", "none");

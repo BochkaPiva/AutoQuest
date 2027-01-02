@@ -1,5 +1,5 @@
 import { ProfileSettings } from "../profile-settings";
-import { accentStyle } from "@/lib/profile-look";
+import { accentStyle, backdropKeys, rewardScenes } from "@/lib/profile-look";
 import Link from "next/link";
 import { LookEditor } from "./look-editor";
 import { ThemeControl } from "@/components/theme-control";
@@ -20,11 +20,14 @@ function medals(card: PlayerCardData): RewardRow[] {
   return playerMedals.map(item => {
     const { earned, counts } = medalProgress(item, card.progression);
     const progress = counts.map(({ metric, value, goal }) => {
-      const label = metric === "eCodes" ? "Коды " : metric === "eGames" ? "Игры " : "";
+      const label = metric === "eCodes" ? "Коды " : metric === "eGames" ? "Игры " :
+        item.id === "tempo-change" ? metric === "classicFinishes" ? "Классика " : "Спринт " : "";
       return `${label}${value === undefined ? "—" : Math.min(value, goal)} / ${goal}`;
     });
     const status = earned ? "Получена" : item.id === "old-guard" ? "Памятная" : counts.length ? progress.join("\n") : "Недоступна";
-    return { ...item, earned, status, caption: tierNames[item.tier], material: tierNames[item.tier] };
+    const backdrop = backdropKeys.find(key => rewardScenes[key] === item.id);
+    const target = item.tier !== "graphite" ? String(counts[0].goal) : undefined;
+    return { ...item, earned, status, target, backdrop, caption: tierNames[item.tier], material: tierNames[item.tier] };
   });
 }
 
@@ -53,13 +56,14 @@ function titles({ experience, team }: PlayerCardData): RewardRow[] {
   ];
 }
 
-export default async function Arsenal({ searchParams }: { searchParams: Promise<{ tab?: string; panel?: string; pin?: string }> }) {
+export default async function Arsenal({ searchParams }: { searchParams: Promise<{ tab?: string; panel?: string; pin?: string; scene?: string }> }) {
   const [session, query] = await Promise.all([requirePlayer("/account/arsenal"), searchParams]);
   const result = await session.supabase.rpc("player_card");
   const card = result.data as PlayerCardData | null;
   const active = query.tab === "backgrounds" || query.tab === "titles" ? query.tab : "medals";
   if (active === "backgrounds") return <ProfileSettings appearance accent={card?.look?.accent}>
     {card?.own && !result.error ? <LookEditor medals={query.panel === "medals"} pinId={query.pin}
+      scene={backdropKeys.find(key => key === query.scene && rewardScenes[key])}
       card={{ nickname: card.nickname, avatarVersion: card.avatarVersion, progression: card.progression,
         experience: card.experience, look: card.look, lookRevision: card.lookRevision }} />
       : <div className="player-panel" role="alert">Оформление пока недоступно.

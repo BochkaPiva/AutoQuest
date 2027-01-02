@@ -8,6 +8,7 @@ import { Pencil, X } from "lucide-react";
 import { PlayerAvatar } from "@/components/player-card";
 import type { PlayerExperienceData, PlayerPortrait } from "@/lib/player-card";
 import { playerMedals, tierNames } from "@/lib/player-rewards";
+import { MedalViewer } from "./medal-viewer";
 import ui from "./look.module.css";
 
 const format = new Intl.NumberFormat("ru");
@@ -50,66 +51,6 @@ function AvatarViewer({ player, children }: { player: PlayerPortrait; children: 
         <PlayerAvatar player={player} size={512} />
       </div>
       <div className={ui.caption}>
-        <button type="button" aria-label="Закрыть" onClick={() => viewer.current?.close()}>
-          <X aria-hidden="true" />
-        </button>
-      </div>
-    </dialog>
-  </>;
-}
-
-function MedalReveal({ medal, owner }: { medal: (typeof playerMedals)[number]; owner: boolean }) {
-  const title = useId();
-  const opener = useRef<HTMLButtonElement>(null);
-  const viewer = useRef<HTMLDialogElement>(null);
-  const artwork = useRef<HTMLDivElement>(null);
-  const [large, setLarge] = useState(false);
-  useDialogMotion(viewer);
-
-  function show() {
-    const button = opener.current;
-    const dialog = viewer.current;
-    const target = artwork.current;
-    if (!button || !dialog || !target || dialog.open) return;
-    const start = button.getBoundingClientRect();
-    dialog.showModal();
-    setLarge(true);
-    if (!target.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const end = target.getBoundingClientRect();
-    const x = start.left + start.width / 2 - end.left - end.width / 2;
-    const y = start.top + start.height / 2 - end.top - end.height / 2;
-    target.animate([
-      { transform: `translate(${x}px,${y}px) scale(${start.width / end.width}) rotate(-8deg)` },
-      { transform: "scale(1.035) rotate(1deg)", offset: .78 },
-      { transform: "none" },
-    ], { duration: 380, easing: "cubic-bezier(.2,.8,.24,1)" });
-  }
-  return <>
-    <button ref={opener} type="button" className={ui.charmPress} aria-label={medal.name}
-      aria-haspopup="dialog" onClick={show}>
-      <Image width={72} height={72} alt="" src={medal.image} unoptimized />
-    </button>
-    <dialog ref={viewer} aria-labelledby={title} className={ui.viewer} data-swipe-sheet=""
-      onClick={event => {
-        if (event.target === event.currentTarget) viewer.current?.close();
-      }} onClose={() => {
-        setLarge(false);
-        opener.current?.focus({ preventScroll: true });
-      }}>
-      <div className={ui.showpiece} data-legacy={medal.id === "old-guard" || undefined} data-sheet-grip="" ref={artwork}>
-        <Image src={medal.image} width={220} height={220} alt="" unoptimized draggable={false} />
-        {large && <Image className={ui.detailArt} src={medal.largeImage} width={256} height={256}
-          loading="eager" alt="" unoptimized draggable={false}
-          onLoad={event => event.currentTarget.dataset.ready = ""}
-          onError={event => event.currentTarget.hidden = true} />}
-      </div>
-      <div className={ui.caption}>
-        <small>{tierNames[medal.tier]}</small>
-        <h2 id={title}>{medal.name}</h2>
-        <p>{medal.detail}</p>
-        {owner && <Link href={`/account/arsenal?tab=backgrounds&panel=medals&pin=${medal.id}`}>
-          <Pencil size={15} aria-hidden="true" />Изменить витрину
-        </Link>}
         <button type="button" aria-label="Закрыть" onClick={() => viewer.current?.close()}>
           <X aria-hidden="true" />
         </button>
@@ -168,7 +109,11 @@ export function Portrait({ player, experience, pins, mode, identity }: PortraitP
         const icon = <Image width={72} height={72} alt="" src={medal.image} unoptimized />;
         return <div className={ui.charm} key={id}>
           {mode === "preview" ? icon :
-            <MedalReveal medal={medal} owner={mode === "own"} />}
+            <MedalViewer medal={medal} triggerClass={ui.charmPress} label={medal.name}
+              material={tierNames[medal.tier]} action={mode === "own" &&
+                <Link href={`/account/arsenal?tab=backgrounds&panel=medals&pin=${medal.id}`}>
+                  <Pencil size={15} aria-hidden="true" />Изменить витрину
+                </Link>}>{icon}</MedalViewer>}
         </div>;
       })}
     </div>
