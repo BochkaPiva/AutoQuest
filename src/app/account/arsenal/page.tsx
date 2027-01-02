@@ -1,3 +1,4 @@
+import { ProfileSettings } from "../profile-settings";
 import { accentStyle } from "@/lib/profile-look";
 import Link from "next/link";
 import { LookEditor } from "./look-editor";
@@ -57,21 +58,26 @@ export default async function Arsenal({ searchParams }: { searchParams: Promise<
   const result = await session.supabase.rpc("player_card");
   const card = result.data as PlayerCardData | null;
   const active = query.tab === "backgrounds" || query.tab === "titles" ? query.tab : "medals";
+  if (active === "backgrounds") return <ProfileSettings appearance accent={card?.look?.accent}>
+    {card?.own && !result.error ? <LookEditor medals={query.panel === "medals"} pinId={query.pin}
+      card={{ nickname: card.nickname, avatarVersion: card.avatarVersion, progression: card.progression,
+        experience: card.experience, look: card.look, lookRevision: card.lookRevision }} />
+      : <div className="player-panel" role="alert">Оформление пока недоступно.
+        <a className="player-button player-button-secondary" href="/account/arsenal?tab=backgrounds">Повторить</a>
+      </div>}
+  </ProfileSettings>;
   return <main id="main" style={accentStyle(card?.look?.accent)} className={`player-page ${styles.arsenal}`}>
     <div className={styles.theme}><ThemeControl /></div>
-    <h1>{active === "backgrounds" ? "Оформление" : "Награды"}</h1>
-    {active !== "backgrounds" && <nav className={`${styles.tabs} mz-choices`} aria-label="Награды">
+    <h1>Награды</h1>
+    <nav className={`${styles.tabs} mz-choices`} aria-label="Награды">
       {options.map(([value, name]) => <Link key={value} href={`/account/arsenal?tab=${value}`}
         scroll={false} aria-current={active === value ? "page" : undefined}><span>{name}</span></Link>)}
-    </nav>}
+    </nav>
     {!card?.own || result.error || (active === "medals" && !card.progression) || (active === "titles" && !card.experience)
       ? <div className="player-panel" role="alert">
         <p>Не удалось открыть коллекцию. Проверь связь и попробуй ещё раз.</p>
         <a className="player-button player-button-secondary" href={`/account/arsenal?tab=${active}`}>Повторить</a>
       </div>
-      : active === "backgrounds" ? <LookEditor medals={query.panel === "medals"} pinId={query.pin}
-        card={{ nickname: card.nickname, avatarVersion: card.avatarVersion, progression: card.progression,
-          experience: card.experience, look: card.look, lookRevision: card.lookRevision }} />
-        : <RewardCollection pinned={card.look?.pins} tab={active} rows={active === "medals" ? medals(card) : titles(card)} team={card.team?.name} />}
+      : <RewardCollection pinned={card.look?.pins} tab={active} rows={active === "medals" ? medals(card) : titles(card)} team={card.team?.name} />}
   </main>;
 }

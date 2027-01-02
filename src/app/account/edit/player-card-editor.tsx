@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { ProfileLeaveGuard } from "../profile-leave-guard";
+import ui from "../look.module.css";
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ChevronRight, MapPin } from "lucide-react";
 import { PlayerDialog } from "@/components/player-dialog";
@@ -36,7 +38,6 @@ async function cropPicture(picture: Crop, scale: number, position: Point) {
 }
 
 export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardData; cities: PlayerCity[]; homeCity: string }) {
-  const router = useRouter();
   const [nickname, setNickname] = useState(card.nickname);
   const [name, setName] = useState(card.name ?? "");
   const [showName, setShowName] = useState(Boolean(card.showName));
@@ -51,9 +52,7 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
   const [retry, setRetry] = useState(0);
   const cityButton = useRef<HTMLButtonElement>(null);
   const photoSheet = useRef<HTMLDialogElement>(null);
-  const unsavedSheet = useRef<HTMLDialogElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
-  const leaveTarget = useRef("");
   const drag = useRef<{ start: Point; focus: Point } | null>(null);
   const handle = normalizeHandle(nickname);
   const changing = handle !== card.nickname;
@@ -68,33 +67,13 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
       catch { return { field: "avatar", error: "Не удалось обрезать фото. Выбери другое изображение." }; }
     }
     try { return { ...await savePlayerCard(previous, form), submittedHandle: normalizeHandle(form.get("nickname")) }; }
-    catch { return { error: "Связь пропала. Изменения остались на экране." }; }
+    catch (error) { unstable_rethrow(error); return { error: "Связь пропала. Изменения остались на экране." }; }
   }, {});
 
   useEffect(() => {
     if (!picture) return;
     return () => URL.revokeObjectURL(picture.url);
   }, [picture]);
-
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    const intercept = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin || link.target || link.hasAttribute("download")
-        || (link.pathname === location.pathname && link.search === location.search)) return;
-      event.preventDefault();
-      leaveTarget.current = link.pathname + link.search + link.hash;
-      if (!unsavedSheet.current?.open) unsavedSheet.current?.showModal();
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", intercept, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", intercept, true);
-    };
-  }, [dirty, pending]);
 
   useEffect(() => {
     if (!handle || !changing) return;
@@ -140,7 +119,7 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
   const wide = Math.max(ratio, 1) * scale;
   const tall = Math.max(1 / ratio, 1) * scale;
 
-  return <div className="player-two-columns">
+  return <div className={ui.personal}>
     <form action={action} aria-busy={pending} className="player-panel player-form" onReset={(event) => event.preventDefault()}>
       <div className="dossier-editor-photo">
         <div className="dossier-crop" data-active={Boolean(picture)} tabIndex={picture ? 0 : undefined}
@@ -196,6 +175,7 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
           aria-describedby={tell ? "edit-nick-status" : undefined} value={nickname}
           onChange={(event) => { setNickname(event.target.value); setLookup(undefined); }} />
         {tell && <p className={`form-note ${nickError ? "error" : ""}`} id="edit-nick-status" role="status">{tell}</p>}
+        {changing && !nickError && <p className="form-note">После сохранения тебя можно найти по новому нику.</p>}
         {status === "error" && <button className="text-button" type="button"
           onClick={() => { setLookup(undefined); setRetry(retry + 1); }}>Повторить проверку</button>}
       </div>
@@ -216,15 +196,6 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
         {pending ? "Сохраняем…" : "Сохранить изменения"}
       </button>
     </form>
-    <aside className="player-panel">
-      {nickError ? <><strong>Изменения не потеряны</strong><p>Исправь ник и повтори сохранение.</p></> : <>
-        <strong>Твой ник виден всем</strong>
-        <details className="mz-explainer">
-          <summary>Что изменится при смене ника?</summary>
-          <p>Тебя смогут найти и пригласить по новому нику. История игр и награды сохранятся.</p>
-        </details>
-      </>}
-    </aside>
     <PlayerDialog title="Фотография" dialog={photoSheet}>
       <button type="button" className="player-button player-button-primary player-button-wide"
         onClick={() => photoInput.current?.click()}>Выбрать фото</button>
@@ -234,14 +205,7 @@ export function PlayerCardEditor({ card, cities, homeCity }: { card: PlayerCardD
           photoSheet.current?.close();
         }}>Удалить фото</button>}
     </PlayerDialog>
-    <PlayerDialog title="Есть несохранённые изменения" dialog={unsavedSheet} confirmation>
-      <button type="button" className="player-button player-button-primary player-button-wide"
-        onClick={() => unsavedSheet.current?.close()}>Продолжить редактирование</button>
-      <button type="button" className="player-button player-button-secondary player-button-wide" onClick={() => {
-        unsavedSheet.current?.close();
-        if (leaveTarget.current) router.push(leaveTarget.current);
-      }}>Выйти без сохранения</button>
-    </PlayerDialog>
+    <ProfileLeaveGuard dirty={dirty} pending={pending} />
     {picker && <CityPicker cities={cities} selected={city} onPick={setCity} design="player"
       onClose={() => { setPicker(false); requestAnimationFrame(() => cityButton.current?.focus()); }} />}
   </div>;

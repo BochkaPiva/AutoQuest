@@ -427,8 +427,22 @@ button.builder-file-open { cursor: pointer; }
   display: flex; align-items: center; gap: 13px; min-height: 65px; width: 100%; padding: 10px 0;
   text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit;
 }
-.builder-dialog-list > button { cursor: pointer; }
-.builder-dialog-list > button:hover { background: var(--color-surface-hover); }
+.builder-dialog-list > button {
+  cursor: pointer; padding-inline: 14px; border: 0; border-radius: 12px;
+  transition: background-color 140ms ease;
+}
+.builder-dialog-list > button:is(:hover, :focus-visible, :active) { background: var(--color-surface-hover); }
+.builder-dialog-list > button:is(:hover, :focus-visible) > svg:first-child { color: var(--accent); }
+.builder-app #builder-map-tab { display: flex; align-items: center; gap: 7px; }
+.builder-app #builder-map-tab[aria-pressed="true"] svg { color: var(--accent); }
+.builder-map-loading { padding: 32px var(--builder-gutter); }
+@media (max-width: 470px) {
+  .builder-app .builder-heading .builder-tabs { justify-content: space-between; gap: 8px; }
+  .builder-app #builder-map-tab svg { display: none; }
+}
+@media (max-width: 365px) {
+  .builder-app .builder-heading .builder-tabs button { font-size: 12px; }
+}
 .builder-dialog-list > :is(button,div) > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .builder-dialog-list svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--subtle); }
 .builder-dialog-list small { display: block; margin-top: 3px; color: var(--subtle); font-size: 12px; }
@@ -448,6 +462,10 @@ button.builder-file-open { cursor: pointer; }
     display: block; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain;
     scroll-padding-block: 12px;
   }
+  .builder-app[data-panel="map"] .builder-scroll,
+  .builder-app .builder-workspace[data-panel="map"] { display:flex; flex-direction:column; }
+  .builder-app[data-panel="map"] .builder-scroll > :not(.builder-workspace) { flex-shrink:0; }
+  .builder-app .builder-workspace[data-panel="map"] { min-height:300px; }
   html[data-dialog-locked] .builder-scroll { overflow: hidden; }
   .builder-app h1 { font-size: 30px; }
   .builder-rail, .builder-breadcrumb, .builder-avatar, .builder-app .builder-state, .builder-desktop-count { display: none; }

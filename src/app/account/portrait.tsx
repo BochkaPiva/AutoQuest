@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useDialogMotion } from "@/components/use-dialog-motion";
-import { Pencil, X } from "lucide-react";
+import { Pencil, Settings, X } from "lucide-react";
 import { PlayerAvatar } from "@/components/player-card";
 import type { PlayerExperienceData, PlayerPortrait } from "@/lib/player-card";
 import { playerMedals, tierNames } from "@/lib/player-rewards";
@@ -120,7 +120,7 @@ export function Portrait({ player, experience, pins, mode, identity }: PortraitP
           <PlayerAvatar player={player} size={320} className="dossier-large-avatar" />
         </OpenProfileSheet>}
         {mode === "own" && <Link className={`profile-edit-shortcut ${ui.edit}`} href="/account/edit"
-          aria-label="Изменить профиль"><Pencil aria-hidden="true" /></Link>}
+          title="Настройки профиля" aria-label="Изменить профиль"><Settings aria-hidden="true" /></Link>}
         {experience && (canOpen ? <button className={ui.level} type="button" ref={badge}
           aria-label={`Уровень ${experience.level}`} aria-expanded={open} aria-controls={details}
           onClick={() => setOpen(value => !value)}><b>{experience.level}</b></button> :

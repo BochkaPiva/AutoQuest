@@ -2,11 +2,12 @@
 
 import { GameCard } from "@/components/game-card";
 import { gameCover } from "@/lib/game-covers";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Eye, File, GripVertical,
-  LayoutGrid, MapPin, MoreHorizontal, Pause, Play, Plus, Route, Trash2, UserRound } from "lucide-react";
+  LayoutGrid, Workflow, MapPin, MoreHorizontal, Pause, Play, Plus, Route, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { appendLocation, builderHasQuota, builderStatus, cleanBuilderCode, clockGateLabels, emptyBuilderPayload, gameKindLabels, gameFormatLabels, generateBuilderCode, newBuilderStage, setShumSignal, validateBuilder,
@@ -26,7 +27,9 @@ import type { GameMediaSlot } from "@/lib/game-media";
 import { DraftRun } from "./draft-preview";
 import { useBuilderSave } from "./use-builder-save";
 
-type Panel = "announcement" | "route" | "stage" | "preview";
+const RouteMap = dynamic(() => import("./route-map"), { loading: () => <p role="status" className="builder-muted builder-map-loading">Открываем карту…</p> });
+
+type Panel = "map" | "announcement" | "route" | "stage" | "preview";
 type Dialog = "template" | "issues" | "publication" | "remove" | "codes" | "reconcile";
 const scheduleFields = ["startsAt", "registrationClosesAt", "meetingPoint", "durationMinutes"];
 const mobileBuilder = "(max-width: 899px)";
@@ -71,6 +74,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const gameId = resolved ? resolved.gameId : scenario.gameId;
   const [submitted, setSubmitted] = useState(false);
   const [panel, setPanel] = useState<Panel>(initial.stages.length ? "route" : "announcement");
+  const [fromMap, setFromMap] = useState(false);
+  const [mapView, setMapView] = useState({ zoom: 100, expanded: "", routeOnly: false });
   const [selected, setSelected] = useState(initial.stages[0]?.id);
   const [tab, setTab] = useState<StageTab>("task");
   const [announcementStep, setAnnouncementStep] = useState<AnnouncementStep>("details");
@@ -166,6 +171,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       const state = window.history.state?.madzoneBuilder;
       if (state?.draft === scenario.id) {
         setPanel(state.panel);
+        setFromMap(!!state.fromMap);
         setSelected(state.selected);
         setTab(state.tab);
         setAnnouncementStep(state.announcementStep ?? "details");
@@ -268,13 +274,15 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       const scroller = builderScroller(body.current);
       routeScroll.current = scroller instanceof HTMLElement ? scroller.scrollTop : scroller.scrollY;
     }
-    const current = { draft: scenario.id, panel, selected, tab, previewFrom, announcementStep };
+    const current = { draft: scenario.id, fromMap, panel, selected, tab, previewFrom, announcementStep };
     window.history.replaceState({ madzoneBuilder: current }, "");
-    const target = { draft: scenario.id, panel: next, selected: id, tab: section, previewFrom: origin, announcementStep: nextAnnouncement };
+    const viaMap = next === "map" || (next !== "route" && next !== "announcement" && fromMap);
+    setFromMap(viaMap);
+    const target = { draft: scenario.id, fromMap: viaMap, panel: next, selected: id, tab: section, previewFrom: origin, announcementStep: nextAnnouncement };
     const changed = next !== panel || id !== selected || section !== tab || nextAnnouncement !== announcementStep;
     const method = changed ? "pushState" : "replaceState";
     window.history[method]({ madzoneBuilder: target }, "");
-    const heading = next === "stage" ? "builder-stage-step" : next === "preview" ? "builder-run-heading"
+    const heading = next === "map" ? "builder-map-tab" : next === "stage" ? "builder-stage-step" : next === "preview" ? "builder-run-heading"
       : next === "route" ? "builder-route-title" : "builder-announcement-step";
     const top = next === "route" ? routeScroll.current : 0;
     if (changed) screenFocus.current = { heading, top, field };
@@ -326,7 +334,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   }
 
   function addStage(kind: "location" | "stop" | ClockGate) {
-    if (payload.stages.length >= 99) return;
+    if (busy || readOnly || payload.stages.length >= 99) return;
     const value = newBuilderStage();
     if (kind === "start" || kind === "pause") {
       value.clockGate = kind;
@@ -348,6 +356,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     }
     const firstStart = kind === "start" && !payload.stages.some(item => item.clockGate);
     updateRoute(firstStart ? [value, ...payload.stages] : [...payload.stages, value]);
+    if (fromMap) setMapView(view => ({ ...view, expanded: value.id }));
     openStage(value.id);
   }
 
@@ -379,6 +388,7 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     const stages = [...payload.stages];
     stages.splice(stagePosition + 1, 0, copy);
     updateRoute(stages);
+    if (fromMap) setMapView(view => ({ ...view, expanded: copy.id }));
     openStage(copy.id);
     setAnnouncement(stage.story?.length ? "Этап скопирован без предметов. Коды обновлены." : "Этап продублирован. Для копии выпущены новые коды.");
   }
@@ -389,7 +399,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     setUploadErrors(current => current.filter(key => !key.startsWith(`${stage.id}/`)));
     updateRoute(stages);
     modal.current?.close();
-    navigate("route", stages[Math.min(stagePosition, stages.length - 1)]?.id);
+    if (fromMap) setMapView(view => ({ ...view, expanded: "" }));
+    navigate(fromMap ? "map" : "route", stages[Math.min(stagePosition, stages.length - 1)]?.id);
   }
 
   function focusIssue(issue: BuilderIssue) {
@@ -515,9 +526,10 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
   const closePreview = () => navigate(previewFrom);
   const guard = (event: { preventDefault(): void }) => { if (!handleLeave()) event.preventDefault(); };
 
+  const returnToRoute = () => navigate(fromMap ? "map" : "route");
   const backControl = panel === "stage" || panel === "preview"
     ? <button className="mz-back" type="button" aria-label={panel === "stage" ? "К этапам" : "К редактору"}
-        onClick={() => panel === "stage" ? navigate("route") : closePreview()}><ArrowLeft />Назад</button>
+        onClick={() => panel === "stage" ? returnToRoute() : closePreview()}><ArrowLeft />Назад</button>
     : <Link className="mz-back" href="/operations/builder" aria-label="К играм организатора" onNavigate={guard}><ArrowLeft />Назад</Link>;
 
   return <main className="builder builder-app" id="main" data-panel={panel} ref={shell}>
@@ -555,7 +567,9 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       </header>
       <nav className="builder-tabs" aria-label="Разделы черновика">
         <button type="button" aria-pressed={panel === "announcement"} onClick={() => navigate("announcement")}>Анонс</button>
-        <button type="button" aria-pressed={panel === "route" || panel === "stage"} onClick={() => navigate("route")}>Маршрут · {payload.stages.length}</button>
+        <button type="button" aria-pressed={panel === "route" || (panel === "stage" && !fromMap)} onClick={() => navigate("route")}>Маршрут · {payload.stages.length}</button>
+        <button type="button" id="builder-map-tab" aria-pressed={panel === "map" || (panel === "stage" && fromMap)}
+          onClick={() => navigate("map")}><Workflow size={16} aria-hidden="true" />Карта сюжета</button>
         <button type="button" aria-pressed={panel === "preview"} onClick={openPreview}>Прогон</button>
       </nav>
     </div>
@@ -589,6 +603,14 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
     </div>}
 
     <div className="builder-workspace" data-panel={panel}>
+      {panel === "map" && <RouteMap payload={payload} issues={visibleIssues} busy={busy} readOnly={readOnly}
+        view={mapView} update={patch => setMapView(current => ({ ...current, ...patch }))}
+        add={() => setDialog("template")} move={moveStage} intro={() => openAnnouncement("intro")}
+        preview={openPreview} focusIssue={focusIssue} uploads={uploadErrors}
+        open={(id, section, field) => {
+          setMapView(view => ({ ...view, expanded: id }));
+          navigate("stage", id, section, previewFrom, announcementStep, field);
+        }} />}
       <aside className="builder-sidebar" aria-labelledby="builder-stage-list">
         {panel === "route" && <FlowHeading id="builder-route-title" title="Собери маршрут" scene="route"
           tip="Добавь этапы в порядке прохождения. Порядок можно изменить в меню этапа или перетаскиванием на компьютере." />}
@@ -781,17 +803,17 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
               else navigate("route");
             }}>{announcementStep === "card" ? "К маршруту" : "Далее"}<ArrowRight /></button>
           </> : panel === "stage" && previewStage?.clockGate ?
-            <button type="button" className="builder-primary" onClick={() => navigate("route")}>К маршруту<ArrowRight /></button>
+            <button type="button" className="builder-primary" onClick={returnToRoute}>К маршруту<ArrowRight /></button>
           : panel === "stage" ? <>
             <button type="button" className="builder-secondary builder-step-back" aria-label={stageStepIndex ? "Назад по шагам" : "К этапам"}
               onClick={() => {
                 if (stageStepIndex && stage) openStage(stage.id, stageSteps[stageStepIndex - 1].value);
-                else navigate("route");
+                else returnToRoute();
               }}><ArrowLeft /><span>{stageStepIndex ? "Назад" : "К этапам"}</span></button>
             <button type="button" className="builder-primary" onClick={() => {
               const next = stageSteps[stageStepIndex + 1];
               if (next && stage) openStage(stage.id, next.value);
-              else navigate("route");
+              else returnToRoute();
             }}>{tab === "hint" ? "К маршруту" : "Далее"}<ArrowRight /></button>
           </> : routeStatus === "pending" && reviewPath ? <Link href={reviewPath} className="builder-primary" prefetch={false}>
             Открыть согласование<ArrowRight />
@@ -813,6 +835,8 @@ export function BuilderEditor({ scenario, city, player, playerName, canManageCit
       aria-labelledby="builder-dialog-title" onClose={() => {
         if (dialog === "template" && addStageTrigger.current?.getClientRects().length) {
           addStageTrigger.current.focus({ preventScroll: true });
+        } else if (dialog === "template" && panel === "map") {
+          document.getElementById("map-add-stage")?.focus({ preventScroll: true });
         }
         setDialog(undefined);
       }}

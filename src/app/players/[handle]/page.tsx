@@ -4,7 +4,7 @@ import { requirePlayer } from "@/lib/supabase/profile-session";
 import { normalizeHandle } from "@/lib/player-identity";
 import ui from "@/app/account/look.module.css";
 import type { PlayerCardData } from "@/lib/player-card";
-import { ProfileAchievements, ProfileBanner, ProfileCrew, ProfileHistory } from "@/app/account/profile-view";
+import { ProfileHighlights, ProfileBanner, ProfileHistory } from "@/app/account/profile-view";
 import { ProfileInvite } from "./profile-invite";
 import { ShareProfile } from "@/app/account/profile-overlays";
 
@@ -34,9 +34,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ handle:
           </div>
         </ProfileBanner>
       <div className={ui.summary}>
+        <ProfileHighlights data={player} />
         <ProfileHistory data={player} />
-        <ProfileAchievements data={player} />
-        <ProfileCrew data={player} />
       </div>
     </div>
   </main>;

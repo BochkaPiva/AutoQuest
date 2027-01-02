@@ -139,7 +139,9 @@
 .empty :global(.button.secondary) { padding: 0; color: var(--color-accent); min-height: 44px; background: transparent; }
 .rating > :global(.demo-run) { max-width: 500px; }
 .tabs:has(:global(.skeleton-bone)), .scope:has(:global(.skeleton-bone)) { min-height: 44px; }
-.tabs :global(.skeleton-bone) { height: 36px; border-radius: 999px; max-width: 105px; }
+.filters .tabs:has(:global(.skeleton-bone)) { width:min(220px,100%); }
+.filters .scope:has(:global(.skeleton-bone)) { min-width:min(185px,100%); }
+.tabs :global(.skeleton-bone) { flex:1; height: 36px; border-radius: 999px; max-width: 105px; }
 .skeletonRows { display: grid; gap: 4px; }
 .skeletonRows > div { min-height: 64px; display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface); }
 .skeletonRows > div :last-child { margin-inline-start: auto; }

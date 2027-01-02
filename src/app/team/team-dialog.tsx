@@ -60,14 +60,21 @@ export function TeamManagement({ invite, guest, roles, editable, teamId, color =
     const minHeight = menu.current.childElementCount * 47 + 20;
     const above = availableBelow < minHeight && top > availableBelow;
     menu.current.toggleAttribute("data-above", above);
-    menu.current.style.setProperty("--pivot", `calc(100% - ${width / 2}px)`);
+    // The top layer and the document can reserve different scrollbar gutters.
+    const menuWidth = menu.current.offsetWidth || Math.min(274, innerWidth - 24);
+    const left = Math.max(12, Math.min(right - menuWidth, document.documentElement.clientWidth - menuWidth - 12));
+    menu.current.style.left = left + "px";
+    menu.current.style.setProperty("--pivot", (right - left - width / 2) + "px");
     menu.current.style.top = above ? "auto" : Math.max(8, bottom + 8) + "px";
     menu.current.style.bottom = above ? Math.max(8, innerHeight - top + 8) + "px" : "auto";
     menu.current.style.maxHeight = Math.max(70, above ? top - 14 : availableBelow) + "px";
-    menu.current.style.right = Math.max(12, document.documentElement.clientWidth - right) + "px";
   }
   useEffect(() => {
     if (!expanded) return;
+    positionMenu();
+    const observer = new ResizeObserver(positionMenu);
+    if (gear.current) observer.observe(gear.current);
+    if (menu.current) observer.observe(menu.current);
     function followAnchor(event: Event) {
       if (event.target === menu.current) return;
       const rect = gear.current?.getBoundingClientRect();
@@ -77,6 +84,7 @@ export function TeamManagement({ invite, guest, roles, editable, teamId, color =
     window.addEventListener("resize", positionMenu);
     window.addEventListener("scroll", followAnchor, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", positionMenu);
       window.removeEventListener("scroll", followAnchor, true);
     };
