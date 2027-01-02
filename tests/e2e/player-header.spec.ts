@@ -11,6 +11,9 @@ test("личная обложка · редактирование, ШУМ и Н�
   const edit = hero.getByRole("link", { name: "Изменить профиль" });
   const arsenal = hero.getByRole("link", { name: "Награды" });
   const shum = hero.getByRole("link", { name: /^ШУМ/ });
+  await expect(edit.locator("svg.lucide-pencil")).toHaveCount(1);
+  await expect(hero.getByRole("link", { name: "Оформление" })).toHaveCount(0);
+  await expect(arsenal).toHaveCount(1);
   await expect(shum).toBeVisible();
   await expect(page.locator("#telegram")).toHaveCount(1);
   for (const width of [320, 390, 1440]) {
@@ -19,12 +22,9 @@ test("личная обложка · редактирование, ШУМ и Н�
     await page.evaluate(() => document.fonts.ready);
     await shum.locator("img").evaluate((image: HTMLImageElement) => image.decode());
     const identity = await hero.locator("h1").boundingBox();
-    const customize = hero.getByRole("link", { name: "Оформление" });
-    const adjacent = await customize.boundingBox();
+    const frame = (await hero.boundingBox())!;
     const button = await arsenal.boundingBox();
-    expect(adjacent!.x).toBeGreaterThan(button!.x + button!.width);
-    expect(adjacent!.y).toBeCloseTo(button!.y, 0);
-    expect(adjacent!.height).toBeGreaterThanOrEqual(44);
+    expect(button!.x + button!.width / 2).toBeCloseTo(frame.x + frame.width / 2, 0);
     expect(button!.y).toBeGreaterThan(identity!.y + identity!.height);
     for (const link of [edit, shum, arsenal]) {
       await link.click({ trial: true });
@@ -192,7 +192,7 @@ test("загрузка разделов · размеры до и после п�
   try {
     for (const [path, selectors] of Object.entries({
       team: [".crew-hero", ".crew-identity", ".crew-roster li:first-child"],
-      account: ["[data-profile-hero]", ".player-profile-stats"],
+      account: ["[data-profile-hero]", ".player-profile-stats", "[data-profile-rewards]"],
       "account/settings": ["main h1", ".account-menu .player-section", ".account-menu .player-row"],
       rating: ["main h1"],
       games: [".games-toolbar"],

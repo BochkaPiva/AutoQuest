@@ -5,23 +5,23 @@ import { signInFixture } from "./fixture-session";
 const crew = (context: BrowserContext, url: string, role: "member" | "captain" | "deputy") =>
   signInFixture(context, url, `crew_ui_${role}@example.test`, "local-crew-editor-only");
 
-test("Уровень · точные XP на месте имени, не сдвигают кнопки", async ({ page, context, baseURL }) => {
+test("Уровень · точные XP на месте имени, не сдвигают «Награды»", async ({ page, context, baseURL }) => {
   await crew(context, baseURL!, "captain");
   await page.goto("/account");
   const level = page.getByRole("button", { name: /^Уровень / });
   const hero = page.getByRole("region", { name: "Игровая карточка" });
   const details = hero.locator("[aria-hidden][id]").filter({ hasText: /Всего .* XP/ });
-  const look = hero.getByRole("link", { name: "Оформление" });
+  const awards = hero.getByRole("link", { name: "Награды" });
   await expect(level).toHaveAttribute("aria-expanded", "false");
   await page.evaluate(() => document.fonts.ready);
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-    const pos = await look.boundingBox();
+    const pos = await awards.boundingBox();
     await level.click();
     await expect(details).toHaveAttribute("aria-hidden", "false");
     await expect(details).toHaveCSS("opacity", "1");
     await expect(hero.getByRole("heading")).toHaveCount(0);
-    expect(await look.boundingBox()).toEqual(pos);
+    expect(await awards.boundingBox()).toEqual(pos);
     await page.keyboard.press("Escape");
     await expect(level).toBeFocused();
     await expect(details).toHaveAttribute("aria-hidden", "true");
@@ -44,7 +44,8 @@ test("Примерка · замок, отмена, обрыв при сохра
   await page.goto("/account");
   const initial = await hero.getAttribute("data-backdrop");
   const next = initial === "city" ? "plain" : "city";
-  await page.getByRole("link", { name: "Оформление" }).click();
+  await hero.getByRole("link", { name: "Изменить профиль" }).click();
+  await page.getByRole("navigation", { name: "Настройки профиля" }).getByRole("link", { name: "Оформление" }).click();
   await btn("Ирис").click();
   await expect(btn("Сохранить")).toBeDisabled();
   await expect(page.getByText("Откроется после первого финиша")).toBeVisible();
