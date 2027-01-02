@@ -29,9 +29,9 @@
   border-radius: var(--radius-xl);
   box-shadow: 0 0 0 10px var(--v2-canvas);
 }
-.preview h2 { font-size: 21px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.preview small { display: block; margin-bottom: 6px; text-transform: uppercase; }
-.preview p { margin-top: 6px; color: var(--v2-muted); font-size: 12px; line-height: 1.45; }
+.preview .explanation h2 { font-size: 21px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.preview .explanation small { display: block; margin-bottom: 6px; text-transform: uppercase; }
+.preview .explanation p { margin-top: 6px; color: var(--v2-muted); font-size: 12px; line-height: 1.45; }
 .preview .progress { color: var(--v2-text); font-weight: 600; overflow-wrap: anywhere; }
 .mark { position: relative; display: block; justify-self: center; }
 .mark img { display: block; }
@@ -70,7 +70,7 @@
 }
 @media (max-width: 360px) {
   .preview { padding: 12px; gap: 8px; }
-  .preview h2 { font-size: 18px; }
+  .preview .explanation h2 { font-size: 18px; }
   .collection button { gap: 8px; }
   .tabs span, .tabs [aria-current] span { padding-inline: 9px; }
 }
@@ -100,9 +100,9 @@
 .preview[data-tier=diamond] { --metal: #c1fa27; }
 .preview .mark { z-index: 1; pointer-events: none; }
 .preview .mark[data-locked=true] img { opacity: 1; }
-.preview small { text-transform: none; font-weight: 560; }
-.preview p { font-size: 13px; }
-.preview img { filter: drop-shadow(0 6px 6px #0004); }
+.preview .explanation small { text-transform: none; font-weight: 560; }
+.preview .explanation p { font-size: 13px; }
+.preview .mark img { filter: drop-shadow(0 6px 6px #0004); }
 .layout[data-collection=medals] .collection ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(99px, 30%), 1fr));
@@ -162,8 +162,8 @@
     padding: 36px 24px;
     background: radial-gradient(ellipse 72% 68% at 50% 30%, color-mix(in srgb, var(--metal) 25%, transparent), transparent), var(--v2-surface);
   }
-  .layout[data-collection=medals] .preview img { width: clamp(124px, 14vw, 188px); height: auto; }
-  .layout[data-collection=medals] .preview h2 { font-size: 26px; }
+  .layout[data-collection=medals] .preview .mark img { width: clamp(124px, 14vw, 188px); height: auto; }
+  .layout[data-collection=medals] .preview .explanation h2 { font-size: 26px; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .explanation { animation: details-in 200ms var(--ease-settle); }

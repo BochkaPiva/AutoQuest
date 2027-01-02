@@ -1,5 +1,7 @@
 // Source for the web exports. Art coordinates run from -60 to 60 around the optical centre.
 // The player receives only the raster assets, never this drawing code.
+import { mkdir } from "node:fs/promises";
+import { crewAwards, crewSeries } from "../src/lib/crew-rewards.ts";
 import sharp from "sharp";
 import { playerMedals } from "../src/lib/player-rewards.ts";
 
@@ -63,6 +65,8 @@ const silhouettes = {
 };
 
 const series = {
+  "crew-games":["dial","wheel"], "crew-wins":["cup","laurel"],
+  "crew-podiums":["tower","trident"], "crew-points":["race","arrows"],
   "Коды":["code","hash"],
   "Игры":["race","road"],
   "Загадки":["frequency","question"],
@@ -87,6 +91,10 @@ const specials = {
 function emblem(icon,c) {
   const draw=d=>path(d,c);
   switch (icon) {
+    case "wheel": return draw("M0-23A23 23 0 1 1 0 23A23 23 0 1 1 0-23ZM-17-5Q0-10 17-5A18 18 0 0 0-17-5ZM-18 1Q-5 2-4 17A18 18 0 0 1-18 1ZM18 1Q5 2 4 17A18 18 0 0 0 18 1ZM-3 0A3 3 0 1 0 3 0A3 3 0 1 0-3 0Z");
+    case "laurel":return draw("M-12-19H12V-8Q12 4 4 6V13H12L16 20H-16L-12 13H-4V6Q-12 4-12-8ZM-6-12L0-4L6-12Z")+pair(draw("M-15-16H-23Q-23 1-11 5L-13-2Q-17-5-17-11H-15Z"));
+    case "trident":return draw("M-21-9L-10-1L0-20L10-1L21-9L17 10H-17ZM-16 14H16V20H-16Z");
+    case "arrows":return group(draw("M-21 1V-10L0-23L21-10V1L0-11ZM-21 20V9L0-4L21 9V20L0 8Z"),"skewX(-9)");
     case "hash": return group(draw("M-13-22H-4V22H-13ZM4-22H13V22H4Z")+draw("M-22-12H22L18-4H-22ZM-18 4H22V12H-22Z"),"skewX(-11)");
     case "road": return draw("M-7-21H-1L-4 21H-24ZM1-21H7L24 21H4ZM-1-18H1L1.3-11H-1.3ZM-1.5-6H1.5L2 2H-2ZM-2.3 8H2.3L3 21H-3Z");
     case "question": return group(draw("M-18-8Q-15-23 2-23C21-23 24-5 11 2L5 6V10H-6V5Q-6 1-1-2L5-6C10-10 7-14 1-14Q-5-14-7-8ZM-6 14H5V23H-6Z"),"skewX(-9)");
@@ -262,7 +270,18 @@ export function medalSvg({id,group:family,tier}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-61 -61 122 122"><defs>${definitions}</defs>${drawing}</svg>`;
 }
 
-for (const medal of playerMedals) {
+if (process.argv.includes("--crew")) {
+  await mkdir("public/images/rewards/crews", { recursive: true });
+  for (const { key, goals } of crewSeries) {
+    for (const [index, threshold] of goals.entries()) {
+      const medal = crewAwards({ [key]: threshold }).find(m => m.key === key);
+      const svg = medalSvg({ id: medal.id, group: "crew-" + key, tier: grades[index] });
+      for (const [file, size] of [[medal.image, 128], [medal.largeImage, 512]]) {
+        await sharp(Buffer.from(svg)).resize(size).webp({ quality: 87, effort: 5 }).toFile("public" + file);
+      }
+    }
+  }
+} else for (const medal of playerMedals) {
   for (const [file,size] of [[medal.image,256],[medal.largeImage,512]]) {
     const source=Buffer.from(medalSvg(medal));
     await sharp(source).resize(size).webp({quality: size===256?87:80, effort:5}).toFile("public"+file);

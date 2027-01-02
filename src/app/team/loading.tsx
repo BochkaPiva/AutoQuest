@@ -12,9 +12,9 @@ export default function LoadingTeam() {
           </div>
         </div>
         <div className={`crew-identity ${styles.tools}`}><Bone /><Bone /></div>
-        <aside className="crew-side"><Bone className={styles.next} /></aside>
         <div className="crew-section">
-          <h2>Состав <Bone className={styles.loadingTotal} /></h2>
+          <div className={styles.loadingSections}><Bone /><Bone /><Bone /></div>
+
           <div className="crew-roster">
             <ul>{[55, 39, 49].map(width => <li key={width}>
               <Bone className={styles.loadingAvatar} />
@@ -23,6 +23,7 @@ export default function LoadingTeam() {
             </li>)}</ul>
           </div>
         </div>
+        <aside className="crew-side"><Bone className={styles.next} /></aside>
       </div>
     </LoadingSkeleton>
   </main>;

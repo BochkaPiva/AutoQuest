@@ -116,6 +116,9 @@ export type Database = {
 "create_team":
 { Args: { "team_name": string }; Returns: undefined
                            },
+"crew_showcase":
+{ Args: { "team"?: string }; Returns: Json
+                           },
 "detach_game_push_device":
 { Args: { "device": string }; Returns: undefined
                            },
@@ -175,6 +178,9 @@ export type Database = {
                            },
 "game_cities":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"game_crew_list":
+{ Args: { "game": string }; Returns: Json
                            },
 "game_draft_review_preview":
 { Args: { "draft": string }; Returns: Json
@@ -340,6 +346,9 @@ export type Database = {
                            },
 "revoke_city_commander":
 { Args: { "assigned_at": string,"city": string,"commander": string,"reason": string,"request_id": string }; Returns: string
+                           },
+"save_crew_display":
+{ Args: { "pins": (string)[],"revision": number,"team": string }; Returns: number
                            },
 "save_player_look":
 { Args: { "p_accent": string,"p_backdrop": string,"p_pins": (string)[],"p_revision": number }; Returns: number

@@ -108,6 +108,7 @@ test("от пустого маршрута через независимую п�
     await player.setViewportSize({ width: 390, height: 844 });
     await button(player, "Подтвердить состав").click();
     await expect(player.getByText("Состав подтверждён")).toBeVisible();
+    await expect(player.locator("#registered-crews")).toContainText("1");
     await signInFixture(teammate, baseURL!, "crew_ui_deputy@example.test", "local-crew-editor-only");
     await second.goto(path + "/room");
     await expect(second.getByRole("timer")).toContainText("сек");
@@ -178,7 +179,8 @@ test("от пустого маршрута через независимую п�
     await player.screenshot({ path: info.outputPath("room.png"), fullPage: true });
     const profile = await crew.newPage();
     await profile.goto("/account");
-    const latest = profile.locator(".player-profile-history a.player-row").first();
+    // With multiple games the "Все" dialog also contains a hidden copy of this row.
+    const latest = profile.locator(".player-profile-history a.player-row:visible").first();
     await expect(latest).toContainText(title);
     await expect(latest).toContainText("Коды 3 · Загадки 1");
     await expect(latest).toContainText("+60 XP");
@@ -249,6 +251,21 @@ test("от пустого маршрута через независимую п�
     await expect(approved).toHaveAttribute("href", path);
     await page.screenshot({ path: info.outputPath("approval-notice.png") });
     await approved.click();
+    await expect(page).toHaveURL(path);
+    const entries = page.getByRole("region", { name: /Команды на игре/ });
+    await entries.locator("summary").click();
+    await expect(entries.getByRole("listitem")).toHaveCount(2);
+    await expect(entries).toContainText("@crew_ui_deputy");
+    await expect(entries).not.toContainText("@crew_ui_member");
+    await expect(entries.locator("summary img[title]").first()).toBeVisible();
+    await entries.getByRole("link", { name: "Профиль команды" }).click();
+    await expect(page.getByRole("list", { name: "Участники" })).toContainText("@crew_ui_member");
+    await expect(page.getByRole("button", { name: "Настройки экипажа" })).toHaveCount(0);
+    await button(page, "Статистика").click();
+    await expect(page.getByText("Среднее место")).toBeVisible();
+    await button(page, "Награды").click();
+    await expect(page.getByRole("button", { name: /Снять «|Закрепить «/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "Назад", exact: true }).click();
     await expect(page).toHaveURL(path);
     expect(errors).toEqual([]);
   } catch (error) {

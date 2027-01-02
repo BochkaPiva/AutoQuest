@@ -42,6 +42,7 @@ export async function saveRoster(game: string, _state: RosterFeedback, form: For
   const { error } = await supabase.rpc(intent === "lock" ? "submit_game_roster" : "edit_game_roster", { game, members, guests });
   if (error) return { error: message(error) };
   revalidatePath("/team");
+  revalidatePath(`/games/${game}`);
   refresh();
 
   return { notice: intent === "lock" ? "Состав утверждён." : "Черновик сохранён." };

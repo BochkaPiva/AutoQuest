@@ -174,8 +174,8 @@ dialog.lightbox { width:min(94vw,calc(100dvh - 106px),540px);padding:0;cursor:zo
 .showpiece .detailArt[data-ready] { opacity:1; }
 .caption { display:grid;justify-items:center;gap:7px; }
 .caption small { color:#d5d5db;font-size:13px;font-weight:550; }
-.caption h2 { font:730 clamp(25px,6.6vw,34px)/1.12 var(--v2-font);letter-spacing:-.043em;text-wrap:balance; }
-.caption p { font:460 16px/1.36 var(--v2-font);color:#e1e2e8;text-wrap:balance;max-width:31ch; }
+dialog.viewer .caption h2 { display:block;margin:0;font:730 clamp(25px,6.6vw,34px)/1.12 var(--v2-font);letter-spacing:-.043em;text-wrap:balance; }
+dialog.viewer .caption p { text-transform:none;letter-spacing:normal;margin:0;font:460 16px/1.36 var(--v2-font);color:#e1e2e8;text-wrap:balance;max-width:31ch; }
 .caption a { display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--look);font-weight:620;font-size:14px; }
 .caption button {
   display:grid;place-items:center;cursor:pointer;width:46px;height:46px;

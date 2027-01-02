@@ -268,3 +268,76 @@ begin
 end;
 $studio$;
 rollback;
+
+-- Crew display and published starters. Auth fixture data is rolled back, including temporary roles.
+begin;
+do $crew$
+declare
+  crew uuid := gen_random_uuid(); race uuid := gen_random_uuid(); second_race uuid := gen_random_uuid();
+  captain uuid := 'd1150000-0000-4000-8000-000000004004';
+  deputy uuid := 'd1150000-0000-4000-8000-000000004005';
+  guest uuid := 'd1150000-0000-4000-8000-000000004006';
+  result jsonb;
+begin
+  assert not has_function_privilege('anon', 'public.game_crew_list(uuid)', 'execute');
+  assert not has_function_privilege('authenticated', 'madzone.crew_record(uuid)', 'execute');
+  insert into madzone.teams (id, name, city_slug, captain_id) values (crew, 'Полярный трек', 'omsk', captain);
+  insert into madzone.team_members (team_id, user_id, is_deputy) values (crew,captain,false),(crew,deputy,true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', captain)::text, true);
+  assert public.crew_showcase()->'record' @> '{"games":0,"mean":null,"recent":[]}';
+  begin
+    perform public.save_crew_display(crew,'{wins}',0);
+    raise exception 'unearned medal saved';
+  exception when raise_exception then assert sqlerrm = 'invalid_medal'; end;
+  insert into madzone.games (id,city_slug,title,starts_at,registration_closes_at,published,ranked)
+    values (race,'omsk','Polar','2025-12-10 15:00+00','2025-12-10 14:00+00',true,true),
+      (second_race,'omsk','Track','2025-12-12 15:00+00','2025-12-12 14:00+00',true,false);
+  insert into madzone.game_entries (game_id,team_id) values (race,crew);
+  assert public.game_crew_list(race) = '[]'::jsonb;
+  insert into madzone.game_starters (game_id,team_id,player_id,is_guest)
+    values (race,crew,captain,false),(race,crew,guest,true);
+  update madzone.game_entries set locked_at=now() where game_id=race;
+  result := public.game_crew_list(race)->0;
+  assert jsonb_array_length(result->'starters') = 2 and result->'starters' @> '[{"guest":true,"nickname":"other_crew_ui_signal"}]';
+  assert result::text not like '%crew_ui_signal2%' and result::text not like '%' || guest || '%';
+  update madzone.games set published=false where id=race;
+  assert public.game_crew_list(race) = '[]'::jsonb;
+  update madzone.games set published=true where id=race;
+  insert into madzone.game_result_snapshots(game_id,city_slug,title,started_at,season_start,ranked,version,confirmed_at)
+    select id,city_slug,title,starts_at,'2025-12-01',ranked,0,now() from madzone.games where id in (race,second_race);
+  insert into madzone.game_result_teams(game_id,team_id,team_name,place,elapsed_seconds,points)
+    values (race,crew,'Polar',1,600,10),(second_race,crew,'Polar',4,900,0);
+  assert public.crew_showcase()->'record' @> '{"games":2,"mean":2.5,"best":1,"ranked":1,"points":10,"wins":1,"podiums":1}';
+  assert public.crew_showcase()->'record'->'recent' = '[4,1]'::jsonb;
+  assert public.save_crew_display(crew,'{wins,points,games}',0) = 1;
+  assert public.save_crew_display(crew,'{wins,points,games}',0) = 1;
+  begin
+    perform public.save_crew_display(crew,'{wins,wins}',1);
+    raise exception 'duplicate pin';
+  exception when raise_exception then assert sqlerrm = 'invalid_medal'; end;
+  begin
+    perform public.save_crew_display(crew,'{wins,games,points,podiums}',1);
+    raise exception 'fourth pin';
+  exception when raise_exception then assert sqlerrm = 'invalid_medal'; end;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', deputy)::text, true);
+  begin
+    perform public.save_crew_display(crew,'{points}',0);
+    raise exception 'overwrote a newer selection';
+  exception when raise_exception then assert sqlerrm = 'stale_display'; end;
+  assert public.save_crew_display(crew,'{wins}',1) = 2;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', guest)::text, true);
+  assert public.crew_showcase() is null;
+  assert jsonb_array_length(public.crew_showcase(crew)->'members') = 2;
+  assert public.crew_showcase(crew)::text not like '%' || captain || '%';
+  assert public.game_crew_list(race)->0->'record'->'pins' = '["wins"]'::jsonb;
+  begin
+    perform public.save_crew_display(crew,'{}',2);
+    raise exception 'guest edited';
+  exception when raise_exception then assert sqlerrm = 'not_captain'; end;
+  insert into madzone.game_disqualifications(game_id,team_id,reason) values (race,crew,'Test');
+  assert public.crew_showcase(crew)->'record' @> '{"wins":0,"games":1,"points":0,"mean":4}';
+  delete from madzone.game_result_teams where game_id=second_race;
+  assert public.crew_showcase(crew)->'record' @> '{"games":0,"recent":[]}';
+end;
+$crew$;
+rollback;

@@ -348,7 +348,7 @@ span.memberXp > small { display: inline; }
 .sheetBody .tintLabel { text-align:center; margin:10px 0 20px; }
 .tintSave { width:100%; }
 .sheetBody [data-crew-colors] { grid-template-columns:repeat(auto-fit,minmax(44px,1fr));row-gap:8px; }
-.club :global(.crew-side) { grid-area:auto; grid-row:3; padding:0;background:none;margin:0; }
+.club :global(.crew-side) { grid-area:auto; padding:0;background:none;margin:0; }
 .club :global(.crew-section) { grid-area:auto;margin:4px 0 0;min-width:0; }
 .club :global(.crew-section) h2 { margin:0 0 6px; }
 .club :global(.crew-roster li) { min-height:68px; }
@@ -381,3 +381,6 @@ span.memberXp > small { display: inline; }
   .club .coverCrest { animation:crest-in 330ms var(--ease-settle); }
   @keyframes crest-in { from { opacity:.2;transform:translateY(6px) scale(.93); } }
 }
+
+.loadingSections { display:flex; gap:24px; align-items:center; min-height:46px; margin-bottom:16px; }
+.loadingSections > :global(.skeleton-bone) { width:min(24%,90px); height:16px; }

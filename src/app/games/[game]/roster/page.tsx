@@ -1,3 +1,4 @@
+import { RegisteredCrews } from "../registered-crews";
 import { BackLink } from "@/components/back-link";
 import { WorkspaceLink } from "@/components/workspace-transition";
 import { notFound } from "next/navigation";
@@ -24,8 +25,9 @@ export default async function RosterPage({ params, searchParams }: {
   const [{ game: gameId }, query] = await Promise.all([params, searchParams]);
   if (!isGameId(gameId)) notFound();
   const { supabase } = await requirePlayer(`/games/${gameId}/roster`);
-  const [announcement, result] = await Promise.all([
+  const [announcement, result, crews] = await Promise.all([
     supabase.rpc("game_catalog", { game: gameId }), supabase.rpc("game_roster_workspace", { game: gameId }),
+    supabase.rpc("game_crew_list", { game: gameId }),
   ]);
   const game = (announcement.data as Announcement[] | null)?.[0];
   if (!announcement.error && !game) notFound();
@@ -78,6 +80,7 @@ export default async function RosterPage({ params, searchParams }: {
           ))}
         </>
       )}
+      {game && <RegisteredCrews data={crews.data} retry={`/games/${gameId}/roster`} />}
     </main>
   );
 }

@@ -133,3 +133,18 @@ export async function answerInvite(inviteId: string, _state: TeamActionState, fo
     || (answer !== "accept" && answer !== "decline")) return { error: errors.invalid_invite };
   return mutate("answer_team_invite", { invite_id: inviteId, accept_invite: answer === "accept" });
 }
+
+export async function saveCrewDisplay(team: string, pins: string[], revision: number) {
+  const supabase = await serverSupabase();
+  if (!supabase) return "Войди снова, чтобы сохранить витрину.";
+  const { error } = await supabase.rpc("save_crew_display", { team, pins, revision });
+  if (error) {
+    if (error.message === "stale_display") return "Витрина изменилась. Обнови страницу перед редактированием.";
+    if (error.message === "invalid_medal") return "Награда недоступна. Проверь утверждённые результаты.";
+    if (error.message === "not_captain") return "Витрину меняет капитан или заместитель.";
+    return "Не удалось сохранить витрину. Проверь связь и повтори.";
+  }
+  revalidatePath("/team");
+  revalidatePath("/team/" + team);
+  return null;
+}

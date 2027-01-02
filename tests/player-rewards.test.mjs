@@ -1,3 +1,4 @@
+import { crewLevel, crewAwards, displayAwards, crewSeries } from "../src/lib/crew-rewards.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -129,4 +130,32 @@ test("текущий титул игрока и экипажа выбирает�
 test("Старая гвардия выдаётся по членству в первом составе, независимо от XP или роли", () => {
   assert.deepEqual(ids({ oldGuard: 1, codes: 1 }), ["old-guard", "first-trace"]);
   assert.deepEqual(ids({ oldGuard: 0, adminThemes: 1 }), []);
+});
+
+test("Экипаж · опыт, рост ступени, порядок витрины и снятие результата", async () => {
+  const zero = { wins: 0, games: 0, podiums: 0, points: 0, pins: null };
+  assert.deepEqual(crewLevel(zero), { xp: 0, level: 1, remaining: 500 });
+  const result = { ...zero, wins: 1, games: 3, podiums: 3, points: 10 };
+  assert.deepEqual(crewLevel(result), { xp: 500, level: 2, remaining: 500 });
+  assert.equal(displayAwards(result).length, 3);
+  assert.deepEqual(displayAwards({ ...result, pins: [] }), []);
+  assert.deepEqual(displayAwards({ ...result, wins: 0, pins: ["games", "wins", "points"] }).map(m => m.key), ["games", "points"]);
+  const images = new Set();
+  for (const { key, goals } of crewSeries) {
+    for (const [i, goal] of goals.entries()) {
+      const current = { ...zero, [key]: goal, pins: [key] };
+      const [medal] = displayAwards(current);
+      assert.equal(medal.rank, i + 1);
+      assert.equal(crewAwards({ ...current, [key]: goal - 1 }).find(m => m.key === key).rank, i);
+      for (const [path, size] of [[medal.image, 128], [medal.largeImage, 512]]) {
+        const bytes = await readFile("public" + path);
+        const info = await sharp(bytes).metadata();
+        assert.equal(info.width, size);
+        assert.equal(info.height, size);
+        assert.ok(info.hasAlpha);
+        images.add(bytes.toString("base64"));
+      }
+    }
+  }
+  assert.equal(images.size, 40);
 });

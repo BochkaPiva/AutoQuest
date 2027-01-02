@@ -109,7 +109,7 @@ export default async function RatingPage({ searchParams }: { searchParams: Promi
                   <span className={styles.crest} aria-hidden="true">{item.hasPicture && item.teamId
                     ? <Image src={teamPictureUrl(item.teamId)} alt="" width={40} height={40} unoptimized />
                     : item.team.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>
-                  <span><strong>{item.team}</strong>{isOwn ? <small>Твой экипаж</small> : item.motto && <small>{item.motto}</small>}</span>
+                  <span><strong>{item.teamId ? <Link href={isOwn ? "/team" : `/team/${item.teamId}`}>{item.team}</Link> : item.team}</strong>{isOwn ? <small>Твой экипаж</small> : item.motto && <small>{item.motto}</small>}</span>
                 </div>}
               </th>
               <td className={styles.points}>{numeric.format(points)}</td>
